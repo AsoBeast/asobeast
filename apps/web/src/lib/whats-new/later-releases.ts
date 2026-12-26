@@ -70,7 +70,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "AI settings in Admin",
-        text: "A new AI tab in Admin lets the instance operator save an encrypted API key, optional base URL and model without restarting the server. A Test connection button checks the setup without spending any workspace allowance, and setting any AI environment variable keeps all three fields locked.",
+        text: "A new AI tab in Admin lets the instance operator save an encrypted API key, optional base URL and model without restarting the server. A Test connection button checks the setup without spending any workspace allowance, and setting the provider key, base URL or model in the server environment keeps all three fields locked.",
       },
     ],
   },

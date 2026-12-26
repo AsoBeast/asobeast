@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "./session.mts";
 
 test.describe("admin AI provider settings", () => {
@@ -6,7 +7,11 @@ test.describe("admin AI provider settings", () => {
     context,
   }) => {
     await context.addCookies([
-      { name: "e2e_ai_session", value: "main", url: "http://localhost:3000" },
+      {
+        name: "e2e_ai_session",
+        value: randomUUID(),
+        url: "http://localhost:3000",
+      },
     ]);
 
     await page.goto("/admin/ai");

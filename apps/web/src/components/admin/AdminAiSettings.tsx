@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
   useMutation,
   useQueryClient,
@@ -11,6 +11,7 @@ import type {
   AiProvider,
   AiSettingsState,
   AiSettingsTestResult,
+  UpdateAiSettingsRequest,
 } from "@asobeast/shared";
 import { LocalTime } from "@/components/layout/LocalTime";
 import { PANEL_HEADER } from "@/components/layout/panel-classes";
@@ -219,6 +220,7 @@ function AiSettingsHeader({
 
 function AiSettingsFields({
   apiKey,
+  apiKeyRef,
   baseUrl,
   model,
   apiKeySet,
@@ -229,6 +231,7 @@ function AiSettingsFields({
   onModelChange,
 }: {
   apiKey: string;
+  apiKeyRef: RefObject<HTMLInputElement | null>;
   baseUrl: string;
   model: string;
   apiKeySet: boolean;
@@ -256,6 +259,7 @@ function AiSettingsFields({
           </span>
         </div>
         <Input
+          ref={apiKeyRef}
           id={apiKeyId}
           type="password"
           autoComplete="new-password"
@@ -318,10 +322,18 @@ function AiSettingsFields({
   );
 }
 
+interface SentSnapshot {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
 export function AdminAiSettings() {
   const { data } = useSuspenseQuery(adminAiSettingsOptions);
   const queryClient = useQueryClient();
 
+  const apiKeyRef = useRef<HTMLInputElement>(null);
+  const testGeneration = useRef(0);
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState(data.baseUrl ?? "");
   const [model, setModel] = useState(data.model ?? "");
@@ -332,28 +344,51 @@ export function AdminAiSettings() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const readOnly = data.lockedByEnv || !data.encryptionAvailable;
+  const savedBaseUrl = data.baseUrl ?? null;
+  const savedModel = data.model ?? null;
   const normalizedBaseUrl = baseUrl.trim() || null;
+  const normalizedModel = model.trim() || null;
+  const baseUrlChanged = normalizedBaseUrl !== savedBaseUrl;
+  const modelChanged = normalizedModel !== savedModel;
   const willClearKey =
-    !readOnly &&
-    data.apiKeySet &&
-    normalizedBaseUrl !== (data.baseUrl ?? null) &&
-    apiKey.trim().length === 0;
+    !readOnly && data.apiKeySet && baseUrlChanged && apiKey.trim().length === 0;
   const effectiveProvider = providerForBaseUrl(baseUrl, data.provider);
 
-  const applySaved = (saved: AiSettingsState, notice: string) => {
-    queryClient.setQueryData(adminKeys.ai(), saved);
-    void queryClient.invalidateQueries({ queryKey: aiStatusOptions.queryKey });
-    setApiKey("");
-    setBaseUrl(saved.baseUrl ?? "");
-    setModel(saved.model ?? "");
-    setSaveError(null);
-    setSaveNotice(notice);
+  const invalidateTest = () => {
+    testGeneration.current += 1;
     setTestResult(null);
   };
 
+  const applySaved = (
+    saved: AiSettingsState,
+    notice: string,
+    sent?: SentSnapshot,
+  ) => {
+    queryClient.setQueryData(adminKeys.ai(), saved);
+    void queryClient.invalidateQueries({ queryKey: aiStatusOptions.queryKey });
+    if (!sent) {
+      setApiKey("");
+      setBaseUrl(saved.baseUrl ?? "");
+      setModel(saved.model ?? "");
+    } else {
+      setApiKey((current) => (current === sent.apiKey ? "" : current));
+      setBaseUrl((current) =>
+        current === sent.baseUrl ? (saved.baseUrl ?? "") : current,
+      );
+      setModel((current) =>
+        current === sent.model ? (saved.model ?? "") : current,
+      );
+    }
+    setSaveError(null);
+    setSaveNotice(notice);
+    invalidateTest();
+  };
+
   const saveMutation = useMutation({
-    mutationFn: updateAdminAiSettings,
-    onSuccess: (saved) => applySaved(saved, "AI settings saved."),
+    mutationFn: ({ payload }: { payload: UpdateAiSettingsRequest; sent: SentSnapshot }) =>
+      updateAdminAiSettings(payload),
+    onSuccess: (saved, { sent }) =>
+      applySaved(saved, "AI settings saved.", sent),
     onError: (error) => {
       setSaveNotice(null);
       setSaveError(errorMessage(error, "Could not save AI settings."));
@@ -362,7 +397,10 @@ export function AdminAiSettings() {
 
   const clearKeyMutation = useMutation({
     mutationFn: () => updateAdminAiSettings({ apiKey: null }),
-    onSuccess: (saved) => applySaved(saved, "Stored API key cleared."),
+    onSuccess: (saved) => {
+      applySaved(saved, "Stored API key cleared.");
+      apiKeyRef.current?.focus();
+    },
     onError: (error) => {
       setSaveNotice(null);
       setSaveError(errorMessage(error, "Could not clear the stored API key."));
@@ -370,15 +408,22 @@ export function AdminAiSettings() {
   });
 
   const testMutation = useMutation({
-    mutationFn: testAdminAiSettings,
-    onSuccess: (result) => setTestResult(result),
-    onError: (error) =>
+    mutationFn: async (generation: number) => {
+      const result = await testAdminAiSettings();
+      return { generation, result };
+    },
+    onSuccess: ({ generation, result }) => {
+      if (generation === testGeneration.current) setTestResult(result);
+    },
+    onError: (error, generation) => {
+      if (generation !== testGeneration.current) return;
       setTestResult({
         ok: false,
         provider: null,
         model: null,
         error: errorMessage(error, "AI connection test failed."),
-      }),
+      });
+    },
   });
 
   const saving = saveMutation.isPending || clearKeyMutation.isPending;
@@ -389,12 +434,14 @@ export function AdminAiSettings() {
     setSaveNotice(null);
     setSaveError(null);
     const trimmedKey = apiKey.trim();
-    saveMutation.mutate({
-      provider: effectiveProvider,
-      baseUrl: normalizedBaseUrl,
-      model: model.trim() || null,
+    const payload: UpdateAiSettingsRequest = {
+      ...(baseUrlChanged
+        ? { provider: effectiveProvider, baseUrl: normalizedBaseUrl }
+        : {}),
+      ...(modelChanged ? { model: normalizedModel } : {}),
       ...(trimmedKey.length > 0 ? { apiKey: trimmedKey } : {}),
-    });
+    };
+    saveMutation.mutate({ payload, sent: { apiKey, baseUrl, model } });
   };
 
   const handleClearKey = () => {
@@ -406,8 +453,8 @@ export function AdminAiSettings() {
 
   const handleTest = () => {
     if (testMutation.isPending) return;
-    setTestResult(null);
-    testMutation.mutate();
+    invalidateTest();
+    testMutation.mutate(testGeneration.current);
   };
 
   return (
@@ -430,14 +477,24 @@ export function AdminAiSettings() {
           />
           <AiSettingsFields
             apiKey={apiKey}
+            apiKeyRef={apiKeyRef}
             baseUrl={baseUrl}
             model={model}
             apiKeySet={data.apiKeySet}
             readOnly={readOnly}
             willClearKey={willClearKey}
-            onApiKeyChange={setApiKey}
-            onBaseUrlChange={setBaseUrl}
-            onModelChange={setModel}
+            onApiKeyChange={(value) => {
+              setApiKey(value);
+              invalidateTest();
+            }}
+            onBaseUrlChange={(value) => {
+              setBaseUrl(value);
+              invalidateTest();
+            }}
+            onModelChange={(value) => {
+              setModel(value);
+              invalidateTest();
+            }}
           />
           {saveError ? (
             <Alert variant="destructive">
