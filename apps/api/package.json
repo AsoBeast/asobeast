@@ -92,7 +92,7 @@
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
     "cron-parser": "^5.10.7",
-    "helmet": "^8.3.0",
+    "helmet": "^9.0.0",
     "intl-messageformat": "^12.2.1",
     "ioredis": "^6.1.0",
     "mailchecker": "^6.0.21",
