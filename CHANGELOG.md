@@ -3,6 +3,24 @@
 All notable changes to asobeast are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.4.0](https://github.com/AsoBeast/asobeast/compare/v2.3.0...v2.4.0) (2026-12-26)
+
+
+### Features
+
+* **api:** add admin AI provider settings endpoints and resolver ([#1220](https://github.com/AsoBeast/asobeast/issues/1220)) ([d15d140](https://github.com/AsoBeast/asobeast/commit/d15d140ff63d99a2456cdd8196b7d67f7d9d5819))
+
+
+### Bug Fixes
+
+* **auth:** stop early page exits from locking a workspace out ([#1310](https://github.com/AsoBeast/asobeast/issues/1310)) ([95c8315](https://github.com/AsoBeast/asobeast/commit/95c83152d3e0571ecdbcd95f7052de00d8a743ac))
+* **jobs:** keep the daily run from getting redis killed ([#1329](https://github.com/AsoBeast/asobeast/issues/1329)) ([66e717b](https://github.com/AsoBeast/asobeast/commit/66e717bcb37f30c7b058c41bfb11cf927a904f15))
+* **keywords:** keep the keywords page of very large apps from timing out ([#1333](https://github.com/AsoBeast/asobeast/issues/1333)) ([be1f737](https://github.com/AsoBeast/asobeast/commit/be1f737dad151db3c46a2d9b943b2191cf2f0175))
+* **keywords:** tag every selected keyword in one request ([#1323](https://github.com/AsoBeast/asobeast/issues/1323)) ([6ad1e60](https://github.com/AsoBeast/asobeast/commit/6ad1e603fc43ec0e7db6ce7831b11853d70eb596))
+* **metadata:** keep captions when a screenshot read times out ([#1328](https://github.com/AsoBeast/asobeast/issues/1328)) ([dab33be](https://github.com/AsoBeast/asobeast/commit/dab33bee26cea04eb1b78cd03721a69ee3030f71))
+* **providers:** proxy App Store product pages and reject redirects ([#1222](https://github.com/AsoBeast/asobeast/issues/1222)) ([1af24bb](https://github.com/AsoBeast/asobeast/commit/1af24bbda0738c10a05312e924004972e2e822d1))
+* **shared:** raise the indie read budget to 600 a minute ([#1322](https://github.com/AsoBeast/asobeast/issues/1322)) ([82b8870](https://github.com/AsoBeast/asobeast/commit/82b8870d2e69b79ec2266efdd00747fab55193c0))
+
 ## [2.3.0](https://github.com/AsoBeast/asobeast/compare/v2.2.1...v2.3.0) (2026-12-23)
 
 
