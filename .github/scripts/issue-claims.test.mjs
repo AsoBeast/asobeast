@@ -152,6 +152,20 @@ test("a step of two issues pins the ones its author holds", () => {
   );
 });
 
+for (const list of ["#936, #937", "#936 and #937", "#936/#937"]) {
+  test(`only the first number of ${list} follows part of`, () => {
+    const { issues } = run(CLAIM, {
+      issues: [issue(), issue({ number: 937 })],
+      pulls: [pull({ body: `Part of ${list}` })],
+    });
+
+    assert.deepEqual(
+      issues.map((item) => item.labels),
+      [["in progress"], []],
+    );
+  });
+}
+
 test("a pull request can close one issue and be a step of another", () => {
   const { issues, labels } = run(CLAIM, {
     issues: [
@@ -181,10 +195,10 @@ test("a step by a team member pins the issue and gets no label", () => {
 
 for (const [name, overrides] of [
   ["a merged step", {}],
-  ["a closed pull request without an issue", { body: "" }],
+  ["a closed pull request without an issue", { state: "closed", body: "" }],
   [
     "a closed pull request that closes a free issue",
-    { body: "Closes #936", closes: [936] },
+    { state: "closed", body: "Closes #936", closes: [936] },
   ],
 ]) {
   test(`an edit of ${name} changes nothing`, () => {
@@ -198,7 +212,7 @@ for (const [name, overrides] of [
       comments,
     } = run(CLAIM, {
       issues,
-      pulls: [pull({ state: "closed", ...overrides })],
+      pulls: [pull({ state: "merged", ...overrides })],
     });
 
     assert.deepEqual(after, before);
@@ -230,6 +244,7 @@ for (const [name, issues, body] of [
     "Part of https://github.com/AsoBeast/asobeast/pull/936",
   ],
   ["a number named later", [issue()], "Part of #12. Stacked on #936"],
+  ["a number too long for an issue", [issue()], `Part of #936${"0".repeat(9)}`],
   ["a counterpart", [issue()], "The counterpart of #936"],
   ["no issue", [issue()], ""],
   ["no issue in an empty description", [issue()], null],
@@ -246,6 +261,17 @@ for (const [name, issues, body] of [
     assert.equal(comments.length, 1);
   });
 }
+
+test("a step of a pull request assigned to its author is flagged", () => {
+  const { labels } = run(CLAIM, {
+    pulls: [
+      pull({ body: "Part of #937" }),
+      pull({ number: 937, assignees: [AUTHOR] }),
+    ],
+  });
+
+  assert.deepEqual(labels, ["community", "unclaimed"]);
+});
 
 test("a pull request that closes a free issue still claims it", () => {
   const { issue: claimed, labels } = run(CLAIM, {
@@ -287,11 +313,55 @@ test("the sweep flags a step once its issue belongs to someone else", () => {
   assert.equal(comments.length, 1);
 });
 
+for (const body of ["", "Part of #12"]) {
+  test(`the sweep flags ${JSON.stringify(body)} while its author holds another issue`, () => {
+    const { labels } = run(FLAGS, {
+      issues: [issue()],
+      pulls: [pull({ body })],
+    });
+
+    assert.deepEqual(labels, ["community", "unclaimed"]);
+  });
+}
+
+test("the sweep unpins an issue nobody holds", () => {
+  const { issue: swept } = run(PINS, {
+    issues: [issue({ assignees: [], labels: ["in progress"] })],
+    pulls: [pull()],
+  });
+
+  assert.deepEqual(swept.labels, []);
+});
+
+test("the sweep survives pull requests that name thousands of issues", () => {
+  const body = Array.from(
+    { length: 400 },
+    (_, index) => `Part of #${100000 + index}`,
+  ).join("\n");
+  const flood = Array.from({ length: 60 }, (_, index) =>
+    pull({ number: 2000 + index, author: "other", body }),
+  );
+
+  const { issue: pinned } = run(PINS, {
+    issues: [issue()],
+    pulls: [pull(), ...flood],
+  });
+
+  assert.deepEqual(pinned.labels, ["in progress"]);
+});
+
 for (const [name, pulls, pinned] of [
   ["an open step by its assignee", [pull()], true],
   ["an active draft step", [pull({ draft: true })], true],
   ["an idle draft step", [pull({ draft: true, updatedAt: LONG_AGO })], false],
+  ["a step of another issue", [pull({ body: "Part of #937" })], false],
   ["a step by someone else", [pull({ author: "other" })], false],
+  ["a merged step", [pull({ state: "merged" })], false],
+  [
+    "a closed pull request that closes it",
+    [pull({ state: "closed", body: "", closes: [936] })],
+    false,
+  ],
   ["a step against another branch", [pull({ base: "i18n" })], false],
   ["a pull request that closes it", [pull({ body: "", closes: [936] })], true],
   ["no description", [pull({ body: null })], false],

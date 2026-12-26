@@ -19,7 +19,7 @@ on:
 permissions: {}
 
 env:
-  PART_OF: 'def part_of: (. // "") | gsub("<!--.*?(-->|$)"; ""; "p") | [scan("(?i)(?<![a-z0-9])part\\s+of[*_:]*\\s+(?:issue\\s+)?[*_<\\[]*(?:#|\\Q\(env.GH_REPO)\\E#|https://github\\.com/\\Q\(env.GH_REPO)\\E/issues/)([0-9]+)(?![a-z0-9])") | .[0] | tonumber] | unique;'
+  PART_OF: 'def part_of: (. // "") | gsub("<!--.*?(-->|$)"; ""; "p") | [scan("(?i)(?<![a-z0-9])part\\s+of[*_:]*\\s+(?:issue\\s+)?[*_<\\[]*(?:#|\\Q\(env.GH_REPO)\\E#|https://github\\.com/\\Q\(env.GH_REPO)\\E/issues/)([0-9]{1,9})(?![a-z0-9])") | .[0] | tonumber] | unique;'
 
 jobs:
   claims:
@@ -304,9 +304,9 @@ jobs:
           pinned=$(open_issues "labels=$PIN_LABEL")
           for issue in $(printf '%s\n%s\n' "$assigned" "$pinned" | sort -un); do
             issue_state=$(gh api graphql -f query="$query" -f o="$owner" -f r="$name" -F n="$issue" --jq '.data.repository.issue')
-            verdict=$(jq -r --arg pin "$PIN_LABEL" --argjson idle "$((DRAFT_IDLE_DAYS * 86400))" --argjson issue "$issue" --argjson steps "$steps" '
+            verdict=$(jq -r --arg pin "$PIN_LABEL" --argjson idle "$((DRAFT_IDLE_DAYS * 86400))" --argjson issue "$issue" --slurpfile steps <(printf '%s' "$steps") '
               ([.assignees.nodes[].login]) as $assignees
-              | ([.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN")] + [$steps[] | select(.issues | index($issue))]) as $pulls
+              | ([.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN")] + [$steps[0][] | select(.issues | index($issue))]) as $pulls
               | any($pulls[]; ((.author.login // "") as $a | $assignees | index($a)) and ((.isDraft | not) or (.updatedAt | fromdateiso8601) > now - $idle)) as $covered
               | ([.labels.nodes[].name] | index($pin) != null) as $has_pin
               | if $covered and ($has_pin | not) then "add" elif ($covered | not) and $has_pin then "remove" else "keep" end

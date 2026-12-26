@@ -43,9 +43,11 @@ const issueOf = (number) =>
 const pullOf = (number) =>
   state.pulls.find((pull) => pull.number === Number(number));
 
+const stateOf = (item) => item.state ?? "open";
+
 const restIssue = (item) => ({
   number: item.number,
-  state: item.state ?? "open",
+  state: stateOf(item),
   labels: item.labels.map(named),
   assignees: (item.assignees ?? []).map(user),
   ...(state.pulls.includes(item) ? { pull_request: {} } : {}),
@@ -94,7 +96,7 @@ const graphIssue = (issue) => ({
   closedByPullRequestsReferences: nodes(
     state.pulls.filter((pull) => pull.closes?.includes(issue.number)),
     (pull) => ({
-      state: "OPEN",
+      state: stateOf(pull).toUpperCase(),
       isDraft: pull.draft ?? false,
       updatedAt: restPull(pull).updated_at,
       author: user(pull.author),
@@ -123,7 +125,12 @@ const api = () => {
   const method =
     flags["-X"] ?? (Object.keys(fields).length > 0 ? "POST" : "GET");
   if (method === "GET" && resource === "pulls") {
-    return respond(state.pulls.map(restPull));
+    const wanted = new URLSearchParams(path.split("?")[1]).get("state");
+    return respond(
+      state.pulls
+        .filter((pull) => wanted === "all" || stateOf(pull) === wanted)
+        .map(restPull),
+    );
   }
   if (method === "GET" && !number) {
     return respond(
@@ -159,7 +166,7 @@ if (words[0] === "api") {
   const pull = pullOf(words[2]);
   const [owner, name] = process.env.GH_REPO.split("/");
   respond({
-    state: pull.state === "closed" ? "CLOSED" : "OPEN",
+    state: stateOf(pull).toUpperCase(),
     body: pull.body,
     closingIssuesReferences: (pull.closes ?? []).map((number) => ({
       number,
