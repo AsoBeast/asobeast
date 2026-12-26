@@ -3581,8 +3581,11 @@ const routes: Route[] = [
             ? false
             : current.apiKeySet
           : Boolean(body.apiKey?.trim());
+      const parsedHost = nextBaseUrl ? URL.parse(nextBaseUrl)?.hostname : null;
       const nextProvider =
-        nextBaseUrl && !nextBaseUrl.includes("openai.com")
+        parsedHost &&
+        parsedHost !== "openai.com" &&
+        !parsedHost.endsWith(".openai.com")
           ? "compatible"
           : "openai";
       const next: MockAiSettingsState = {
