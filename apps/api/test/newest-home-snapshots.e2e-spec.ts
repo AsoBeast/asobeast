@@ -57,7 +57,16 @@ const captureOf = ({
   country,
   localization,
   title: appId,
+  subtitle: `Genre ${genre}`,
   description: appId,
+  ratingAvg: 4.25,
+  ratingCount: genre,
+  ratingHistogram: { 1: 2, 5: genre },
+  installs: 5_000_000_000n + BigInt(genre),
+  price: 2.99,
+  version: '1.2.3',
+  releasedAt: new Date('2020-02-29T10:11:12.345Z'),
+  storeUpdatedAt: new Date('2026-12-01T00:00:00.000Z'),
   raw: { primaryGenreId: genre, price: 0 },
   capturedAt: new Date(NEWEST.getTime() - daysOld * DAY_MS),
 });
@@ -253,6 +262,7 @@ describe('Newest home snapshots (e2e)', () => {
       ),
     );
     expect([...newest.keys()].sort()).toEqual(['many', 'one', 'other']);
+    expect(newest.get('one')?.installs).toBe(5_000_006_014n);
   });
 
   it('answers one market without the home listing or another localization', async () => {
