@@ -16,6 +16,7 @@ import { WORKSPACE_STAGE_SELECT } from '../billing/workspace-stage';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { FIRST_DAY_RANKING } from './first-day-ranking';
 import {
   countsByKey,
   signupSeries,
@@ -142,12 +143,7 @@ export class SupportOverviewService {
   private async activationSince(since: Date): Promise<AdminActivation> {
     const [row] = await this.prisma.$queryRaw<AdminActivation[]>`
       SELECT COUNT(*)::int AS "importedLast30Days",
-             COUNT(*) FILTER (WHERE EXISTS (
-               SELECT 1 FROM "KeywordRanking" r
-               WHERE r."appId" = a."id"
-                 AND r."position" IS NOT NULL
-                 AND r."createdAt" <= a."createdAt" + interval '1 day'
-             ))::int AS "rankedWithinADay",
+             COUNT(*) FILTER (WHERE EXISTS (${FIRST_DAY_RANKING}))::int AS "rankedWithinADay",
              COUNT(*) FILTER (WHERE s."completedAt" IS NOT NULL)::int AS "completedSetup"
       FROM "App" a
       LEFT JOIN "AppSetup" s ON s."appId" = a."id"

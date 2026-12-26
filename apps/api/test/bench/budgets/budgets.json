@@ -905,6 +905,9 @@
     },
     "M": {
       "statementsPerCheck": 37
+    },
+    "L": {
+      "statementsPerCheck": 80
     }
   }
 }
