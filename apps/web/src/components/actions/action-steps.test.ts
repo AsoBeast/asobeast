@@ -224,7 +224,7 @@ describe("actionSteps", () => {
       const steps = [
         'See which apps lead the search for "obsidian": one of the first three may use it as its name',
         "If it is another app's name, set the keyword's type to Competitor brand on the keywords page, and keep it out of your listing",
-        "If it is an ordinary word, set its type to Generic and leave this action open: the next daily run says where to put it",
+        "If it is not, set its type to Generic, or to Own brand when it names your own app, and leave this action open: the next daily run says where to put it",
       ];
 
       expect(
