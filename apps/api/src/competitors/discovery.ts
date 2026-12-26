@@ -1,5 +1,10 @@
 import { CompetitorDiscoveryItem } from '@asobeast/shared';
 
+interface DiscoveryIcon {
+  url: string;
+  date: Date;
+}
+
 export interface DiscoveryRow {
   storeAppId: string;
   title: string;
@@ -7,15 +12,20 @@ export interface DiscoveryRow {
   iconUrl: string | null;
   ratingAvg: number | null;
   ratingCount: number | null;
-  position: number;
   date: Date;
   country: string;
   keywordText: string;
+  appearances: number;
+  positionSum: number;
+  bestPosition: number;
+  newestIcon: DiscoveryIcon | null;
 }
+
+type Seen = Pick<DiscoveryRow, 'date' | 'country'>;
 
 interface DiscoveryGroup {
   latest: DiscoveryRow;
-  iconRow: DiscoveryRow | null;
+  icon: (DiscoveryIcon & Seen) | null;
   appearances: number;
   positionSum: number;
   bestPosition: number;
@@ -25,7 +35,7 @@ interface DiscoveryGroup {
 const DISCOVERY_LIMIT = 20;
 const KEYWORD_SAMPLE = 5;
 
-function fresher(candidate: DiscoveryRow, current: DiscoveryRow): boolean {
+function fresher(candidate: Seen, current: Seen): boolean {
   if (candidate.date.getTime() !== current.date.getTime()) {
     return candidate.date > current.date;
   }
@@ -46,10 +56,10 @@ function outranks(
 
 const newGroup = (row: DiscoveryRow): DiscoveryGroup => ({
   latest: row,
-  iconRow: null,
+  icon: null,
   appearances: 0,
   positionSum: 0,
-  bestPosition: row.position,
+  bestPosition: row.bestPosition,
   keywords: new Set<string>(),
 });
 
@@ -62,15 +72,16 @@ export function aggregateDiscovery(
   for (const row of rows) {
     const group = groups.get(row.storeAppId) ?? newGroup(row);
     groups.set(row.storeAppId, group);
-    group.appearances += 1;
-    group.positionSum += row.position;
-    group.bestPosition = Math.min(group.bestPosition, row.position);
+    group.appearances += row.appearances;
+    group.positionSum += row.positionSum;
+    group.bestPosition = Math.min(group.bestPosition, row.bestPosition);
     group.keywords.add(row.keywordText);
     if (outranks(row, group.latest, homeCountry)) {
       group.latest = row;
     }
-    if (row.iconUrl && (!group.iconRow || fresher(row, group.iconRow))) {
-      group.iconRow = row;
+    const icon = row.newestIcon && { ...row.newestIcon, country: row.country };
+    if (icon && (!group.icon || fresher(icon, group.icon))) {
+      group.icon = icon;
     }
   }
 
@@ -81,7 +92,7 @@ export function aggregateDiscovery(
       storeAppId,
       title: group.latest.title,
       developer: group.latest.developer,
-      iconUrl: group.latest.iconUrl ?? group.iconRow?.iconUrl ?? null,
+      iconUrl: group.latest.iconUrl ?? group.icon?.url ?? null,
       ratingAvg: group.latest.ratingAvg,
       ratingCount: group.latest.ratingCount,
       appearances: group.appearances,
@@ -94,7 +105,10 @@ export function aggregateDiscovery(
   }
 
   items.sort(
-    (a, b) => b.appearances - a.appearances || a.bestPosition - b.bestPosition,
+    (a, b) =>
+      b.appearances - a.appearances ||
+      a.bestPosition - b.bestPosition ||
+      a.storeAppId.localeCompare(b.storeAppId),
   );
   return items.slice(0, DISCOVERY_LIMIT);
 }

@@ -320,7 +320,7 @@ describe('AuditAiRunsService.execute', () => {
 
   it('stores the observations on the run it claimed and records today', async () => {
     const { service, prisma, auditAi, audit } = build();
-    auditAi.observe.mockResolvedValue(observations);
+    auditAi.observe.mockResolvedValue({ observations, model: MODEL });
 
     await service.execute('a', EARLIER);
 
@@ -341,9 +341,27 @@ describe('AuditAiRunsService.execute', () => {
     expect(audit.recordToday).toHaveBeenCalledWith('a');
   });
 
+  it('stores the model that answered even if the active model swaps mid-run', async () => {
+    const { service, prisma, auditAi } = build();
+    auditAi.observe.mockImplementation(() => {
+      auditAi.model = 'gpt-4.1';
+      return Promise.resolve({ observations, model: MODEL });
+    });
+
+    await service.execute('a', EARLIER);
+
+    const [[update]] = prisma.auditInsight.updateMany.mock.calls as Array<
+      [{ data: { inputHash: string; model: string } }]
+    >;
+    expect(update.data).toMatchObject({
+      model: MODEL,
+      inputHash: FINGERPRINT,
+    });
+  });
+
   it('discards the result when a newer request replaced the run', async () => {
     const { service, prisma, auditAi, audit } = build();
-    auditAi.observe.mockResolvedValue(observations);
+    auditAi.observe.mockResolvedValue({ observations, model: MODEL });
     prisma.auditInsight.updateMany.mockResolvedValue({ count: 0 });
 
     await service.execute('a', EARLIER);
@@ -353,7 +371,7 @@ describe('AuditAiRunsService.execute', () => {
 
   it('completes the run when recording the daily score fails', async () => {
     const { service, prisma, auditAi, audit } = build();
-    auditAi.observe.mockResolvedValue(observations);
+    auditAi.observe.mockResolvedValue({ observations, model: MODEL });
     audit.recordToday.mockRejectedValue(new Error('db down'));
 
     await expect(service.execute('a', EARLIER)).resolves.toBeUndefined();
@@ -370,7 +388,7 @@ describe('AuditAiRunsService reservations', () => {
 
   it('charges the reservation a queued run carries', async () => {
     const { service, auditAi } = build();
-    auditAi.observeReserved.mockResolvedValue(observations);
+    auditAi.observeReserved.mockResolvedValue({ observations, model: MODEL });
 
     await service.execute('a', EARLIER, 'call_1');
 
@@ -380,7 +398,7 @@ describe('AuditAiRunsService reservations', () => {
 
   it('spends a call for a run queued without a reservation', async () => {
     const { service, auditAi } = build();
-    auditAi.observe.mockResolvedValue(observations);
+    auditAi.observe.mockResolvedValue({ observations, model: MODEL });
 
     await service.execute('a', EARLIER);
 

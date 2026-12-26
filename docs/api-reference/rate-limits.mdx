@@ -68,7 +68,7 @@ A class is also not a permission. A read only token may call any endpoint that d
 
 | Limit | Indie | Ultimate |
 | --- | --- | --- |
-| Read requests per minute | 300 | 900 |
+| Read requests per minute | 600 | 900 |
 | Write requests per minute | 60 | 200 |
 | Requests per day | 40,000 | 400,000 |
 | Requests in parallel | 16 | 48 |
@@ -85,6 +85,8 @@ A class is also not a permission. A read only token may call any endpoint that d
 | Followed chart categories | 10 | 50 |
 
 A chart category is one store, storefront, category and device, and its free, paid and grossing charts count once. See [Read top charts](/guides/top-charts#what-does-it-cost).
+
+A request over the parallel limit waits up to 4 seconds for one of the others to finish, and is refused with a `429` only when none does. It counts against the per minute and per day budgets either way. A request that ends, or whose client disconnects, gives its place back at once. The per minute and per day budgets never wait: a request over one of them is refused straight away.
 
 A trialing workspace runs at the limits of the plan it chose, and reports that plan, with the AI allowance at 25 calls until the first charge. A workspace whose plan has lapsed keeps the same read allowance, because its data stays readable and exportable while its capacity does not.
 
@@ -128,7 +130,7 @@ A client that reads `RateLimit-Remaining` and honours `Retry-After` never needs 
 }
 ```
 
-`window` is `minute`, `hour`, `day` or `concurrent`. Waiting for `resetSeconds` is the whole fix for every window except `concurrent`, where you reduce how many requests you have open at once.
+`window` is `minute`, `hour`, `day` or `concurrent`. Waiting for `resetSeconds` is the whole fix for every window except `concurrent`, where you reduce how many requests you have open at once, because the refused request already waited for a free place.
 
 ## A spent on demand allowance names its action
 
