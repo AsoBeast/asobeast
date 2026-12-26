@@ -1,4 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import { loadSerpDays } from './keyword-serp-days';
 
 interface DayRow {
@@ -63,7 +64,7 @@ describe('loadSerpDays', () => {
     await load(prisma, ['k1']);
 
     expect(prisma.$queryRaw.mock.calls[0].slice(1)).toEqual([['k1']]);
-    expect(prisma.$queryRaw.mock.calls[1].slice(1)).toEqual([
+    expect(sentSql(prisma.$queryRaw.mock.calls[1]).values).toEqual([
       ['k1'],
       '2026-10-20',
       10,

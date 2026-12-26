@@ -67,7 +67,7 @@ BENCH_SIZE=M pnpm --filter web run bench:web
 
 At M and L the dataset also holds a portfolio workspace, twelve apps on both stores with a full history. The job pass runs its Action Center step while one small request at a time goes out, each 500 ms after the last answer, and fails when a request fails or answers more than a second after it was due. `bench:jobs` runs with a 640 MB heap limit, the default the Compose files give the API, so a step that needs more memory ends the run; the table shows the highest heap reading taken after a request.
 
-L needs about 50 GB free in the Docker data volume and takes a long while to seed. Before a release, run all three commands above with `BENCH_SIZE=L`: the route, job and browser passes. Set `BENCH_COMPARE` on the route pass to the previous release's L result file to see which plans changed. Statement counts above M's are printed as notes to read, not failures.
+L needs about 50 GB free in the Docker data volume and takes a long while to seed. Before a release, run all three commands above with `BENCH_SIZE=L`: the route, job and browser passes. Set `BENCH_COMPARE` on the route pass to the previous release's fresh L result file to see which plans changed. Each result file, stale and fresh, holds the query plans of its own statistics; a statement the time limit stopped leaves no plan. The route pass prints statement counts above M's as notes to read, not failures; the job pass fails when a keyword check runs more statements than the budget of its size.
 
 Each pass prints a table and writes its results under `apps/api/test/bench/out/` and `apps/web/bench-results/`. A breach line names the case and what it broke: a p50 time or a statement count over its budget, an answer outside 2xx, the ten second ceiling, or a missing budget. Fix a breach, or recalibrate the budget with `BENCH_CALIBRATE=1`, in the same pull request, and say why in its description.
 
@@ -81,7 +81,7 @@ The benchmark seeds only a database whose name ends in `_bench`, never sends a r
 | `BENCH_RUNS`        | Timed runs per route case, overriding the size default                           |
 | `BENCH_CALIBRATE`   | `1` writes budgets from this run instead of checking them                        |
 | `BENCH_TIME_FACTOR` | Multiplies every time budget, for a slower machine                               |
-| `BENCH_COMPARE`     | An earlier fresh run's result file to diff query plans against                   |
+| `BENCH_COMPARE`     | An earlier result file, compared with the pass that has the same statistics      |
 | `BENCH_PLANS`       | `0` skips the query plan pass                                                    |
 | `BENCH_PLAN_MS`     | Slowest statement time, in milliseconds, whose plan is logged (default 100)      |
 | `BENCH_CHECKS`      | Keyword checks the job pass runs                                                 |

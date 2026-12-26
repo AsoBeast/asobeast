@@ -21,6 +21,7 @@ const DAYS = 60;
 const RIVALS = 5;
 const PAUSED_FOR_DAYS = 30;
 const DORMANT_FOR_DAYS = 100;
+const QUIET_FOR_DAYS = 20;
 const SMALL_KEYWORDS = 20;
 const SMALL_DAYS = 30;
 const OTHER_WORKSPACE_ID = 'ws_stale_statistics';
@@ -29,6 +30,7 @@ const STALE_TABLES = ['KeywordRanking', 'KeywordMetric', 'TrackedKeyword'];
 describe('Reads under stale statistics (e2e)', () => {
   let stack: StatementLimitStack;
   let paused: string;
+  let newcomer: string;
 
   const seedApp = async (
     storeAppId: string,
@@ -133,7 +135,7 @@ describe('Reads under stale statistics (e2e)', () => {
     for (const id of [appId, ...rivals]) {
       await seedRankings(id, DEFAULT_WORKSPACE_ID, 'kw-', KEYWORDS, DAYS);
     }
-    const newcomer = await seedApp('newcomer', DEFAULT_WORKSPACE_ID, appId);
+    newcomer = await seedApp('newcomer', DEFAULT_WORKSPACE_ID, appId);
     await seedRankings(newcomer, DEFAULT_WORKSPACE_ID, 'kw-', KEYWORDS, 1);
     paused = await seedApp('paused', DEFAULT_WORKSPACE_ID, appId);
     await seedRankings(paused, DEFAULT_WORKSPACE_ID, 'kw-', KEYWORDS, DAYS);
@@ -204,6 +206,43 @@ describe('Reads under stale statistics (e2e)', () => {
       expect(positions[paused]).toBe(1 + ((keyword + PAUSED_FOR_DAYS) % 40));
       expect(unchecked).toEqual([]);
     }
+  });
+
+  it('answers the comparison of a quiet keyword a new competitor never had', async () => {
+    const { prisma, appId } = stack;
+    const checked = await prisma.app.findMany({
+      where: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        id: { not: newcomer },
+        OR: [{ id: appId }, { primaryAppId: appId }],
+      },
+      select: { id: true },
+    });
+    await seedKeywords('quiet-', 1);
+    await seedTracked(appId, 'quiet-', 1);
+    for (const { id } of checked) {
+      await seedRankings(
+        id,
+        DEFAULT_WORKSPACE_ID,
+        'quiet-',
+        1,
+        DAYS,
+        QUIET_FOR_DAYS,
+      );
+    }
+
+    const comparison = await read<KeywordComparison>(
+      `/apps/${appId}/keywords/compare`,
+    );
+    await prisma.keyword.delete({ where: { id: 'quiet-1' } });
+
+    expect(comparison.rows).toHaveLength(KEYWORDS + 1);
+    const quiet = comparison.rows.find(
+      ({ keywordId }) => keywordId === 'quiet-1',
+    );
+    expect(quiet?.you).toBe(2);
+    expect(quiet?.positions[paused]).toBe(2);
+    expect(quiet?.unchecked).toEqual([newcomer]);
   });
 
   it('answers the Keywords page of an app', async () => {

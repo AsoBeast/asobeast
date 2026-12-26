@@ -4,6 +4,7 @@ import type { Client } from 'pg';
 import { startBenchApp } from '../app/bench-app';
 import { assertBenchDatabase, benchPostgres } from '../bench-database';
 import { agentPool } from '../measure/route-pass';
+import type { RunResult } from '../report/run-result';
 import type { BenchIds } from '../routes/bench-ids';
 import type { RouteCase } from '../routes/route-cases';
 import { ROUTE_MARKER, markedRoutes } from './plan-log';
@@ -116,13 +117,12 @@ export async function capturePlans(
 }
 
 export function planChangeLines(
-  plans: PlanCapture[],
+  { stats, plans = [] }: Pick<RunResult, 'stats' | 'plans'>,
   comparePath: string | undefined,
 ): string[] {
   if (!comparePath) return [];
-  const earlier = JSON.parse(readFileSync(comparePath, 'utf8')) as {
-    plans?: PlanCapture[];
-  };
+  const earlier = JSON.parse(readFileSync(comparePath, 'utf8')) as RunResult;
+  if (earlier.stats !== stats) return [];
   return diffPlans(earlier.plans ?? [], plans).map(
     (change) =>
       `plan changed for ${change.key} ${change.queryKey}: ${change.before} -> ${change.after}`,

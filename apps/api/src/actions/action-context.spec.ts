@@ -12,6 +12,7 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { DEFAULT_WORKSPACE_ID } from '../common/tenancy/default-workspace';
 import { ActionFunnelReader } from './action-funnel';
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import { KeywordsService } from '../keywords/keywords.service';
 import {
   ActionsMetadataAudit,
@@ -223,13 +224,13 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
       }),
     );
 
-const readsSnapshotDays = ([sql]: [TemplateStringsArray, ...unknown[]]) =>
-  sql.join('').includes('AS titles');
+const readsSnapshotDays = (call: unknown[]) =>
+  sentSql(call).sql.includes('AS titles');
 
 const snapshotDayReads = (prisma: ReturnType<typeof buildPrisma>) =>
   prisma.$queryRaw.mock.calls
     .filter(readsSnapshotDays)
-    .map(([, ...values]) => values);
+    .map((call) => sentSql(call).values);
 
 const buildPrisma = (data: PrismaStubData = {}) => ({
   app: { findMany: jest.fn(() => Promise.resolve(data.apps ?? [APP])) },
@@ -256,10 +257,8 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
     ),
   },
   serpEntry: { findMany: jest.fn(() => Promise.resolve([])) },
-  $queryRaw: jest.fn((sql: TemplateStringsArray, ...values: unknown[]) =>
-    Promise.resolve(
-      readsSnapshotDays([sql, ...values]) ? (data.serpDays ?? []) : [],
-    ),
+  $queryRaw: jest.fn((...call: unknown[]) =>
+    Promise.resolve(readsSnapshotDays(call) ? (data.serpDays ?? []) : []),
   ),
   actionItem: {
     findMany: jest.fn((args: { where: HeldWhere }) =>
