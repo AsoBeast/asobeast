@@ -4,7 +4,11 @@ import { Logger } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 import { Queue, Worker } from 'bullmq';
 import { RedisOutageLog } from '../redis/redis-outage-log';
-import { isRedisUnreachable, QueueErrorReporter } from './queue-error-reporter';
+import {
+  isRedisFull,
+  isRedisUnreachable,
+  QueueErrorReporter,
+} from './queue-error-reporter';
 
 function unconnected<T extends EventEmitter>(type: { prototype: object }): T {
   const emitter = Object.create(type.prototype) as T;
@@ -31,6 +35,13 @@ class UnstartedWorker extends WorkerHost {
     return Promise.resolve();
   }
 }
+
+const OOM_REPLY =
+  "OOM command not allowed when used memory > 'maxmemory'. script: d96ca626, on @user_script:217.";
+const refusedWrite = () =>
+  Object.assign(new Error(OOM_REPLY), { name: 'ReplyError' });
+const refusedNextIteration = () =>
+  new Error(`Failed to add repeatable job for next iteration: ${OOM_REPLY}`);
 
 const coded = (code: string, message = '') =>
   Object.assign(new Error(message), { code });
@@ -69,6 +80,23 @@ describe('isRedisUnreachable', () => {
     ['a redis reply', new Error('WRONGTYPE Operation against a key')],
   ])('treats %s as a fault, not an outage', (_name, error) => {
     expect(isRedisUnreachable(error)).toBe(false);
+  });
+});
+
+describe('isRedisFull', () => {
+  it.each([
+    ['a refused write', refusedWrite()],
+    ['a scheduler that cannot add its next run', refusedNextIteration()],
+  ])('treats %s as a full redis', (_name, error) => {
+    expect(isRedisFull(error)).toBe(true);
+  });
+
+  it.each([
+    ['a lost job lock', new Error('Missing lock for job 1. moveToFinished')],
+    ['another redis reply', new Error('WRONGTYPE Operation against a key')],
+    ['a refused connection', coded('ECONNREFUSED')],
+  ])('does not treat %s as a full redis', (_name, error) => {
+    expect(isRedisFull(error)).toBe(false);
   });
 });
 
@@ -124,6 +152,33 @@ describe('QueueErrorReporter', () => {
     expect(warned).toHaveBeenCalledWith(
       expect.stringMatching(/^redis is unreachable.*: ECONNREFUSED$/),
     );
+  });
+
+  it('names a full redis once in the log instead of printing every retry', () => {
+    reporter.onApplicationBootstrap();
+
+    for (let attempt = 0; attempt < 11; attempt++) {
+      worker.emit('error', refusedWrite());
+      worker.emit('error', refusedNextIteration());
+      queue.emit('error', refusedWrite());
+    }
+
+    expect(failed.mock.calls).toEqual([
+      ['redis is full, so queued work waits until memory is freed'],
+    ]);
+    expect(warned).not.toHaveBeenCalled();
+    expect(printed).not.toHaveBeenCalled();
+  });
+
+  it('still logs a worker fault while redis is full', () => {
+    reporter.onApplicationBootstrap();
+    const fault = new Error('Missing lock for job 1. moveToFinished');
+
+    worker.emit('error', refusedWrite());
+    worker.emit('error', fault);
+
+    expect(failed).toHaveBeenCalledTimes(2);
+    expect(failed).toHaveBeenLastCalledWith('a queue reported an error', fault);
   });
 
   it('listens once to a queue listed twice', () => {

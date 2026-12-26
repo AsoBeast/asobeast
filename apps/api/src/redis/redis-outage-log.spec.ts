@@ -6,10 +6,12 @@ const refused = () =>
 
 describe('RedisOutageLog', () => {
   let warn: jest.SpyInstance;
+  let failed: jest.SpyInstance;
 
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-10-10T10:34:50Z') });
     warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    failed = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
   });
 
   afterEach(() => {
@@ -63,5 +65,33 @@ describe('RedisOutageLog', () => {
     expect(warn).toHaveBeenCalledWith(
       'redis is unreachable, so queued work waits and request path reads and rate limits fail fast: AggregateError',
     );
+  });
+
+  it('names a full redis again only once the interval has passed', () => {
+    const log = new RedisOutageLog();
+
+    log.reportFull();
+    jest.advanceTimersByTime(OUTAGE_WARN_INTERVAL_MS - 1);
+    log.reportFull();
+    expect(failed.mock.calls).toEqual([
+      ['redis is full, so queued work waits until memory is freed'],
+    ]);
+
+    jest.advanceTimersByTime(1);
+    log.reportFull();
+    expect(failed).toHaveBeenCalledTimes(2);
+  });
+
+  it('names a full redis right after an outage, and an outage right after a full redis', () => {
+    const outageFirst = new RedisOutageLog();
+    outageFirst.report(refused());
+    outageFirst.reportFull();
+
+    const fullFirst = new RedisOutageLog();
+    fullFirst.reportFull();
+    fullFirst.report(refused());
+
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(failed).toHaveBeenCalledTimes(2);
   });
 });
