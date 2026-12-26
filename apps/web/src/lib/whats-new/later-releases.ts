@@ -2,6 +2,20 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-26",
+    title: "Configure AI from Admin",
+    summary:
+      "Self-hosted operators can now set up, update and test their AI provider from the web app.",
+    changes: [
+      {
+        kind: "new",
+        title: "AI settings in Admin",
+        text: "A new AI tab in Admin lets the instance operator save an encrypted API key, optional base URL and model without restarting the server. A Test connection button checks the setup without spending any workspace allowance, and setting any AI environment variable keeps all three fields locked.",
+      },
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-23",
     title: "Answer every review",

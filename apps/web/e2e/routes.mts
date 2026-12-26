@@ -25,6 +25,7 @@ export const SIGNED_IN_ROUTES = [
   ["admin-workspaces", "/admin/workspaces"],
   ["admin-users", "/admin/users"],
   ["admin-apps", "/admin/apps"],
+  ["admin-ai", "/admin/ai"],
   ["app-overview", `/apps/${APP}`],
   ["app-keywords", `/apps/${APP}/keywords`],
   ["app-keywords-discovered", `/apps/${APP}/keywords?tab=discovered`],

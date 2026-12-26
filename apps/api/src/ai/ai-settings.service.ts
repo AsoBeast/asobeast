@@ -85,6 +85,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
   private cacheGeneration = 0;
   private commitSeq = 0;
   private publishedSeq = 0;
+  private warnedUnopenableKey: string | null = null;
   private retryTimer: NodeJS.Timeout | null = null;
   private retryAttempt = 0;
   private inFlightLoad: Promise<StoredSettingsRow | null> | null = null;
@@ -226,6 +227,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
       this.retryAttempt = 0;
       this.clearRetryTimer();
     }
+    this.warnIfOpenRegistration(saved.apiKeyCiphertext !== null);
     return this.stateFromRow(saved);
   }
 
@@ -322,6 +324,20 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
     return fresh;
   }
 
+  private warnIfOpenRegistration(hasKey: boolean): void {
+    if (
+      hasKey &&
+      this.config.get('NODE_ENV', { infer: true }) === 'production' &&
+      this.config.get('AUTH_ALLOW_REGISTRATION', { infer: true }) &&
+      !this.config.get('BILLING_ENABLED', { infer: true }) &&
+      this.config.get('AI_CALLS_PER_MONTH', { infer: true }) === null
+    ) {
+      this.logger.warn(
+        'An AI API key is saved on a self-hosted instance with open registration and no AI_CALLS_PER_MONTH. Every account that registers can make unlimited AI calls on your key. Set AI_CALLS_PER_MONTH to the calls each workspace may make per month, or close registration with AUTH_ALLOW_REGISTRATION=false.',
+      );
+    }
+  }
+
   private readRow(): Promise<StoredSettingsRow | null> {
     return this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
       READ_JUSTIFICATION,
@@ -397,10 +413,17 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
   private openKey(ciphertext: string): string | null {
     if (!this.box) return null;
     try {
-      return this.box.open(ciphertext, SEAL_CONTEXT);
+      const plaintext = this.box.open(ciphertext, SEAL_CONTEXT);
+      if (this.warnedUnopenableKey === ciphertext) {
+        this.warnedUnopenableKey = null;
+      }
+      return plaintext;
     } catch (error) {
       if (error instanceof SecretBoxError) {
-        this.logger.warn('could not decrypt stored AI API key', error);
+        if (this.warnedUnopenableKey !== ciphertext) {
+          this.warnedUnopenableKey = ciphertext;
+          this.logger.warn('could not decrypt stored AI API key', error);
+        }
         return null;
       }
       throw error;

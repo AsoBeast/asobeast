@@ -49,6 +49,7 @@ import {
   listKeywordInspections,
   getAction,
   getActionActivity,
+  getAdminAiSettings,
   getAdminApps,
   getAdminConversion,
   getAdminDepartures,
@@ -465,6 +466,7 @@ export const adminKeys = {
   departures: () => [...adminKeys.all, "departures"] as const,
   capacity: () => [...adminKeys.all, "capacity"] as const,
   proxyPool: () => [...adminKeys.all, "proxy-pool"] as const,
+  ai: () => [...adminKeys.all, "ai"] as const,
   workspaces: () => [...adminKeys.all, "workspaces"] as const,
   workspace: (workspaceId: string) =>
     [...adminKeys.workspaces(), workspaceId] as const,
@@ -504,6 +506,12 @@ export const adminCapacityOptions = queryOptions({
 export const adminProxyPoolOptions = queryOptions({
   queryKey: adminKeys.proxyPool(),
   queryFn: getProxyPool,
+  staleTime: ADMIN_STALE_MS,
+});
+
+export const adminAiSettingsOptions = queryOptions({
+  queryKey: adminKeys.ai(),
+  queryFn: getAdminAiSettings,
   staleTime: ADMIN_STALE_MS,
 });
 
