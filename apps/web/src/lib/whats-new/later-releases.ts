@@ -2,8 +2,8 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
-    version: "2.3.1",
-    date: "2026-12-24",
+    version: "2.4.0",
+    date: "2026-12-30",
     title: "Action Center advice you can trust more",
     summary: "We checked the advice on 300 real apps and fixed what was wrong.",
     changes: [
