@@ -1,0 +1,344 @@
+import type { Page } from "@playwright/test";
+import { APP_1_DETAIL, APP_RIVAL_ID, PRIVATE_FIELD_WORD } from "./fixtures.mts";
+import { holdRequest, pressFromKeyboard } from "./held-request.mts";
+import { seedCookies } from "./routes.mts";
+import { expect, test } from "./session.mts";
+
+const REPORT = `/apps/${APP_1_DETAIL.id}/report`;
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const section = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+
+const printButton = (page: Page) =>
+  page.getByRole("button", { name: "Print report" });
+
+test("opens with the score, the main problems and the first fixes", async ({
+  page,
+}) => {
+  await page.goto(REPORT);
+  const summary = section(page, "Summary");
+
+  await expect(
+    summary.getByRole("img", { name: /^ASO score 74/ }),
+  ).toBeVisible();
+  await expect(summary.getByText("Good", { exact: true })).toBeVisible();
+  await expect(summary.getByText("82% of the rubric measured")).toBeVisible();
+  await expect(
+    summary.getByText("Counts keywords from every market you track."),
+  ).toBeVisible();
+
+  const problems = summary.getByRole("list", { name: "Main problems" });
+  await expect(problems.getByRole("listitem")).toHaveCount(2);
+  await expect(problems.getByRole("listitem").first()).toContainText(
+    "Subtitle",
+  );
+
+  const fixes = summary.getByRole("list", { name: "What to do first" });
+  await expect(fixes.getByRole("listitem")).toHaveCount(4);
+  await expect(fixes.getByRole("listitem").first()).toContainText(
+    "Add a subtitle",
+  );
+  await expect(fixes.getByRole("listitem").first()).toContainText(
+    "+4.2 points",
+  );
+});
+
+test("names the file after the app and the day", async ({ page }) => {
+  await page.goto(REPORT);
+
+  await expect(page).toHaveTitle(
+    `ASO report: ${APP_1_DETAIL.name}, ${today()}`,
+  );
+});
+
+test("reads Report in the breadcrumb and adds no sidebar item", async ({
+  page,
+}) => {
+  await page.goto(REPORT);
+
+  await expect(
+    page.getByRole("navigation", { name: "breadcrumb" }).getByText("Report", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Report", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("answers not found for a competitor", async ({ page }) => {
+  await page.goto(`/apps/${APP_RIVAL_ID}/report`);
+
+  await expect(printButton(page)).toHaveCount(0);
+  await expect(section(page, "Summary")).toHaveCount(0);
+  await expect(page.getByText(/not found/i).first()).toBeVisible();
+});
+
+test("names a section that failed on screen and on paper, then waits for the retry", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_audit_fail: "1" });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: { status: "ok", statusPageUrl: "https://status.example.com/" },
+    }),
+  );
+  await page.goto(REPORT);
+  const failure = page
+    .getByRole("alert")
+    .filter({ hasText: "The summary could not be loaded" });
+  await expect(failure).toBeVisible({ timeout: 20_000 });
+  const statusPage = failure.getByText("If this keeps happening");
+  await expect(statusPage).toBeVisible();
+  await expect(printButton(page)).not.toHaveAttribute("aria-disabled", "true");
+
+  await page.emulateMedia({ media: "print" });
+  await expect(failure).toBeVisible();
+  await expect(statusPage).toBeHidden();
+  await expect(failure.locator("a:visible, button:visible")).toHaveCount(0);
+  await page.emulateMedia({ media: "screen" });
+
+  await context.clearCookies({ name: "e2e_audit_fail" });
+  const held = await holdRequest(page, /\/apps\/app-1\/audit$/, "GET");
+  await failure.getByRole("button", { name: "Try again" }).click();
+  await expect(printButton(page)).toHaveAttribute("aria-disabled", "true");
+
+  held.release();
+  await expect(section(page, "Summary").getByRole("img")).toBeVisible();
+  await expect(printButton(page)).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("keeps the print button focused and silent until the report is loaded", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => {
+    window.print = () => {
+      document.documentElement.dataset.printCalls = String(
+        Number(document.documentElement.dataset.printCalls ?? 0) + 1,
+      );
+    };
+  });
+  await seedCookies(context, { e2e_audit_slow: "1" });
+  await page.goto(REPORT, { waitUntil: "commit" });
+  const button = printButton(page);
+  const printed = page.locator("html");
+
+  await pressFromKeyboard(button);
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).not.toHaveAttribute("disabled");
+  await expect(printed).not.toHaveAttribute("data-print-calls");
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  await expect(button).toBeFocused();
+
+  await button.press("Enter");
+  await expect(printed).toHaveAttribute("data-print-calls", "1");
+});
+
+test("says on paper that a section was still loading", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_audit_slow: "1" });
+  await page.goto(REPORT, { waitUntil: "commit" });
+  const line = section(page, "Summary").getByText(
+    "This section had not finished loading when the report was printed.",
+  );
+  await expect(line).toBeAttached();
+  await expect(line).toBeHidden();
+
+  await page.emulateMedia({ media: "print" });
+  await expect(line).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
+
+test("quotes no word of the private keyword field", async ({ page }) => {
+  await page.goto("/apps/app-long/report");
+  const fixes = section(page, "Summary").getByRole("list", {
+    name: "What to do first",
+  });
+
+  await expect(fixes.getByRole("listitem")).toHaveCount(5);
+  await expect(fixes).toContainText("Keyword field");
+  await expect(page.locator("main")).not.toContainText(PRIVATE_FIELD_WORD);
+});
+
+test("lists no keyword of the private keyword field", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    e2e_field_keywords: encodeURIComponent("pomodoro,productivity app"),
+  });
+  await page.goto(REPORT);
+  const keywords = section(page, "Keywords");
+
+  await expect(
+    keywords.getByText(
+      "2 keywords come from your private keyword field, so this report does not list them.",
+    ),
+  ).toBeVisible();
+  await expect(
+    keywords.getByRole("table", { name: "Most popular keywords" }),
+  ).toContainText("focus timer");
+  await expect(
+    keywords.getByRole("group", { name: "Biggest fallers" }),
+  ).toHaveCount(0);
+  await expect(
+    section(page, "Opportunities").getByText(
+      "The only keywords here come from your private keyword field.",
+    ),
+  ).toBeVisible();
+  await expect(
+    section(page, "Opportunities").getByRole("table", { name: "Winnable now" }),
+  ).toContainText("study timer");
+
+  for (const media of ["screen", "print"] as const) {
+    await page.emulateMedia({ media });
+    await expect(page.locator("main")).not.toContainText("pomodoro");
+    await expect(page.locator("main")).not.toContainText("productivity app");
+  }
+});
+
+test("never says that no keyword is tracked when the field holds them all", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_field_keywords: "all" });
+  await page.goto(REPORT);
+  const keywords = section(page, "Keywords");
+
+  await expect(keywords.getByText(/come from your private/)).toBeVisible();
+  await expect(keywords.getByRole("table")).toHaveCount(0);
+  await expect(keywords.getByText(/^No keyword/)).toHaveCount(0);
+});
+
+test("holds no link into the instance on paper", async ({ page }) => {
+  await page.goto(REPORT);
+  await expect(
+    section(page, "Keywords").getByRole("group", { name: "Biggest climbers" }),
+  ).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+
+  await expect(page.locator('a[href^="/"]:visible')).toHaveCount(0);
+});
+
+const KEYWORD_COLUMNS = [
+  "Keyword",
+  "Position",
+  "7 days",
+  "Popularity",
+  "Difficulty",
+  "Opportunity",
+];
+
+test("shows visibility, bands, movers and the most popular keywords", async ({
+  page,
+}) => {
+  await page.goto(REPORT);
+  const keywords = section(page, "Keywords");
+
+  await expect(
+    keywords.getByRole("img", { name: /^Search visibility/ }),
+  ).toBeVisible();
+  await expect(
+    keywords.getByRole("list", { name: "Where your keywords rank" }),
+  ).toContainText("#1");
+  await expect(
+    keywords.getByRole("group", { name: "Biggest climbers" }),
+  ).toContainText("focus timer");
+  await expect(
+    keywords.getByRole("group", { name: "Biggest fallers" }),
+  ).toContainText("pomodoro");
+
+  const table = keywords.getByRole("table", { name: "Most popular keywords" });
+  await expect(table.getByRole("columnheader")).toHaveText(KEYWORD_COLUMNS);
+  await expect(table.getByRole("row", { name: /time blocking/ })).toHaveCount(
+    0,
+  );
+  await expect(
+    table.getByRole("row", { name: /productivity app/ }),
+  ).toContainText(">200");
+});
+
+test("shows what the listing misses and what is winnable", async ({ page }) => {
+  await page.goto(REPORT);
+  const opportunities = section(page, "Opportunities");
+
+  await expect(
+    opportunities.getByRole("table", { name: "Not in your listing yet" }),
+  ).toContainText("productivity app");
+  const winnable = opportunities.getByRole("table", { name: "Winnable now" });
+  await expect(winnable).toContainText("Rival Focus");
+  await expect(
+    winnable.getByRole("row", { name: /productivity app/ }),
+  ).toContainText(">200");
+  await expect(
+    winnable.getByRole("row", { name: /study timer/ }),
+  ).toContainText("150");
+  await expect(
+    opportunities.getByText("1 keyword", { exact: true }),
+  ).toBeVisible();
+});
+
+test("says how much of a long keyword list is shown", async ({ page }) => {
+  await page.goto("/apps/app-bulk/report");
+  const table = section(page, "Keywords").getByRole("table", {
+    name: "Most popular keywords",
+  });
+
+  await expect(table.getByRole("row")).toHaveCount(26);
+  await expect(
+    section(page, "Keywords").getByText(/^25 of [\d,]+ keywords$/),
+  ).toBeVisible();
+});
+
+test("says what is still being collected for an app imported today", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-new/report");
+  const keywords = section(page, "Keywords");
+
+  await expect(
+    keywords.getByText(/^Positions are being collected now\./),
+  ).toBeVisible();
+  await expect(keywords.getByText("No visibility recorded yet")).toBeVisible();
+  await expect(
+    keywords.getByRole("row", { name: /break timer/ }),
+  ).toContainText("—");
+  await expect(keywords.getByText("0", { exact: true })).toHaveCount(0);
+});
+
+test("says once that an app without keywords has none", async ({ page }) => {
+  await page.goto("/apps/app-2/report");
+
+  await expect(
+    section(page, "Keywords").getByText(/^No keywords are tracked in /),
+  ).toBeVisible();
+  await expect(section(page, "Keywords").getByRole("table")).toHaveCount(0);
+  await expect(section(page, "Opportunities").getByRole("table")).toHaveCount(
+    0,
+  );
+});
+
+test("never mentions a subtitle for a Google Play app", async ({ page }) => {
+  await page.goto("/apps/app-gp/report");
+  await expect(section(page, "Keywords").getByRole("table")).toBeVisible();
+
+  await expect(page.locator("main")).not.toContainText(/subtitle/i);
+});
+
+test("never claims that the listing covers every keyword", async ({ page }) => {
+  await page.goto("/apps/app-new/report");
+
+  await expect(
+    section(page, "Opportunities").getByText(
+      "No keyword worth adding is known to be missing from your listing.",
+    ),
+  ).toBeVisible();
+});

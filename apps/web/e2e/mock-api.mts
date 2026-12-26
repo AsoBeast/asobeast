@@ -2641,6 +2641,20 @@ function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   return { ...APP_AUDIT, appId: id };
 }
 
+function fromKeywordField(
+  keywords: TrackedKeywordItem[],
+  req: IncomingMessage,
+): TrackedKeywordItem[] {
+  const named = cookieValue(req, "e2e_field_keywords");
+  if (named === undefined) return keywords;
+  const texts = decodeURIComponent(named).split(",");
+  return keywords.map((keyword) =>
+    named === "all" || texts.includes(keyword.text)
+      ? { ...keyword, source: "KEYWORD_FIELD" }
+      : keyword,
+  );
+}
+
 const AUDIT_SLOW_MS = 1_500;
 
 function auditFor(id: string, req: IncomingMessage, res: ServerResponse): void {
@@ -5058,14 +5072,15 @@ const routes: Route[] = [
       const scoped = country
         ? dataset.keywords.filter((keyword) => keyword.country === country)
         : dataset.keywords;
+      const fielded = fromKeywordField(scoped, req);
       const noAppsScoped =
         id === "app-1" && hasNoApps(req)
-          ? scoped.map((keyword) =>
+          ? fielded.map((keyword) =>
               keyword.keywordId === NO_APPS_KEYWORD_ID
                 ? { ...keyword, latestResultCount: 0 }
                 : keyword,
             )
-          : scoped;
+          : fielded;
       const polishHistory =
         id === "app-1" && country === "pl" && hasPolishHistory(req)
           ? [PL_HISTORY_KEYWORD]
