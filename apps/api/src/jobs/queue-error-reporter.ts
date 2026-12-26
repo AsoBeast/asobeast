@@ -48,7 +48,7 @@ export function reportQueueError(
     return;
   }
   if (isRedisFull(error)) {
-    outage.reportFull(error);
+    outage.reportFull();
     return;
   }
   logger.error('a queue reported an error', error);

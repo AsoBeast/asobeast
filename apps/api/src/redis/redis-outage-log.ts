@@ -33,10 +33,10 @@ export class RedisOutageLog {
     );
   }
 
-  reportFull(error: unknown): void {
+  reportFull(): void {
     if (!this.full.opens()) return;
     this.logger.error(
-      `redis is full, so queued work waits until memory is freed: ${reasonOf(error)}`,
+      'redis is full, so queued work waits until memory is freed',
     );
   }
 }

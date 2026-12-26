@@ -19,7 +19,7 @@ const OWN_WORDED_ERRORS: Record<string, number> = {
   'jobs/alert-deadline.ts': 1,
   'jobs/store-queue.worker.ts': 1,
   'keyword-discovery/discovery-tracker.service.ts': 1,
-  'redis/redis-outage-log.ts': 2,
+  'redis/redis-outage-log.ts': 1,
   'store-connect/asc-review-reply-sync.service.ts': 1,
   'store-connect/store-report-requester.ts': 1,
   'store-providers/result-plausibility.ts': 1,

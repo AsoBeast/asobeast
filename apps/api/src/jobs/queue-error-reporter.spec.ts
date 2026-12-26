@@ -164,9 +164,7 @@ describe('QueueErrorReporter', () => {
     }
 
     expect(failed.mock.calls).toEqual([
-      [
-        `redis is full, so queued work waits until memory is freed: ${OOM_REPLY}`,
-      ],
+      ['redis is full, so queued work waits until memory is freed'],
     ]);
     expect(warned).not.toHaveBeenCalled();
     expect(printed).not.toHaveBeenCalled();

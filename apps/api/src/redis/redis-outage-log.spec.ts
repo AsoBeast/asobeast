@@ -4,9 +4,6 @@ import { OUTAGE_WARN_INTERVAL_MS, RedisOutageLog } from './redis-outage-log';
 const refused = () =>
   Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' });
 
-const refusedWrite = () =>
-  new Error("OOM command not allowed when used memory > 'maxmemory'.");
-
 describe('RedisOutageLog', () => {
   let warn: jest.SpyInstance;
   let failed: jest.SpyInstance;
@@ -73,27 +70,25 @@ describe('RedisOutageLog', () => {
   it('names a full redis again only once the interval has passed', () => {
     const log = new RedisOutageLog();
 
-    log.reportFull(refusedWrite());
+    log.reportFull();
     jest.advanceTimersByTime(OUTAGE_WARN_INTERVAL_MS - 1);
-    log.reportFull(refusedWrite());
+    log.reportFull();
     expect(failed.mock.calls).toEqual([
-      [
-        "redis is full, so queued work waits until memory is freed: OOM command not allowed when used memory > 'maxmemory'.",
-      ],
+      ['redis is full, so queued work waits until memory is freed'],
     ]);
 
     jest.advanceTimersByTime(1);
-    log.reportFull(refusedWrite());
+    log.reportFull();
     expect(failed).toHaveBeenCalledTimes(2);
   });
 
   it('names a full redis right after an outage, and an outage right after a full redis', () => {
     const outageFirst = new RedisOutageLog();
     outageFirst.report(refused());
-    outageFirst.reportFull(refusedWrite());
+    outageFirst.reportFull();
 
     const fullFirst = new RedisOutageLog();
-    fullFirst.reportFull(refusedWrite());
+    fullFirst.reportFull();
     fullFirst.report(refused());
 
     expect(warn).toHaveBeenCalledTimes(2);
