@@ -1,5 +1,5 @@
-import { Prisma, type PrismaClient } from '@prisma/client';
-import type { PrismaService } from '../../src/prisma/prisma.service';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { sentSql } from '../../src/prisma/sent-sql.fixture';
 
 interface PlanNode {
   'Relation Name'?: string;
@@ -27,15 +27,13 @@ function rowsIn(node: PlanNode, table: string): number {
 }
 
 export async function statementsSent(
-  service: PrismaService,
+  client: Pick<PrismaClient, '$queryRaw'>,
   work: () => Promise<unknown>,
 ): Promise<Prisma.Sql[]> {
-  const sent = jest.spyOn(service, '$queryRaw');
+  const sent = jest.spyOn(client, '$queryRaw');
   try {
     await work();
-    return sent.mock.calls.map(([query, ...values]) =>
-      Prisma.sql(query as TemplateStringsArray, ...(values as unknown[])),
-    );
+    return sent.mock.calls.map(sentSql);
   } finally {
     sent.mockRestore();
   }

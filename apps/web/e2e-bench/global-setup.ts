@@ -48,7 +48,7 @@ async function readMarkets(
   if (!answer.ok()) {
     throw new Error(`the markets of ${id} answered ${answer.status()}`);
   }
-  const markets = (await answer.json()) as KeywordCountrySummary[];
+  const markets: KeywordCountrySummary[] = await answer.json();
   return { id, markets: markets.map(({ country }) => country) };
 }
 
