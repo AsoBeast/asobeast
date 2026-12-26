@@ -57,7 +57,8 @@ const SNAPSHOT = {
 
 describe('AppCaptureService.capture', () => {
   const build = (
-    tracked: null | { isCompetitor: boolean; snapshots: unknown[] } = null,
+    tracked: null | { id: string; isCompetitor: boolean } = null,
+    newest: unknown[] = [],
   ) => {
     const upsert = jest.fn().mockResolvedValue(APP);
     const findUnique = jest.fn().mockResolvedValue(tracked);
@@ -65,6 +66,7 @@ describe('AppCaptureService.capture', () => {
       app: { upsert, findUnique },
       appSnapshot: { create: jest.fn().mockResolvedValue(SNAPSHOT) },
       $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest.fn().mockResolvedValue(newest),
     };
     const prisma = {
       ...tx,
@@ -119,10 +121,10 @@ describe('AppCaptureService.capture', () => {
   });
 
   it('records nothing for an app that is already tracked', async () => {
-    const { service, workspace, recordShelf, tx } = build({
-      isCompetitor: false,
-      snapshots: [SNAPSHOT],
-    });
+    const { service, workspace, recordShelf, tx } = build(
+      { id: APP.id, isCompetitor: false },
+      [SNAPSHOT],
+    );
 
     const captured = await workspace.run(DEFAULT_WORKSPACE_ID, () =>
       service.capture(Store.APP_STORE, '1094591345', 'us'),
@@ -131,5 +133,18 @@ describe('AppCaptureService.capture', () => {
     expect(captured.snapshot.id).toBe(SNAPSHOT.id);
     expect(recordShelf).not.toHaveBeenCalled();
     expect(tx.appSnapshot.create).not.toHaveBeenCalled();
+  });
+
+  it('captures a tracked app that holds no listing yet', async () => {
+    const { service, workspace, tx } = build({
+      id: APP.id,
+      isCompetitor: false,
+    });
+
+    await workspace.run(DEFAULT_WORKSPACE_ID, () =>
+      service.capture(Store.APP_STORE, '1094591345', 'us'),
+    );
+
+    expect(tx.appSnapshot.create).toHaveBeenCalledTimes(1);
   });
 });

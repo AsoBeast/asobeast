@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { StatsMode } from '../dataset/sizes';
+import { BENCH_SIZES, type StatsMode } from '../dataset/sizes';
 import { ABSOLUTE_CEILING_MS, type RouteMeasure } from '../measure/route-pass';
 import type { RunResult } from '../report/run-result';
 import {
@@ -296,6 +296,10 @@ describe('parseTimeFactor', () => {
 });
 
 describe('job budgets', () => {
+  it.each(BENCH_SIZES)('holds a checked in budget at %s', (size) => {
+    expect(readBudgets().jobs?.[size]?.statementsPerCheck).toBeGreaterThan(0);
+  });
+
   it('calibrates statements per check for one size and keeps the routes', () => {
     const next = calibrateJobs(
       { S: { 'GET /s': { p50Ms: 100, statements: 1 } } },

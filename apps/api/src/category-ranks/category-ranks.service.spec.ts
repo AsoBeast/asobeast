@@ -12,7 +12,7 @@ interface AppRow {
   storeAppId: string;
   country: string;
   store: Store;
-  snapshots: { raw: unknown }[];
+  raw?: unknown;
   name?: string | null;
   isCompetitor?: boolean;
 }
@@ -23,7 +23,7 @@ const app = (
   raw: unknown,
   country = 'us',
   store: Store = Store.APP_STORE,
-): AppRow => ({ id, storeAppId, country, store, snapshots: [{ raw }] });
+): AppRow => ({ id, storeAppId, country, store, raw });
 
 const makeService = (
   apps: AppRow[],
@@ -35,6 +35,13 @@ const makeService = (
   const dispatch = jest.fn().mockResolvedValue(undefined);
   const prisma = {
     app: { findMany: jest.fn().mockResolvedValue(apps) },
+    $queryRaw: jest
+      .fn()
+      .mockResolvedValue(
+        apps.flatMap(({ id, raw }) =>
+          raw === undefined ? [] : [{ appId: id, raw }],
+        ),
+      ),
     categoryRank: { upsert, findUnique },
   };
   const captureToday = jest.fn().mockResolvedValue({
@@ -148,7 +155,6 @@ describe('CategoryRanksService buckets', () => {
         storeAppId: '111',
         country: 'us',
         store: Store.APP_STORE,
-        snapshots: [],
       },
       app('a2', '222', { price: 0 }),
     ]);
@@ -174,7 +180,6 @@ describe('CategoryRanksService rankedCharts', () => {
         storeAppId: '333',
         country: 'us',
         store: Store.APP_STORE,
-        snapshots: [],
       },
     ]);
 
@@ -697,10 +702,12 @@ describe('CategoryRanksService history', () => {
       date: Date;
       position: number | null;
     }[],
+    raws: { appId: string; raw: object }[] = [],
   ) => {
     const prisma = {
       app: { findFirst: jest.fn().mockResolvedValue(appRow) },
       categoryRank: { findMany: jest.fn().mockResolvedValue(ranks) },
+      $queryRaw: jest.fn().mockResolvedValue(raws),
     };
     const service = new CategoryRanksService(
       prisma as unknown as PrismaService,
@@ -718,10 +725,6 @@ describe('CategoryRanksService history', () => {
   });
 
   it('groups by collection and genre with the newest position as current', async () => {
-    const appRow = {
-      id: 'a1',
-      snapshots: [{ raw: { primaryGenre: 'Productivity' } }],
-    };
     const ranks = [
       {
         collection: 'free',
@@ -742,7 +745,9 @@ describe('CategoryRanksService history', () => {
         position: 140,
       },
     ];
-    const { service } = makeHistoryService(appRow, ranks);
+    const { service } = makeHistoryService({ id: 'a1' }, ranks, [
+      { appId: 'a1', raw: { primaryGenre: 'Productivity' } },
+    ]);
 
     const result = await service.history('a1', {});
 

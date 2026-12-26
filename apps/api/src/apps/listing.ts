@@ -92,15 +92,3 @@ export function eventsOfMarket(home: string, market: string) {
     country: storedMarket(home, market),
   } satisfies Prisma.ChangeEventWhereInput;
 }
-
-export function latestListingIn(
-  home: string,
-  market: string,
-  localization: string | null = null,
-) {
-  return {
-    where: listingIn(home, market, localization),
-    orderBy: NEWEST_FIRST,
-    take: 1,
-  } as const;
-}

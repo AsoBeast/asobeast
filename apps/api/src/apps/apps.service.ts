@@ -40,7 +40,7 @@ import { ListingCaptureService } from './listing-capture.service';
 import { ListingReadService } from './listing-read.service';
 import { DefaultLocalizationRecorder } from './default-localization-recorder';
 import { LocalizedListingCapture } from './localized-listing-capture.service';
-import { LATEST_HOME_LISTING } from './listing';
+import { newestSnapshots } from './newest-home-snapshots';
 
 const REVIEW_BACKFILL_PAGES = 3;
 
@@ -198,16 +198,19 @@ export class AppsService {
     const apps = await this.prisma.app.findMany({
       where: { isCompetitor: false },
       include: {
-        snapshots: LATEST_HOME_LISTING,
         _count: { select: { tracked: true, competitors: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+    const newest = await newestSnapshots(
+      this.prisma,
+      apps.map((app) => app.id),
+    );
 
     return apps.map((app) =>
       toAppListItem(
         app,
-        app.snapshots[0] ?? null,
+        newest.get(app.id) ?? null,
         app._count.tracked,
         app._count.competitors,
       ),
@@ -222,11 +225,7 @@ export class AppsService {
     const app = await this.prisma.app.findFirst({
       where: { id },
       include: {
-        snapshots: LATEST_HOME_LISTING,
-        competitors: {
-          include: { snapshots: LATEST_HOME_LISTING },
-          orderBy: { createdAt: 'asc' },
-        },
+        competitors: { orderBy: { createdAt: 'asc' } },
         group: { include: { apps: true } },
       },
     });
@@ -236,12 +235,7 @@ export class AppsService {
     }
     const market = country ?? app.country;
     if (localization === undefined && market === app.country) {
-      return toAppDetail(
-        app,
-        app.snapshots[0] ?? null,
-        app.competitors,
-        app.group,
-      );
+      return this.listingReads.homeDetail(app);
     }
     assertStorefront(app.store, market);
     return this.listingReads.marketDetail(app, market, localization ?? null);

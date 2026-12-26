@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { loadSerpSnapshotDays } from '../src/actions/action-serp-days';
+import { loadSerpSnapshotDays } from '../src/rankings/serp-snapshot-days';
 import { loadSerpDays } from '../src/keywords/keyword-serp-days';
 import { serpVolatilities } from '../src/keywords/keyword-volatility';
 import type { PrismaService } from '../src/prisma/prisma.service';
