@@ -8,6 +8,7 @@ const CALL_PATTERN = new RegExp(
   `\\b(?:appSnapshot|changeEvent)\\.(?:${READS})\\(`,
   'g',
 );
+const NEWEST_PATTERN = /\bnewestSnapshots\(/g;
 const RELATION_PATTERN = /\b(?:snapshots|changeEvents)\s*:/g;
 const QUERY_OBJECT = /\b(?:include|select)\s*:\s*$/;
 const QUERY_ARGS =
@@ -56,6 +57,17 @@ function valueEnd(text: string, start: number): number {
   return text.length;
 }
 
+function argumentsIn(text: string, open: number): string[] {
+  const found: string[] = [];
+  let end = open;
+  do {
+    const start = end + 1;
+    end = valueEnd(text, start);
+    found.push(text.slice(start, end).trim());
+  } while (text[end] === ',');
+  return found.filter((argument) => argument !== '');
+}
+
 function enclosingOpen(text: string, position: number): number {
   let depth = 0;
   for (let index = position - 1; index >= 0; index--) {
@@ -85,7 +97,12 @@ function unscopedReadsIn(text: string): number[] {
     const inQuery = open >= 0 && QUERY_OBJECT.test(text.slice(0, open));
     return inQuery || QUERY_ARGS.test(body) ? [{ at, body }] : [];
   });
-  return [...calls, ...relations]
+  const newest = [...text.matchAll(NEWEST_PATTERN)].flatMap((match) => {
+    const at = match.index ?? 0;
+    const [, , body] = argumentsIn(text, at + match[0].length - 1);
+    return body === undefined ? [] : [{ at, body }];
+  });
+  return [...calls, ...relations, ...newest]
     .filter(({ body }) => !SCOPE_PATTERN.test(body))
     .map(({ at }) => text.slice(0, at).split('\n').length)
     .sort((a, b) => a - b);
@@ -134,6 +151,10 @@ describe('listing reads', () => {
       'a selected snapshot',
       'prisma.app.findMany({ select: { snapshots: { select: { title: true }, orderBy: NEWEST_FIRST, take: 1 } } })',
     ],
+    [
+      'a newest snapshot of a market spelled by hand',
+      'newestSnapshots(prisma, [app.id], { country: app.country, localization: null })',
+    ],
   ])('names %s that skips the market filter', (_name, source) => {
     expect(unscopedReadsIn(source)).toEqual([1]);
   });
@@ -155,6 +176,14 @@ describe('listing reads', () => {
       '});',
     ].join('\n');
 
+    expect(unscopedReadsIn(source)).toEqual([]);
+  });
+
+  it.each([
+    'newestSnapshots(tx, [app.id])',
+    'newestSnapshots(\n  this.prisma,\n  apps.map(({ id }) => id),\n)',
+    'newestSnapshots(prisma, ids, listingIn(home, market, stored))',
+  ])('accepts the newest snapshots of a named listing: %s', (source) => {
     expect(unscopedReadsIn(source)).toEqual([]);
   });
 
