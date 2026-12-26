@@ -59,7 +59,7 @@ import { loadRepliedNamedReviews } from './action-named-reviews';
 import { loadReviewCaptureStarts } from './action-review-capture';
 import { loadRevisionChanges } from './action-search-changes';
 import { loadMarketRatings } from './action-market-ratings';
-import { loadSerpSnapshotDays } from './action-serp-days';
+import { loadSerpSnapshotDays } from '../rankings/serp-snapshot-days';
 
 export interface ActionAuditCheck {
   id: string;

@@ -1,7 +1,7 @@
-import { SERP_DEPTH } from '@asobeast/shared';
-import { toDateKey } from '../analytics/days';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { SerpSnapshotDay } from '../rankings/serp-movers';
+import { SerpSnapshotDay } from './serp-movers';
+import { topTenDays } from './top-ten';
 
 interface SnapshotDayRow {
   keywordId: string;
@@ -18,17 +18,15 @@ export async function loadSerpSnapshotDays(
 ): Promise<Map<string, SerpSnapshotDay[]>> {
   const byKeyword = new Map<string, SerpSnapshotDay[]>();
   if (keywordIds.length === 0) return byKeyword;
-  const rows = await prisma.$queryRaw<SnapshotDayRow[]>`
-    SELECT "keywordId", to_char(date, 'YYYY-MM-DD') AS day,
-      array_agg(position ORDER BY position) AS positions,
-      array_agg("storeAppId" ORDER BY position) AS apps,
-      array_agg(title ORDER BY position) AS titles
-    FROM "SerpEntry"
-    WHERE "keywordId" = ANY(${keywordIds}::text[])
-      AND date >= ${toDateKey(from)}::date
-      AND position <= ${SERP_DEPTH}
-    GROUP BY "keywordId", date
-    ORDER BY "keywordId", date`;
+  const rows = await prisma.$queryRaw<SnapshotDayRow[]>(
+    topTenDays(
+      keywordIds,
+      { from },
+      Prisma.sql`array_agg(position ORDER BY position) AS positions,
+        array_agg("storeAppId" ORDER BY position) AS apps,
+        array_agg(title ORDER BY position) AS titles`,
+    ),
+  );
   for (const { keywordId, day, positions, apps, titles } of rows) {
     const days = byKeyword.get(keywordId) ?? [];
     byKeyword.set(keywordId, days);

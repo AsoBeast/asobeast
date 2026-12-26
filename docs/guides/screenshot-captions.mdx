@@ -49,10 +49,12 @@ The extra reads cost CPU on the `screenshots` queue only. They spend no store re
 | Reading | Queued or being read. The card refreshes by itself |
 | Caption read | A caption was found and is shown |
 | No caption | The image was read and carries no large text |
-| Could not read | The store no longer serves the image, or it is not a readable image. The other screenshots are unaffected |
+| Could not read | The store no longer serves the image, it is not a readable image, or it could not be read within the time limit. The other screenshots are unaffected |
 | Not read | Reading is switched off, the store is Google Play, or no language pack applies to the storefront |
 
 A temporary problem, such as the image server being busy, is retried with growing delays and then recorded as could not read.
+
+A fine pattern behind the text, such as carbon fibre or fabric, can make one of the two readings of an image take too long. The caption the other reading found is kept, and light text on such a pattern can be missed.
 
 ## Which languages does it read?
 

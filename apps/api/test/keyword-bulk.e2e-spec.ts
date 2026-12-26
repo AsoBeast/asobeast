@@ -5,7 +5,9 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { KeywordSource, PrismaClient, Store } from '@prisma/client';
 import {
+  ApiErrorEnvelope,
   KEYWORD_BULK_CHANGE_LIMIT,
+  KEYWORD_TAGS_MAX,
   KeywordBulkRequest,
   KeywordBulkResult,
   TrackedKeywordItem,
@@ -79,7 +81,11 @@ describe('KeywordsController bulk change (e2e)', () => {
   const track = async (
     appId: string,
     text: string,
-    options: { active?: boolean; source?: KeywordSource } = {},
+    options: {
+      active?: boolean;
+      source?: KeywordSource;
+      tags?: string[];
+    } = {},
   ) => {
     const keyword = await prisma.keyword.upsert({
       where: {
@@ -94,9 +100,20 @@ describe('KeywordsController bulk change (e2e)', () => {
         keywordId: keyword.id,
         source: options.source ?? 'MANUAL',
         active: options.active ?? true,
+        tags: options.tags ?? [],
       },
     });
     return keyword.id;
+  };
+
+  const tagsOf = async (appId: string): Promise<Record<string, string[]>> => {
+    const rows = await prisma.trackedKeyword.findMany({
+      where: { appId },
+      select: { tags: true, keyword: { select: { text: true } } },
+    });
+    return Object.fromEntries(
+      rows.map(({ keyword, tags }) => [keyword.text, tags]),
+    );
   };
 
   const bulk = (appId: string, body: KeywordBulkRequest, status = 200) =>
@@ -311,6 +328,7 @@ describe('KeywordsController bulk change (e2e)', () => {
       },
     ],
     ['an unknown action', { action: 'archive', keywordIds: ['kw-1'] }],
+    ['a tag action without a tag', { action: 'tag', keywordIds: ['kw-1'] }],
   ])('refuses %s and writes nothing', async (_case, body) => {
     const primary = await seedApp();
     await track(primary.id, 'kept');
@@ -322,6 +340,108 @@ describe('KeywordsController bulk change (e2e)', () => {
         where: { appId: primary.id, active: true },
       }),
     ).toBe(1);
+  });
+
+  it('adds one tag to every keyword that can take it', async () => {
+    const primary = await seedApp();
+    const full = Array.from({ length: KEYWORD_TAGS_MAX }, (_, i) => `t${i}`);
+    const keywordIds = [
+      await track(primary.id, 'plain'),
+      await track(primary.id, 'tagged', { tags: ['brand', 'core'] }),
+      await track(primary.id, 'branded', { tags: ['brand'], active: false }),
+      await track(primary.id, 'full', { tags: full }),
+    ];
+    await track(primary.id, 'not selected');
+
+    const result = await resultOf(primary.id, {
+      action: 'tag',
+      keywordIds: [...keywordIds, 'gone'],
+      tag: ' Core ',
+    });
+
+    expect(result).toEqual({
+      action: 'tag',
+      requested: 5,
+      changed: 2,
+      unchanged: 2,
+      missing: ['gone'],
+    });
+    expect(await tagsOf(primary.id)).toEqual({
+      plain: ['core'],
+      tagged: ['brand', 'core'],
+      branded: ['brand', 'core'],
+      full,
+      'not selected': [],
+    });
+  });
+
+  it('removes one tag and keeps the others in order', async () => {
+    const primary = await seedApp();
+    const keywordIds = [
+      await track(primary.id, 'first', { tags: ['a', 'core', 'b'] }),
+      await track(primary.id, 'second', { tags: ['b'] }),
+    ];
+
+    const result = await resultOf(primary.id, {
+      action: 'untag',
+      keywordIds,
+      tag: 'core',
+    });
+
+    expect(result).toMatchObject({ changed: 1, unchanged: 1 });
+    expect(await tagsOf(primary.id)).toEqual({
+      first: ['a', 'b'],
+      second: ['b'],
+    });
+  });
+
+  it('keeps both tags when two people tag the same keywords at once', async () => {
+    const primary = await seedApp();
+    const keywordIds = [
+      await track(primary.id, 'one'),
+      await track(primary.id, 'two'),
+    ];
+
+    await Promise.all(
+      ['core', 'brand'].map((tag) =>
+        bulk(primary.id, { action: 'tag', keywordIds, tag }),
+      ),
+    );
+
+    const tags = Object.values(await tagsOf(primary.id));
+    expect(tags.map((row) => [...row].sort())).toEqual([
+      ['brand', 'core'],
+      ['brand', 'core'],
+    ]);
+  });
+
+  it('says that the tag is missing', async () => {
+    const primary = await seedApp();
+
+    const refused = await bulk(
+      primary.id,
+      { action: 'tag', keywordIds: ['kw-1'] },
+      400,
+    );
+
+    expect((refused.body as ApiErrorEnvelope).message).toContain(
+      'tag must be a string',
+    );
+  });
+
+  it('never tags a keyword another app tracks', async () => {
+    const primary = await seedApp();
+    const other = await seedApp('222');
+    const shared = await track(other.id, 'shared');
+
+    const result = await resultOf(primary.id, {
+      action: 'tag',
+      keywordIds: [shared],
+      tag: 'core',
+    });
+
+    expect(result).toMatchObject({ changed: 0, missing: [shared] });
+    expect(await tagsOf(other.id)).toEqual({ shared: [] });
   });
 
   it('answers 404 for an unknown app', async () => {

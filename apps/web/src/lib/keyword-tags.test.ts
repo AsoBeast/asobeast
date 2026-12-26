@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addTag,
-  bulkTagChanges,
+  bulkTagTargets,
   splitTagInput,
   tagsIn,
   tagSuggestions,
@@ -82,7 +82,7 @@ describe("tagsIn", () => {
   });
 });
 
-describe("bulkTagChanges", () => {
+describe("bulkTagTargets", () => {
   const eight = ["a", "b", "c", "d", "e", "f", "g", "h"];
   const rows = [
     { keywordId: "k1", text: "focus timer", tags: ["core"] },
@@ -91,20 +91,17 @@ describe("bulkTagChanges", () => {
     { keywordId: "k4", text: "time blocking" },
   ];
 
-  it("adds the tag only where it is missing and names keywords at the limit", () => {
-    expect(bulkTagChanges(rows, "core", "add")).toEqual({
-      changes: [
-        { keywordId: "k2", tags: ["core"] },
-        { keywordId: "k4", tags: ["core"] },
-      ],
+  it("splits the selection by what the tag can do to each keyword", () => {
+    expect(bulkTagTargets(rows, "core")).toEqual({
+      taggable: ["k2", "k4"],
+      tagged: ["k1"],
       atLimit: ["study timer"],
     });
   });
 
-  it("removes the tag only where it is present", () => {
-    expect(bulkTagChanges(rows, "core", "remove")).toEqual({
-      changes: [{ keywordId: "k1", tags: [] }],
-      atLimit: [],
-    });
+  it("counts a full keyword that has the tag as tagged", () => {
+    expect(
+      bulkTagTargets([{ keywordId: "k3", text: "full", tags: eight }], "a"),
+    ).toEqual({ taggable: [], tagged: ["k3"], atLimit: [] });
   });
 });

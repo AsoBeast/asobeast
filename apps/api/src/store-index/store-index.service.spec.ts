@@ -1,5 +1,6 @@
 import { addDays, toDateKey } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import * as overlap from './rank-biased-overlap';
 import {
   SearchSourceEpochRow,
@@ -119,7 +120,7 @@ describe('StoreIndexService', () => {
     const { service, prisma } = build({ keywordIds });
     await service.recordClosedDays(NOW);
     const sizes = prisma.$queryRaw.mock.calls.map(
-      ([, keywordIds]: [TemplateStringsArray, string[]]) => keywordIds.length,
+      (call: unknown[]) => (sentSql(call).values[0] as string[]).length,
     );
     expect(KEYWORD_CHUNK).toBe(100);
     expect(sizes).toEqual([100, 100, 50]);

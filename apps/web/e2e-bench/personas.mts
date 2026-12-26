@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { SecondMarket } from "./second-market.mts";
 
 export type Persona = "operator" | "typical";
 export type BenchSize = "S" | "M" | "L";
@@ -7,6 +8,7 @@ export type BenchStore = "APP_STORE" | "GOOGLE_PLAY";
 export interface PageIds {
   operatorApp: string;
   operatorPlayApp: string;
+  secondMarket: SecondMarket;
 }
 
 export interface ApiCounter {
