@@ -226,6 +226,7 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
       this.retryAttempt = 0;
       this.clearRetryTimer();
     }
+    this.warnIfOpenRegistration(saved.apiKeyCiphertext !== null);
     return this.stateFromRow(saved);
   }
 
@@ -320,6 +321,20 @@ export class AiSettingsService implements OnModuleInit, OnModuleDestroy {
       this.clearRetryTimer();
     }
     return fresh;
+  }
+
+  private warnIfOpenRegistration(hasKey: boolean): void {
+    if (
+      hasKey &&
+      this.config.get('NODE_ENV', { infer: true }) === 'production' &&
+      this.config.get('AUTH_ALLOW_REGISTRATION', { infer: true }) &&
+      !this.config.get('BILLING_ENABLED', { infer: true }) &&
+      this.config.get('AI_CALLS_PER_MONTH', { infer: true }) === null
+    ) {
+      this.logger.warn(
+        'An AI API key is saved on a self-hosted instance with open registration and no AI_CALLS_PER_MONTH. Every account that registers can make unlimited AI calls on your key. Set AI_CALLS_PER_MONTH to the calls each workspace may make per month, or close registration with AUTH_ALLOW_REGISTRATION=false.',
+      );
+    }
   }
 
   private readRow(): Promise<StoredSettingsRow | null> {

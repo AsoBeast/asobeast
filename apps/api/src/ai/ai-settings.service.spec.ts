@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SecretBox } from '../common/crypto/secret-box';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
@@ -139,6 +139,25 @@ describe('AiSettingsService', () => {
     await expect(service.save({ apiKey: 'sk-db' })).rejects.toThrow(
       new ConflictException(AI_ENCRYPTION_REQUIRED_MESSAGE),
     );
+  });
+
+  it('warns in production when saving a key with open registration and no call cap', async () => {
+    const { service } = makeHarness({
+      env: {
+        NODE_ENV: 'production',
+        AUTH_ALLOW_REGISTRATION: true,
+        BILLING_ENABLED: false,
+        AI_CALLS_PER_MONTH: null,
+      },
+    });
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    await service.save({ apiKey: 'sk-open-reg', model: 'gpt-4o-mini' });
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('open registration and no AI_CALLS_PER_MONTH'),
+    );
+    warn.mockRestore();
   });
 
   it('seals the API key and never returns plaintext', async () => {
