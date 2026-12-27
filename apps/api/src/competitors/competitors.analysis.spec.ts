@@ -18,8 +18,12 @@ const appRow = (id: string, delistedAt: Date | null = null) => ({
   snapshots: [],
 });
 
-const build = (delistedAt: Date | null, you: number | null = null) => {
-  const entry = gapEntry({ you, positions: { [RIVAL]: 5 } });
+const build = (
+  delistedAt: Date | null,
+  you: number | null = null,
+  unchecked: string[] = [],
+) => {
+  const entry = gapEntry({ you, positions: { [RIVAL]: 5 }, unchecked });
   const comparison: KeywordComparison = {
     competitors: [{ id: RIVAL, name: RIVAL }],
     rows: [entry.row],
@@ -41,7 +45,7 @@ const build = (delistedAt: Date | null, you: number | null = null) => {
     {} as AppCaptureService,
     {} as QuotaService,
   );
-  return { prisma, service };
+  return { comparison, prisma, service };
 };
 
 describe('CompetitorsService.analysis', () => {
@@ -105,5 +109,26 @@ describe('CompetitorsService.analysis', () => {
     expect(gaps.theyRankYouDont).toHaveLength(1);
     expect(gaps.keywordGaps).toEqual([]);
     expect(gaps.coverage).toMatchObject({ competitors: 0, delisted: 1 });
+  });
+
+  it.each([
+    ['nobody missed a check', [], [true, true]],
+    ['a competitor was never checked', [RIVAL], [true, false]],
+    ['the app was never checked', [PRIMARY], [false, true]],
+  ])('says who was checked when %s', async (_, unchecked, checked) => {
+    const { service } = build(null, null, unchecked);
+
+    const { positionMap } = await service.analysis(PRIMARY);
+
+    expect(positionMap.map((point) => point.checked)).toEqual(checked);
+  });
+
+  it('counts an app as checked once one keyword has a check', async () => {
+    const { comparison, service } = build(null, null, [RIVAL]);
+    comparison.rows.push({ ...comparison.rows[0], unchecked: [] });
+
+    const { positionMap } = await service.analysis(PRIMARY);
+
+    expect(positionMap.map((point) => point.checked)).toEqual([true, true]);
   });
 });

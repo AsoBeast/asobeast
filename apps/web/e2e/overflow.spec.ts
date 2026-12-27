@@ -16,6 +16,7 @@ const ROUTES: ReadonlyArray<readonly [string, string, RouteSetup?]> = [
   ["portfolio", "/"],
   ["alerts", "/alerts"],
   ["app audit", "/apps/app-long/audit"],
+  ["app report", "/apps/app-long/report"],
   ["play audit", "/apps/app-gp/audit"],
   ["competitors", "/apps/app-1/competitors"],
   [

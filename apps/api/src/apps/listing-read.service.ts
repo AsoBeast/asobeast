@@ -1,21 +1,22 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import type { App, AppSnapshot, Prisma } from '@prisma/client';
 import {
   AppDetail,
   AppStoreLocalization,
   ListingMarket,
 } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { toAppDetail, toListingMarkets, withTracking } from './apps.mapper';
-import { shippedLocalizations } from './shipped-localizations';
 import {
-  EVERY_LISTING,
-  latestListingIn,
-  listingIn,
-  storedLocalization,
-} from './listing';
+  type CompetitorWithSnapshot,
+  toAppDetail,
+  toListingMarkets,
+  withTracking,
+} from './apps.mapper';
+import { shippedLocalizations } from './shipped-localizations';
+import { EVERY_LISTING, listingIn, storedLocalization } from './listing';
 import { NewestRating, withRatings } from './market-ratings';
 import { missingListing } from './missing-listing';
+import { newestSnapshots } from './newest-home-snapshots';
 
 export type AppWithListings = Prisma.AppGetPayload<{
   include: { competitors: true; group: { include: { apps: true } } };
@@ -79,32 +80,59 @@ export class ListingReadService {
     });
   }
 
+  async homeDetail(app: AppWithListings): Promise<AppDetail> {
+    const newest = await newestSnapshots(this.prisma, [
+      app.id,
+      ...idsOf(app.competitors),
+    ]);
+    return toAppDetail(
+      app,
+      newest.get(app.id) ?? null,
+      withNewest(app.competitors, newest),
+      app.group,
+    );
+  }
+
   async marketDetail(
     app: AppWithListings,
     market: string,
     localization: AppStoreLocalization | null = null,
   ): Promise<AppDetail> {
     const stored = storedLocalization(app, market, localization);
-    const loaded = await this.prisma.app.findFirst({
-      where: { id: app.id },
-      select: {
-        snapshots: latestListingIn(app.country, market, stored),
-        competitors: {
-          select: { id: true, snapshots: latestListingIn(app.country, market) },
-        },
-      },
-    });
-    const own = loaded?.snapshots[0];
-    if (!loaded || !own) {
+    const [own, rivals] = await Promise.all([
+      newestSnapshots(
+        this.prisma,
+        [app.id],
+        listingIn(app.country, market, stored),
+      ),
+      newestSnapshots(
+        this.prisma,
+        idsOf(app.competitors),
+        listingIn(app.country, market),
+      ),
+    ]);
+    const snapshot = own.get(app.id);
+    if (!snapshot) {
       throw missingListing(market, stored);
     }
-    const latest = new Map(
-      loaded.competitors.map((rival) => [rival.id, rival.snapshots]),
+    return toAppDetail(
+      app,
+      snapshot,
+      withNewest(app.competitors, rivals),
+      app.group,
+      localization,
     );
-    const competitors = app.competitors.map((rival) => ({
-      ...rival,
-      snapshots: latest.get(rival.id) ?? [],
-    }));
-    return toAppDetail(app, own, competitors, app.group, localization);
   }
+}
+
+const idsOf = (apps: readonly App[]): string[] => apps.map(({ id }) => id);
+
+function withNewest(
+  apps: readonly App[],
+  newest: ReadonlyMap<string, AppSnapshot>,
+): CompetitorWithSnapshot[] {
+  return apps.map((app) => {
+    const snapshot = newest.get(app.id);
+    return { ...app, snapshots: snapshot ? [snapshot] : [] };
+  });
 }

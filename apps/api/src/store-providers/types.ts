@@ -41,6 +41,7 @@ export interface SearchItem {
   storeAppId: string;
   title: string;
   developer?: string;
+  website?: string;
   listingText?: string;
   iconUrl?: string;
   ratingAvg?: number;

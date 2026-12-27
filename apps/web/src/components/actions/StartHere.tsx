@@ -19,7 +19,7 @@ import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ACTION_EVIDENCE_UNAVAILABLE, summarizeEvidence } from "./action-copy";
 import { actionHeadline } from "./action-headline";
-import { actionHref, actionSection } from "./action-links";
+import { actionHref, actionLinkLabel } from "./action-links";
 import { actionSteps } from "./action-steps";
 import { ActionSnoozeMenu } from "./ActionSnoozeMenu";
 import { ImpactFigure } from "./ImpactFigure";
@@ -49,7 +49,7 @@ function StartControls({
     <div className="flex flex-wrap items-center gap-2">
       <Button asChild size="sm">
         <Link href={href}>
-          {`Fix it in ${actionSection(href)}`}
+          {actionLinkLabel(item)}
           <ArrowRight aria-hidden />
         </Link>
       </Button>

@@ -24,7 +24,9 @@ import {
   matchesEither,
   namesKeyword,
   OwnIdentity,
+  packagedUnder,
   sameWords,
+  sitedUnder,
   startsWith,
 } from './leader-words';
 
@@ -139,7 +141,10 @@ const isExactName = (leader: SerpLeader, words: readonly string[]) => {
   return spellingsOf(words).some((spelling) => sameWords(name, spelling));
 };
 
-const namesInAnyForm = (leader: SerpLeader, words: readonly string[]) => {
+export const namesInAnyForm = (
+  leader: SerpLeader,
+  words: readonly string[],
+) => {
   const name = leaderBrandWordsOf(leader.title);
   return spellingsOf(words).some(
     (spelling) =>
@@ -149,9 +154,52 @@ const namesInAnyForm = (leader: SerpLeader, words: readonly string[]) => {
   );
 };
 
-const publishesUnderWord = (leader: SerpLeader, words: readonly string[]) =>
+export const publishesUnderWord = (
+  leader: SerpLeader,
+  words: readonly string[],
+) =>
   startsWith(developerWordsOf(leader.developer), words) &&
   holdsInARow(titleWordsOf(leader.title), words);
+
+export function keepsToItself(
+  leader: SerpLeader,
+  name: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  const others = leaders.filter(
+    (other) =>
+      !isOwnLeader(other, own) &&
+      groupKey(other) !== groupKey(leader) &&
+      carriesKeyword(other, name),
+  );
+  return new Set(others.map(groupKey)).size <= LEADER_IMITATOR_GROUPS;
+}
+
+const keepsPackageName = (
+  leader: SerpLeader,
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+): boolean => {
+  const word = words.join('');
+  return (
+    packagedUnder(leader, word) &&
+    !leaders.some(
+      (other) =>
+        groupKey(other) !== groupKey(leader) &&
+        (carriesKeyword(other, words) || packagedUnder(other, word)),
+    )
+  );
+};
+
+const keepsSiteName = (
+  leader: SerpLeader,
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean =>
+  sitedUnder(leader, words.join('')) &&
+  keepsToItself(leader, words, leaders, own);
 
 export function sharesLeaderName(
   words: readonly string[],
@@ -166,7 +214,10 @@ export function sharesLeaderName(
       .some(
         (leader) =>
           !isOwnLeader(leader, own) &&
-          (namesInAnyForm(leader, words) || publishesUnderWord(leader, words)),
+          (namesInAnyForm(leader, words) ||
+            publishesUnderWord(leader, words) ||
+            keepsPackageName(leader, words, leaders) ||
+            keepsSiteName(leader, words, leaders, own)),
       )
   );
 }

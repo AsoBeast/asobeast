@@ -18,6 +18,7 @@ import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 import { momentPart, phraseText, type MomentPart } from "@/lib/moment-phrase";
 import {
   ACTION_RULE_LABEL,
+  measuredDays,
   percent,
   reportedSince,
   searchedDepth,
@@ -283,7 +284,7 @@ const BRIEFS: {
       evidence.competitorMedianDays === null
         ? null
         : [
-            `competitors update every ${formatMeasure(evidence.competitorMedianDays)} days (median of ${evidence.competitorsCompared})`,
+            `competitors last updated ${measuredDays(evidence.competitorMedianDays)} ago (median of ${evidence.competitorsCompared})`,
           ],
     ]),
   "conversion.investigate_drop": (evidence, since) => {

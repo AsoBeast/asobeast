@@ -36,6 +36,7 @@ describe('conversionChecks', () => {
     ).toBeUndefined();
   });
   it.each([
+    [-1, 'The last update was today.'],
     [0, 'The last update was today.'],
     [1, 'The last update was 1 day ago.'],
   ])('words an update %i days ago', (days, sentence) => {

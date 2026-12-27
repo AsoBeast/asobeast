@@ -1,6 +1,7 @@
 import { isUnsegmented } from '@asobeast/shared';
 import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
+import { websiteHostOf } from '../scoring/website-host';
 import {
   developerWordsOf,
   holdsJoined,
@@ -81,7 +82,7 @@ export const leadsTitle = (
   words: readonly string[],
 ): boolean => leadsWith(leaderBrandWordsOf(leader.title), words);
 
-const isDeveloperName = (
+export const isDeveloperName = (
   leader: SerpLeader,
   words: readonly string[],
 ): boolean => {
@@ -91,6 +92,14 @@ const isDeveloperName = (
   );
 };
 
+export const opensWithPublisher = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const developerWords = developerWordsOf(leader.developer);
+  return developerWords.length > 0 && startsWith(words, developerWords);
+};
+
 export const PACKAGE_PUBLISHER_SEGMENTS = 2;
 
 const writesPublisher = (leader: SerpLeader, segment: string): boolean =>
@@ -98,7 +107,10 @@ const writesPublisher = (leader: SerpLeader, segment: string): boolean =>
     (word) => word.length >= JOINED_NAME_MIN_CHARS && segment.includes(word),
   );
 
-const publishesAs = (leader: SerpLeader, words: readonly string[]): boolean => {
+export const publishesAs = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
   const joined = words.join('');
   const packageName = (leader.storeAppId ?? '').toLowerCase();
   return (
@@ -111,6 +123,32 @@ const publishesAs = (leader: SerpLeader, words: readonly string[]): boolean => {
     writesPublisher(leader, joined)
   );
 };
+
+const publisherSegmentOf = (leader: SerpLeader): string | undefined =>
+  (leader.storeAppId ?? '').toLowerCase().split('.')[
+    PACKAGE_PUBLISHER_SEGMENTS - 1
+  ];
+
+export const packagedUnder = (leader: SerpLeader, word: string): boolean =>
+  word.length >= JOINED_NAME_MIN_CHARS && publisherSegmentOf(leader) === word;
+
+const siteNameOf = (leader: SerpLeader): string | undefined =>
+  (websiteHostOf(leader.website) ?? '')
+    .split('.')
+    .slice(0, -1)
+    .map((label) => label.replaceAll('-', ''))
+    .filter((label) => label.length >= JOINED_NAME_MIN_CHARS)
+    .at(-1);
+
+export const sitedUnder = (leader: SerpLeader, word: string): boolean =>
+  siteNameOf(leader) === word;
+
+export const packageHolds = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean =>
+  words.join('').length >= JOINED_NAME_MIN_CHARS &&
+  (leader.storeAppId ?? '').toLowerCase().split('.').includes(words.join(''));
 
 export const namesKeyword = (
   leader: SerpLeader,

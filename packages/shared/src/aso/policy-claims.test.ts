@@ -288,6 +288,10 @@ describe('unprovableClaims', () => {
     ['number 1 puzzle', ['number 1']],
     ['no. 1 puzzle', ['no 1']],
     ['No 1 planner', ['no 1']],
+    ['no1 vpn', ['no1']],
+    ['number 1 3d scanner', ['number 1']],
+    ['no 1 4k player', ['no 1']],
+    ['number1 puzzle', ['number1']],
   ])('names the claim in "%s"', (keyword, claims) => {
     expect(unprovableClaims(keyword)).toEqual(claims);
   });
@@ -300,6 +304,9 @@ describe('unprovableClaims', () => {
     'new recipes',
     'bestiary',
     'number 1 to 10 for kids',
+    'number 1 10 kids',
+    'count to number 1 100',
+    'number 1-10 kids',
     'number 10 puzzle',
     'casino 1',
   ])('finds none in "%s"', (keyword) => {
@@ -318,6 +325,8 @@ describe('withoutClaims', () => {
     ['number one planner', 'planner'],
     ['#1 planner', 'planner'],
     ['no. 1 vpn', 'vpn'],
+    ['no1 vpn', 'vpn'],
+    ['number1 puzzle', 'puzzle'],
     ['best free vpn', 'vpn'],
     ['Best Friend quiz', 'Best Friend quiz'],
     ['sugar free recipes', 'sugar free recipes'],
@@ -331,11 +340,19 @@ describe('withoutClaims', () => {
     ['the best free vpn', 'the vpn'],
     ['free #1 vpn', 'vpn'],
     ['free', ''],
+    ['best friend best puzzle', 'best friend puzzle'],
+    ['best best vpn', 'vpn'],
+    ['best friend best puzzle best game', 'best friend puzzle game'],
+    ['best puzzle best friend best game', 'puzzle best friend game'],
+    ['free gluten free recipes free', 'gluten free recipes'],
   ])('leaves %s as %s', (keyword, rest) => {
     expect(withoutClaims(keyword)).toBe(rest);
   });
 
   it('keeps the name of the app whole', () => {
     expect(withoutClaims('best buy', ['Best Buy'])).toBe('best buy');
+    expect(withoutClaims('best buy best deals', ['Best Buy'])).toBe(
+      'best buy deals',
+    );
   });
 });

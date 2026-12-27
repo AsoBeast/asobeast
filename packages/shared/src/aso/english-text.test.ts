@@ -8,6 +8,10 @@ describe('readsAsEnglish', () => {
     'Track habits.\n• Daily reminders\n• Streaks\n• Widgets\n• Dark mode',
     'Scan any QR code with your camera, save it for later and share it with a friend in one tap.',
     'Find a café near you.',
+    'Discover nearby cafes.',
+    'Discover nearby cafés.',
+    'AI photo editor with filters per image',
+    'AI filters per image',
     'AI photo editor. Enhance photos, remove backgrounds, create stunning portraits.',
     'AI avatars, AI filters, AI backgrounds. Create stunning portraits.',
     'Hindi Keyboard lets you type Hindi and English on one smart keyboard. Type how it sounds and get your language in every app.',
@@ -25,6 +29,7 @@ describe('readsAsEnglish', () => {
     'แอปแต่งรูปที่คนทั่วโลกใช้',
     'Μάθε ισπανικά κάθε μέρα',
     'Café près de chez vous. Réservez une table.',
+    'Filtri AI per le tue foto',
   ])('does not read "%s" as English', (text) => {
     expect(readsAsEnglish(text)).toBe(false);
   });

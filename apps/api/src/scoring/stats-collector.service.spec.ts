@@ -174,6 +174,32 @@ describe('StatsCollectorService', () => {
     });
   });
 
+  it('keeps the website of the App Store top 10 only', async () => {
+    const [first, ...rest] = buildSearch();
+    const { registry, search } = buildProvider([]);
+    search.mockResolvedValue([
+      {
+        ...first,
+        website: 'https://www.First.example:8080/about?ref=store#team',
+      },
+      ...rest,
+    ]);
+
+    const { stats } = await new StatsCollectorService(
+      buildPrisma(),
+      registry,
+      noOfficial,
+    ).collectFor({
+      text: 'puzzle game',
+      store: Store.APP_STORE,
+      country: 'us',
+    });
+
+    expect(stats.top10[0].website).toBe('www.first.example');
+    expect(stats.top10[1]).not.toHaveProperty('website');
+    expect(stats.competitors?.[0]).not.toHaveProperty('website');
+  });
+
   it('returns null when the keyword no longer exists', async () => {
     const { registry, search, suggestFn } = buildProvider([]);
     const prisma = {

@@ -542,6 +542,86 @@
         ]
       }
     },
+    "/admin/ai": {
+      "get": {
+        "operationId": "AdminAiController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read operator AI provider settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminAiController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid base URL or settings payload"
+          },
+          "409": {
+            "description": "Locked by environment variables or STORE_CONNECT_ENCRYPTION_KEY is missing"
+          }
+        },
+        "summary": "Update operator AI provider settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/ai/test": {
+      "post": {
+        "operationId": "AdminAiController_test",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Test the configured AI provider without charging allowance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/webhooks": {
       "get": {
         "operationId": "WebhooksController_list",
@@ -2808,7 +2888,7 @@
     },
     "/apps/{id}/keywords": {
       "get": {
-        "description": "competitorsInTop10 is the number of distinct competitors of the app in the newest stored top 10 of the keyword, or null when the app has no competitor or the newest snapshot is older than yesterday UTC. trackedAt is when the app started tracking the keyword in that market. dropStreak is the number of consecutive checks, newest first, at which the position got worse (a larger number, or not found after a ranked position), 0 when the newest check did not fall, and null for a paused keyword or one whose newest check is older than yesterday UTC. uncovered is set on active keywords only and is true when no field of the listing of the keyword's market (title, subtitle and saved keyword field on the App Store, title and descriptions on Google Play) holds it, the same verdict as the metadata coverage table. On the App Store a keyword is not uncovered when each of its words is in the title, subtitle or keyword field of one localization the market reads, because App Store search matches words across those fields. matchedIn is present when a word of the keyword is found in the listing of the keyword's market: the keyword text split into runs, each marked with the strongest place that holds the word (title, subtitle, shortDescription or keywordField) and whether it matched exactly or only with accents ignored. It is absent when no word is found. The App Store judges title, subtitle and the saved keyword field of every localization the market reads; Google Play judges title and short description. keywordClass is ownBrand, competitorBrand or generic: the keyword holds the whole brand name of the app (the lead of its home title or of its title in the keyword's market, or its developer) or of a competitor, or the stored search page flagged it as a brand search. A keyword otherwise generic is competitorBrand when it holds every word of another keyword the app tracks in the same market whose class is competitorBrand. When the page shows most top results already target the phrase, the keyword is generic unless the brand flag is raised. keywordClassSource is owner when the owner set the class and detected otherwise. possibleBrand is true on a detected generic keyword of one word that is also the name of one of the first three apps of its newest stored search results and that the title, subtitle and short description of the market do not show, and absent otherwise: check whether it is another app's name before you use it in a listing, and set keywordClass to answer. lastRankedPosition is the newest position at which the app was found before the latest check when the latest check did not find it, and lastRankedOn is its UTC day; both are null when the latest check found the app, when none of the 60 newest checks did (older checks are not read), or when the keyword was never checked. previousPosition is only the position of the day before the latest check. recentPositions lists the checks of the 7 UTC days that end at the latest check, oldest first, each with its date and position (null when checked and not found); it is empty for a keyword never checked. topApps lists the first 3 apps of the newest stored search results of the keyword, with storeAppId, title, iconUrl, position and role (own for the app itself, competitor for one of its competitors, other for any other app), or null when no results were stored today or yesterday UTC. latestResultCount is how many apps the store listed for the latest search; 0 means the store lists no apps for this search, and null means the count was not recorded.",
+        "description": "competitorsInTop10 is the number of distinct competitors of the app in the newest stored top 10 of the keyword, or null when the app has no competitor or the newest snapshot is older than yesterday UTC. trackedAt is when the app started tracking the keyword in that market. dropStreak is the number of consecutive checks, newest first, at which the position got worse (a larger number, or not found after a ranked position), 0 when the newest check did not fall, and null for a paused keyword or one whose newest check is older than yesterday UTC. uncovered is set on active keywords only and is true when no field of the listing of the keyword's market (title, subtitle and saved keyword field on the App Store, title and descriptions on Google Play) holds it, the same verdict as the metadata coverage table. On the App Store a keyword is not uncovered when each of its words is in the title, subtitle or keyword field of one localization the market reads, because App Store search matches words across those fields. matchedIn is present when a word of the keyword is found in the listing of the keyword's market: the keyword text split into runs, each marked with the strongest place that holds the word (title, subtitle, shortDescription or keywordField) and whether it matched exactly or only with accents ignored. It is absent when no word is found. The App Store judges title, subtitle and the saved keyword field of every localization the market reads; Google Play judges title and short description. keywordClass is ownBrand, competitorBrand or generic: the keyword holds the whole brand name of the app (the lead of its home title or of its title in the keyword's market, or its developer) or of a competitor, or the stored search page flagged it as a brand search. A keyword otherwise generic is competitorBrand when it holds every word of another keyword the app tracks in the same market whose class is competitorBrand. When the page shows most top results already target the phrase, the keyword is generic unless the brand flag is raised. keywordClassSource is owner when the owner set the class and detected otherwise. possibleBrand is true on a detected keyword that may be or hold the name of one of the first three apps of its newest stored search results: a generic word or phrase that is such a name, a longer generic keyword that holds one, or an ownBrand keyword that adds words to the app's own name and spells another developer's. A name that the title, subtitle or short description of the market shows does not count. It is absent otherwise: check whether it is another app's name before you use it in a listing, and set keywordClass to answer. lastRankedPosition is the newest position at which the app was found before the latest check when the latest check did not find it, and lastRankedOn is its UTC day; both are null when the latest check found the app, when none of the 60 newest checks did (older checks are not read), or when the keyword was never checked. previousPosition is only the position of the day before the latest check. recentPositions lists the checks of the 7 UTC days that end at the latest check, oldest first, each with its date and position (null when checked and not found); it is empty for a keyword never checked. topApps lists the first 3 apps of the newest stored search results of the keyword, with storeAppId, title, iconUrl, position and role (own for the app itself, competitor for one of its competitors, other for any other app), or null when no results were stored today or yesterday UTC. latestResultCount is how many apps the store listed for the latest search; 0 means the store lists no apps for this search, and null means the count was not recorded.",
         "operationId": "KeywordsController_list",
         "parameters": [
           {
@@ -3356,7 +3436,7 @@
     },
     "/apps/{id}/keywords/bulk": {
       "post": {
-        "description": "Applies one action to up to 500 keyword ids of the app in one write request. pause and resume change the active flag, untrack stops tracking and keeps the ranking history rules of a single removal. changed counts the rows this request changed, unchanged the tracked rows already in the requested state, and missing the ids the app does not track. A resume is all or nothing: it answers 403 with the plan keyword limit and writes nothing when it would pass the limit, and a resumed keyword is checked for its first position within minutes like a new one.",
+        "description": "Applies one action to up to 500 keyword ids of the app in one write request. pause and resume change the active flag, untrack stops tracking and keeps the ranking history rules of a single removal. tag adds the tag named in the tag field to every keyword that does not have it, up to 8 tags a keyword, and untag removes it; the other tags of a keyword stay as they are. changed counts the rows this request changed, unchanged the tracked rows already in the requested state or, for tag, already at 8 tags, and missing the ids the app does not track. A resume is all or nothing: it answers 403 with the plan keyword limit and writes nothing when it would pass the limit, and a resumed keyword is checked for its first position within minutes like a new one.",
         "operationId": "KeywordsController_bulk",
         "parameters": [
           {
@@ -3390,7 +3470,7 @@
             }
           }
         },
-        "summary": "Pause, resume or untrack many tracked keywords",
+        "summary": "Pause, resume, untrack or tag many tracked keywords",
         "tags": [
           "keywords"
         ]
@@ -7876,7 +7956,7 @@
     },
     "/apps/{id}/competitors/analysis": {
       "get": {
-        "description": "Metadata of the app and each competitor, the three keyword gap lists (theyRankYouDont, youRankTheyDont, outranked), a position map, and four lists over the active tracked keywords of every market and the competitors that can be compared: keywordGaps (a competitor ranks within the top 30 and the app is unranked or below 100), winnable (a keyword gap where difficulty is below popularity or the best competitor ranks 11 or worse), threats (the app ranks within the top 30 and a competitor is 1 to 3 positions below it and rose on its last check, or passed the app in the last 7 days and is still ahead; checks older than yesterday UTC are left out) and lead (the app is ahead of every competitor that ranks). Rows are sorted by opportunity, then popularity. coverage says how many competitors could be compared in each market, so an empty list is not read as winning. Delisted competitors are left out of the four lists. Stored data only; no store request.",
+        "description": "Metadata of the app and each competitor, the three keyword gap lists (theyRankYouDont, youRankTheyDont, outranked), a position map, where checked is false for an app that has no check of a tracked keyword yet, so its visibility of 0 is not a result, and four lists over the active tracked keywords of every market and the competitors that can be compared: keywordGaps (a competitor ranks within the top 30 and the app is unranked or below 100), winnable (a keyword gap where difficulty is below popularity or the best competitor ranks 11 or worse), threats (the app ranks within the top 30 and a competitor is 1 to 3 positions below it and rose on its last check, or passed the app in the last 7 days and is still ahead; checks older than yesterday UTC are left out) and lead (the app is ahead of every competitor that ranks). Rows are sorted by opportunity, then popularity. coverage says how many competitors could be compared in each market, so an empty list is not read as winning. Delisted competitors are left out of the four lists. Stored data only; no store request.",
         "operationId": "CompetitorsController_analysis",
         "parameters": [
           {
@@ -8792,6 +8872,33 @@
           "token"
         ]
       },
+      "UpdateAiSettingsDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "enum": [
+              "openai",
+              "compatible"
+            ],
+            "type": "string"
+          },
+          "apiKey": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "baseUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 512
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          }
+        }
+      },
       "CreateWebhookDto": {
         "type": "object",
         "properties": {
@@ -9548,7 +9655,9 @@
             "enum": [
               "pause",
               "resume",
-              "untrack"
+              "untrack",
+              "tag",
+              "untag"
             ],
             "type": "string"
           },
@@ -9560,6 +9669,11 @@
               "type": "string",
               "maxLength": 64
             }
+          },
+          "tag": {
+            "type": "string",
+            "example": "core",
+            "description": "The one tag to add or remove. Required for tag and untag."
           }
         },
         "required": [

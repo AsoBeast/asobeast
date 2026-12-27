@@ -14,7 +14,12 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_ROOT, adminSectionFrom } from "@/lib/admin-sections";
-import { APP_SECTIONS, appRouteFrom, sectionHref } from "@/lib/app-sections";
+import {
+  APP_SECTIONS,
+  appRouteFrom,
+  REPORT_SEGMENT,
+  sectionHref,
+} from "@/lib/app-sections";
 import { appDetailOptions } from "@/lib/queries";
 import { useCachedQueryData } from "@/lib/use-cached-query-data";
 import { WHATS_NEW_LABEL, WHATS_NEW_PATH } from "./WhatsNewMenuItem";
@@ -33,6 +38,7 @@ const WORKSPACE_LABELS: Record<string, string> = {
 };
 
 function sectionLabel(segment: string): string {
+  if (segment === REPORT_SEGMENT) return "Report";
   return (
     APP_SECTIONS.find((section) => section.segment === segment)?.label ??
     "Setup"

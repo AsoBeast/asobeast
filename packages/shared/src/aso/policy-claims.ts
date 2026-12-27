@@ -269,11 +269,11 @@ const UNPROVABLE_TERMS: ReadonlySet<string> = new Set([
 ]);
 
 const RANKED_FIRST =
-  /(?<![\p{L}\p{N}])(number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d)/iu;
+  /(?<![\p{L}\p{N}])(?:number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d|\s+\d+(?![\p{L}\p{N}]))/iu;
 
 const firstPlaceClaims = (keyword: string): string[] => {
-  const word = RANKED_FIRST.exec(keyword)?.[1];
-  return word === undefined ? [] : [`${word.toLowerCase()} 1`];
+  const claim = RANKED_FIRST.exec(keyword)?.[0];
+  return claim === undefined ? [] : [tokenize(claim).join(' ')];
 };
 
 export const unprovableClaims = (
@@ -305,16 +305,39 @@ const claimTermsOf = (
   ...unprovableClaims(text, ownNames).map((term) => tokenize(term)),
 ];
 
-function withoutTerm(
+const claimStart = (
   words: readonly string[],
   term: readonly string[],
-): string[] | null {
-  const starts = words.flatMap((_, start) =>
-    term.every((word, offset) => words[start + offset] === word) ? [start] : [],
+  ownNames: readonly string[],
+): number => {
+  const context: ClaimContext = {
+    field: 'title',
+    segments: [words.join(' ')],
+    nameSegment: null,
+    ownNames,
+  };
+  return words.findIndex(
+    (_, start) =>
+      term.every((word, offset) => words[start + offset] === word) &&
+      (!CLAIM_WORDS.has(term[0]) ||
+        wordClaim(
+          term[0],
+          {
+            before: words[start - 1],
+            after: words[start + 1],
+            segment: 0,
+            hyphenated: false,
+          },
+          context,
+        )),
   );
-  const last = words.length - term.length;
-  const start = [0, last].find((edge) => starts.includes(edge)) ?? starts[0];
-  if (start === undefined) return null;
+};
+
+function withoutTermAt(
+  words: readonly string[],
+  term: readonly string[],
+  start: number,
+): string[] {
   const end = start + term.length;
   const sized =
     RANKED_TERMS.has(term.join(' ')) && RANKING_SIZE.test(words[end] ?? '');
@@ -330,9 +353,9 @@ export function withoutClaims(
   for (;;) {
     const [term] = claimTermsOf(words.join(' '), ownNames);
     if (term === undefined) break;
-    const rest = withoutTerm(words, term);
-    if (rest === null) return '';
-    words = rest;
+    const start = claimStart(words, term, ownNames);
+    if (start === -1) return '';
+    words = withoutTermAt(words, term, start);
   }
   const text = words.join(' ');
   return contentWordsOf(text).length > 0 ? text : '';

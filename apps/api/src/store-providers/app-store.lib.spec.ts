@@ -1,6 +1,7 @@
 import * as appStore from '@perttu/app-store-scraper';
-import { egressFetch } from './egress/egress';
-import { appStoreLib } from './app-store.lib';
+import type { Dispatcher } from 'undici';
+import { egressFetch, proxyDispatcher } from './egress/egress';
+import { appStoreLib, createAppStoreLib } from './app-store.lib';
 import { AppStoreProvider } from './app-store.provider';
 import {
   AppStoreLookupResult,
@@ -9,16 +10,24 @@ import {
   unpricedLookup,
 } from './app-store-scraped.fixture';
 
-jest.mock('./egress/egress', () => ({ egressFetch: jest.fn() }));
+jest.mock('./egress/egress', () => ({
+  egressFetch: jest.fn(),
+  proxyDispatcher: jest.fn(),
+}));
 jest.mock('@perttu/app-store-scraper', () => ({
   app: jest.fn(),
   search: jest.fn(),
 }));
 
 const fetchMock = jest.mocked(egressFetch);
+const proxyMock = jest.mocked(proxyDispatcher);
 
-function answer(status: number, body: string): void {
-  fetchMock.mockResolvedValueOnce(new Response(body, { status }));
+function answer(status: number, body: string, url?: string): void {
+  const response = new Response(body, { status });
+  if (url !== undefined) {
+    Object.defineProperty(response, 'url', { value: url });
+  }
+  fetchMock.mockResolvedValueOnce(response);
 }
 
 const EMPTY_FEED = JSON.stringify({ feed: { author: {} } });
@@ -117,21 +126,21 @@ describe('appStoreLib edge cache', () => {
 });
 
 describe('appStoreLib.page', () => {
+  const PAGE_URL = 'https://apps.apple.com/pl/app/id1';
+
   beforeEach(() => fetchMock.mockReset());
 
   it('asks for the default localization without a language', async () => {
-    answer(200, '<h1>App</h1>');
+    answer(200, '<h1>App</h1>', PAGE_URL);
 
     await appStoreLib.page({ id: 1, country: 'pl' });
 
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      'https://apps.apple.com/pl/app/id1',
-    );
+    expect(fetchMock.mock.calls[0][0]).toBe(PAGE_URL);
   });
 
   it('asks for a localization with the page language', async () => {
-    answer(200, '<h1>App</h1>');
-    answer(200, '<h1>App</h1>');
+    answer(200, '<h1>App</h1>', 'https://apps.apple.com/pl/app/id1?l=pl');
+    answer(200, '<h1>App</h1>', 'https://apps.apple.com/sg/app/id1?l=zh-Hans');
 
     await appStoreLib.page({ id: 1, country: 'pl', language: 'pl' });
     await appStoreLib.page({ id: 1, country: 'sg', language: 'zh-Hans' });
@@ -140,6 +149,95 @@ describe('appStoreLib.page', () => {
       'https://apps.apple.com/pl/app/id1?l=pl',
       'https://apps.apple.com/sg/app/id1?l=zh-Hans',
     ]);
+  });
+
+  it('refuses a product page that redirected away from the app', async () => {
+    const today = 'https://apps.apple.com/cn/iphone/today';
+    answer(200, '<h1>Today</h1>', today);
+
+    await expect(appStoreLib.page({ id: 1, country: 'us' })).rejects.toThrow(
+      `App Store page redirected to ${today}`,
+    );
+  });
+
+  it('refuses a product page that redirected to another country', async () => {
+    const otherCountry = 'https://apps.apple.com/cn/app/id1';
+    answer(200, '<h1>App</h1>', otherCountry);
+
+    await expect(appStoreLib.page({ id: 1, country: 'us' })).rejects.toThrow(
+      `App Store page redirected to ${otherCountry}`,
+    );
+  });
+
+  it('refuses a product page that redirected to another app', async () => {
+    const otherApp = 'https://apps.apple.com/us/app/id2';
+    answer(200, '<h1>App</h1>', otherApp);
+
+    await expect(appStoreLib.page({ id: 1, country: 'us' })).rejects.toThrow(
+      `App Store page redirected to ${otherApp}`,
+    );
+  });
+
+  it('cancels the unused body of a redirected product page', async () => {
+    const today = 'https://apps.apple.com/cn/iphone/today';
+    const response = new Response('<h1>Today</h1>', { status: 200 });
+    const cancel = jest.spyOn(response.body!, 'cancel');
+    Object.defineProperty(response, 'url', { value: today });
+    fetchMock.mockResolvedValueOnce(response);
+
+    await expect(appStoreLib.page({ id: 1, country: 'us' })).rejects.toThrow(
+      `App Store page redirected to ${today}`,
+    );
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it('accepts a product page that redirected to the app slug', async () => {
+    const final =
+      'https://apps.apple.com/us/app/markermate-lab-tracker/id6758697856';
+    answer(200, '<h1>App</h1>', final);
+
+    await expect(
+      appStoreLib.page({ id: 6758697856, country: 'us' }),
+    ).resolves.toBe('<h1>App</h1>');
+  });
+});
+
+describe('createAppStoreLib page proxy', () => {
+  const dispatcher = { name: 'page-proxy' } as unknown as Dispatcher;
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    proxyMock.mockReset();
+  });
+
+  it('sends only the product page through the configured proxy', async () => {
+    proxyMock.mockReturnValue(dispatcher);
+    answer(200, '<h1>App</h1>', 'https://apps.apple.com/us/app/id1');
+    answer(200, EMPTY_FEED);
+    const lib = createAppStoreLib('http://proxy.example:8080');
+
+    await lib.page({ id: 1, country: 'us' });
+    await lib.reviews({ id: 1, country: 'us', page: 1 });
+
+    expect(proxyMock).toHaveBeenCalledWith('http://proxy.example:8080');
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ dispatcher });
+    expect(fetchMock.mock.calls[1][1]).not.toHaveProperty('dispatcher');
+  });
+
+  it('passes credentials to the proxy dispatcher', () => {
+    const address = 'http://user:secret@proxy.example:8080';
+    createAppStoreLib(address);
+
+    expect(proxyMock).toHaveBeenCalledWith(address);
+  });
+
+  it('keeps the product page direct when no proxy is configured', async () => {
+    answer(200, '<h1>App</h1>', 'https://apps.apple.com/us/app/id1');
+
+    await appStoreLib.page({ id: 1, country: 'us' });
+
+    expect(proxyMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls[0][1]).not.toHaveProperty('dispatcher');
   });
 });
 
@@ -167,7 +265,7 @@ describe('appStoreLib deadline', () => {
 
   it('ends the product page and the reviews feed at the on demand deadline', async () => {
     const deadline = new AbortController();
-    answer(200, '<h1>App</h1>');
+    answer(200, '<h1>App</h1>', 'https://apps.apple.com/us/app/id1');
     answer(200, EMPTY_FEED);
 
     await appStoreLib.page({ id: 1, country: 'us', signal: deadline.signal });
