@@ -1609,6 +1609,64 @@ describe('sharesLeaderName', () => {
     ).toBe(false);
   });
 
+  describe('a word the package name of a leader publishes under', () => {
+    const spanishDict = leader(
+      'SpanishDictionary.com Learning',
+      'Curiosity Media, Inc.',
+      'com.spanishdict.spanishdict',
+    );
+    const questions = (
+      word: string,
+      leaders: SerpLeader[],
+      own: OwnIdentity = OWN,
+    ) => sharesLeaderName([word], leaders, own);
+
+    it('questions the word though the title spells the name another way', () => {
+      expect(questions('spanishdict', [spanishDict, ...FILLER])).toBe(true);
+    });
+
+    it('leaves a word another publisher titles with alone', () => {
+      const radar = leader('Radar Live', 'TWC', 'com.weather.Weather');
+
+      expect(questions('weather', [radar, ...FILLER])).toBe(true);
+      expect(
+        questions('weather', [radar, leader('Weather Forecast', 'Studio A')]),
+      ).toBe(false);
+    });
+
+    it('leaves a word another publisher packages under alone', () => {
+      const radar = leader('Radar Live', 'TWC', 'com.weather.alpha');
+      const clouds = (developer: string) =>
+        leader('Cloud Forecast', developer, 'com.weather.bravo');
+
+      expect(questions('weather', [radar, clouds('TWC')])).toBe(true);
+      expect(questions('weather', [radar, clouds('Studio A')])).toBe(false);
+    });
+
+    it('reads the publisher segment only', () => {
+      const sounds = leader('Sleep Sounds', 'Studio F', 'info.zen.relaxation');
+
+      expect(questions('info', [sounds])).toBe(false);
+      expect(questions('relaxation', [sounds])).toBe(false);
+      expect(
+        questions('art', [leader('Sketch', 'Studio F', 'com.art.sketch')]),
+      ).toBe(false);
+    });
+
+    it('never questions the package of the own app', () => {
+      expect(
+        questions('spanishdict', [spanishDict], {
+          appIds: ['com.spanishdict.spanishdict'],
+          developerWords: [],
+        }),
+      ).toBe(false);
+    });
+
+    it('reads the first three leaders only', () => {
+      expect(questions('spanishdict', [...FILLER, spanishDict])).toBe(false);
+    });
+  });
+
   it('leaves a word the own listing already shows alone', () => {
     const leaders = [leader('Chess', 'Studio F'), leader('Viber', 'Studio G')];
     const own = { ...OWN, listingWords: ['chess', 'play'] };

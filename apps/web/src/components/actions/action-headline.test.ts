@@ -41,6 +41,29 @@ describe("actionHeadline", () => {
     ).toBe('Add "habit tracker" to your metadata');
   });
 
+  it.each([
+    [{ blockedBy: ["ads-claim" as const] }],
+    [{ blockedBy: ["keyword-field-unsaved" as const], placements: [] }],
+    [{ heldBy: "serp.hold_volatile" as const }],
+  ])("never says to add a keyword that has to wait, as in %j", (reason) => {
+    const uncovered = ACTIONS.find((item) => item.id === "act-uncovered")!;
+    const push = ACTIONS.find((item) => item.id === "act-push")!;
+
+    for (const item of [uncovered, push]) {
+      const waiting = {
+        ...item,
+        evidence: { ...item.evidence, ...reason } as ActionEvidence,
+        scope: { ...item.scope, keywordText: "night sky" },
+      };
+      expect(actionHeadline(waiting)).toBe(
+        'Leave your listing as it is for "night sky"',
+      );
+      expect(actionHeadline({ ...waiting, status: "RESOLVED" })).toBe(
+        actionHeadline({ ...waiting, evidence: item.evidence }),
+      );
+    }
+  });
+
   it.each<ActionEvidence>([
     {
       rule: "keyword.add_uncovered",
@@ -345,10 +368,10 @@ describe("actionHeadline", () => {
         },
         null,
       ),
-    ).toBe("Ship an update: your listing is 142 days old");
+    ).toBe("Ship an update: the last one was 142 days ago");
   });
 
-  it("counts the store rule problems in a listing field", () => {
+  it("counts the text problems in a listing field", () => {
     const issue = {
       rule: "over-limit",
       message: "Exceeds the 30 character limit (34).",
@@ -363,10 +386,10 @@ describe("actionHeadline", () => {
     };
 
     expect(headline(lint, null)).toBe(
-      "Fix 1 store rule problem in your keyword field",
+      "Fix 1 text problem in your keyword field",
     );
     expect(headline({ ...lint, issues: [issue, issue] }, null)).toBe(
-      "Fix 2 store rule problems in your keyword field",
+      "Fix 2 text problems in your keyword field",
     );
   });
 

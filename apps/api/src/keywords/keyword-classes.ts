@@ -5,6 +5,7 @@ import { withTrackedRivalNames } from './keyword-class';
 import { AppFacts, classFacts } from './keywords.mapper';
 import { KeywordApp } from './keywords.support';
 import { listingFacts } from './listing-facts';
+import { withNewestMetrics } from './newest-metrics';
 
 type ClassApp = Pick<
   KeywordApp,
@@ -18,33 +19,26 @@ export interface ListingVerdicts {
   uncovered: ReadonlySet<string>;
 }
 
-const classRows = (
+const classRows = async (
   prisma: PrismaService,
   appId: string,
   country: string | undefined,
 ) =>
-  prisma.trackedKeyword.findMany({
-    where: {
-      appId,
-      ...(country ? { keyword: { is: { country } } } : {}),
-    },
-    select: {
-      keywordId: true,
-      keywordClass: true,
-      active: true,
-      keyword: {
-        select: {
-          text: true,
-          country: true,
-          metrics: {
-            orderBy: { date: 'desc' },
-            take: 1,
-            select: { stats: true },
-          },
-        },
+  withNewestMetrics(
+    prisma,
+    await prisma.trackedKeyword.findMany({
+      where: {
+        appId,
+        ...(country ? { keyword: { is: { country } } } : {}),
       },
-    },
-  });
+      select: {
+        keywordId: true,
+        keywordClass: true,
+        active: true,
+        keyword: { select: { text: true, country: true } },
+      },
+    }),
+  );
 
 type ClassRow = Awaited<ReturnType<typeof classRows>>[number];
 

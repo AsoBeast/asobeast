@@ -1,5 +1,6 @@
 import { Store } from '@prisma/client';
-import { formatCount } from '../audit-format';
+import { utcDayOf } from '@asobeast/shared';
+import { counted, daysAgo } from '../audit-format';
 import { AuditContext, check, DAY_MS, RubricCheck } from '../audit-scoring';
 
 export const RELEASE_NOTES_MIN_CHARS = 40;
@@ -27,9 +28,34 @@ const recencyScore = (days: number): number =>
 const localizationScore = (count: number): number =>
   LOCALIZATION_BANDS.find((band) => count >= band.min)?.score ?? 0;
 
-const genericNotes = (notes: string): boolean =>
-  notes.trim().length < RELEASE_NOTES_MIN_CHARS ||
-  GENERIC_RELEASE_NOTES.test(notes.trim());
+const releaseNotesAdvice = (notes: string | null) => {
+  if (notes === null) {
+    return {
+      title: 'Say what changed in your release notes',
+      fix: 'The latest version has no notes.',
+    };
+  }
+  return GENERIC_RELEASE_NOTES.test(notes)
+    ? {
+        title: 'Say what changed in your release notes',
+        fix: `“${notes}” tells a shopper nothing.`,
+      }
+    : {
+        title: 'Say more about what changed in your release notes',
+        fix: `Your notes are short: “${notes}”. Name what changed and what it does for the user.`,
+      };
+};
+
+const releaseNotesScore = (notes: string | null): number => {
+  if (notes === null) return 0;
+  return notes.length < RELEASE_NOTES_MIN_CHARS ||
+    GENERIC_RELEASE_NOTES.test(notes)
+    ? 5
+    : 10;
+};
+
+const utcDaysBetween = (from: Date, to: Date): number =>
+  (Date.parse(utcDayOf(to)) - Date.parse(utcDayOf(from))) / DAY_MS;
 
 const recencyCheck = (context: AuditContext): RubricCheck | null => {
   if (context.storeUpdatedAt === null) {
@@ -38,40 +64,34 @@ const recencyCheck = (context: AuditContext): RubricCheck | null => {
   const days = Math.floor(
     (context.now.getTime() - context.storeUpdatedAt.getTime()) / DAY_MS,
   );
-  const gap = formatCount(days);
+  const updated = daysAgo(utcDaysBetween(context.storeUpdatedAt, context.now));
   return check({
     id: 'conversion-update-recency',
     label: 'Update recency',
     source: 'store',
     weight: 2,
     score: recencyScore(days),
-    detail: `The last update was ${gap} days ago.`,
+    detail: `The last update was ${updated}.`,
     advice: {
       title: 'Ship an update',
-      fix: `The last update was ${gap} days ago. Stores and shoppers read recency as maintenance.`,
+      fix: `The last update was ${updated}. Stores and shoppers read recency as maintenance.`,
     },
   });
 };
 
 const releaseNotesCheck = (context: AuditContext): RubricCheck => {
-  const notes = context.rawFacts.releaseNotes;
+  const notes = context.rawFacts.releaseNotes?.trim() ?? null;
   return check({
     id: 'conversion-release-notes',
     label: 'Release notes',
     source: 'store',
     weight: 1,
-    score: notes === null ? 0 : genericNotes(notes) ? 5 : 10,
+    score: releaseNotesScore(notes),
     detail:
       notes === null
         ? 'The latest version has no notes.'
-        : `Release notes are ${formatCount(notes.trim().length)} characters long.`,
-    advice: {
-      title: 'Say what changed in your release notes',
-      fix:
-        notes === null
-          ? 'The latest version has no notes.'
-          : `“${notes.trim()}” tells a shopper nothing.`,
-    },
+        : `Release notes are ${counted(notes.length, 'character')} long.`,
+    advice: releaseNotesAdvice(notes),
   });
 };
 

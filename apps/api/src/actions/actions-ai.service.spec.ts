@@ -263,7 +263,7 @@ describe('ActionsAiService.explain', () => {
     };
     const lines = request.content[0].text.split('\n');
     expect(lines[lines.indexOf(UNTRUSTED_HEADER) - 1]).toBe(
-      "Keyword check: this word may be another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.",
+      "Keyword check: this keyword may be or hold another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.",
     );
   });
 
@@ -309,7 +309,7 @@ describe('ActionsAiService.explain', () => {
       const lines = await sentText({ ...DEFEND_EVIDENCE, possibleBrand: true });
 
       expect(lines[lines.indexOf(UNTRUSTED_HEADER) - 1]).toBe(
-        "Keyword check: this word may be another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.",
+        "Keyword check: this keyword may be or hold another app's name. Never suggest putting it in the listing; ask the owner to check that first and to set the keyword's type.",
       );
     });
 

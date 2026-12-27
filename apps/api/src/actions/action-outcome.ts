@@ -76,8 +76,20 @@ const readingsOf = (
   afterDate: after?.date ?? null,
 });
 
-const isSettled = (after: ActionTrendPoint, closedAt: Date): boolean =>
-  after.date >= toDateKey(addDays(closedAt, ACTION_OUTCOME_MIN_DAYS));
+export const isSettledOn = (date: string, closedAt: Date): boolean =>
+  date >= toDateKey(addDays(closedAt, ACTION_OUTCOME_MIN_DAYS));
+
+export function losesItsBaseline(trend: ActionTrend, closedAt: Date): boolean {
+  if (trend.metric !== 'audit') return false;
+  const days = trend.points
+    .filter((point) => hasReading(trend, point))
+    .map((point) => point.date);
+  const closedDay = toDateKey(closedAt);
+  return (
+    days.every((date) => date > closedDay) &&
+    days.some((date) => isSettledOn(date, closedAt))
+  );
+}
 
 export function measureOutcome(
   trend: ActionTrend,
@@ -89,7 +101,7 @@ export function measureOutcome(
   const after = readings.at(-1);
   const movement =
     before && after ? movementBetween(trend, before, after) : null;
-  const settled = after !== undefined && isSettled(after, closedAt);
+  const settled = after !== undefined && isSettledOn(after.date, closedAt);
 
   return {
     metric: trend.metric,

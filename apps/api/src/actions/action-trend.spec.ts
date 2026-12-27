@@ -114,7 +114,7 @@ describe('trend metrics', () => {
 });
 
 describe('trendMetricOf', () => {
-  it('measures a lint action in another market by its own store rule problems', () => {
+  it('measures a lint action in another market by its own text problems', () => {
     expect(trendMetricOf('metadata.fix_lint', 'tr', 'us')).toBe('lintErrors');
     expect(TREND_DIRECTION.lintErrors).toBe('lower_is_better');
   });

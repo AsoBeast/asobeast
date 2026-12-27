@@ -1,3 +1,5 @@
+export const VIEWER_ZONE_COOKIE = 'asobeast_tz';
+
 export const TIME_ZONE_MAX_CHARS = 64;
 const UNKNOWN_ZONE = 'Etc/Unknown';
 

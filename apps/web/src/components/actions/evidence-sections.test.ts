@@ -422,6 +422,10 @@ describe("evidenceSections", () => {
     expect(evidenceSections(evidence).summary).toBe(
       "The store last showed an update 142 days ago, against a competitor median of 25 days.",
     );
+
+    const fresh = { ...evidence, competitorMedianDays: 1 };
+    expect(factValues(fresh)["Competitor median"]).toBe("1 day");
+    expect(evidenceSections(fresh).summary).toContain("median of 1 day.");
   });
 
   it("lists the keywords that fell with no change of yours", () => {
@@ -439,7 +443,7 @@ describe("evidenceSections", () => {
     ]);
   });
 
-  it("counts the characters of a field that breaks a store rule and lists its problems", () => {
+  it("counts the characters of a field with a text problem and lists its problems", () => {
     const evidence = evidenceOf("act-lint");
     if (evidence.rule !== "metadata.fix_lint") throw new Error("fixture");
     const withEmoji: ActionEvidence = {
@@ -464,7 +468,7 @@ describe("evidenceSections", () => {
       "Emoji are not allowed in the title. 🔥",
     ]);
     expect(evidenceSections(evidence).summary).toBe(
-      "Title has 1 store rule problem at 34 of 30 characters.",
+      "Title has 1 text problem at 34 of 30 characters.",
     );
   });
 

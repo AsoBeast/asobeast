@@ -56,6 +56,16 @@ describe('latestListingTexts', () => {
     });
   });
 
+  it('reads the price, so advice never calls a paid app free', async () => {
+    const { findFirst, prisma } = prismaOf({ home: texts('Habit') });
+
+    await latestListingTexts(prisma, 'app_1', 'us', ['us']);
+
+    expect(findFirst.mock.calls[0][0]).toMatchObject({
+      select: { price: true },
+    });
+  });
+
   it('leaves out a market that has no listing', async () => {
     const { prisma } = prismaOf({ home: texts('Habit'), pl: null });
 
@@ -157,6 +167,7 @@ describe('latestLocalizedTexts', () => {
         subtitleUnread: true,
         summary: true,
         description: true,
+        price: true,
         localization: true,
       },
     });

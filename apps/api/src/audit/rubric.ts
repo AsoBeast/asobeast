@@ -75,7 +75,7 @@ export const AUDIT_WEIGHTS = {
   },
 } as const;
 
-export const AUDIT_RUBRIC_VERSION = 'v3';
+export const AUDIT_RUBRIC_VERSION = 'v4';
 
 const PREVIEW_VIDEO_PAGE_LIMITATION: AuditLimitation = {
   id: 'preview-video-page',

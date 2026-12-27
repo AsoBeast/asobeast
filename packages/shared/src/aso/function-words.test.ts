@@ -357,6 +357,8 @@ describe('REVIEW_ONLY_FUNCTION_WORDS', () => {
     ]);
     expect([...REVIEW_ONLY_FUNCTION_WORDS.de].sort()).toEqual([
       'bin',
+      'dass',
+      'daß',
       'hat',
       'man',
       'mein',

@@ -2,6 +2,7 @@ import { Store } from '@prisma/client';
 import { lintTitle } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  loadOwnListing,
   loadOwnNames,
   loadProvenName,
   provenNameOf,
@@ -82,6 +83,35 @@ describe('loadOwnNames', () => {
         storeAppId: '123',
       }),
     ).resolves.toEqual([]);
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadOwnListing', () => {
+  it.each([
+    ['shows ads', { developer: 'Garena', adSupported: true }, false],
+    ['shows no ads', { developer: 'Garena', adSupported: false }, true],
+    ['does not say', { developer: 'Garena' }, false],
+  ])('reads whether a Play listing %s in one query', async (_, raw, adFree) => {
+    const { prisma, findFirst } = prismaWith({ raw });
+
+    await expect(loadOwnListing(prisma, PLAY_APP)).resolves.toEqual({
+      ownNames: ['Garena', 'com', 'dts', 'freefireth', 'garena'],
+      adFree,
+    });
+    expect(findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it('knows nothing about the ads of an App Store app', async () => {
+    const { prisma, findFirst } = prismaWith({ raw: { adSupported: false } });
+
+    await expect(
+      loadOwnListing(prisma, {
+        id: 'app_2',
+        store: Store.APP_STORE,
+        storeAppId: '123',
+      }),
+    ).resolves.toEqual({ ownNames: [], adFree: false });
     expect(findFirst).not.toHaveBeenCalled();
   });
 });

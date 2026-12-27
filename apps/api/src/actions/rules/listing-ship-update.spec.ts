@@ -105,6 +105,25 @@ describe('listing.ship_update', () => {
     expect(even.terms.severity).toBeCloseTo((52 / 90) * 0.7 + 0.3);
   });
 
+  it('compares nothing when the competitors updated longer ago', () => {
+    const [detection] = detect([app(280, [567, 600])]);
+
+    expect(detection.evidence).toMatchObject({
+      competitorMedianDays: null,
+      competitorsCompared: 2,
+    });
+  });
+
+  it('draws nothing from a single competitor', () => {
+    const [detection] = detect([app(180, [10])]);
+
+    expect(detection.evidence).toMatchObject({
+      competitorMedianDays: null,
+      competitorsCompared: 1,
+    });
+    expect(detection.terms.severity).toBeCloseTo(0.7);
+  });
+
   it('adds no competitor pressure when rivals are stale too', () => {
     const [detection] = detect([app(180, [45, 60])]);
 

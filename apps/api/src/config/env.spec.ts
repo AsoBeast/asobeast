@@ -216,9 +216,20 @@ describe('OPENAI_BASE_URL', () => {
     validateEnv({ AUTH_SECRET: 'a'.repeat(32), OPENAI_BASE_URL: value });
 
   it('is unset by default', () => {
+    const parsed = validateEnv({ AUTH_SECRET: 'a'.repeat(32) });
+    expect(parsed.OPENAI_BASE_URL).toBeUndefined();
+    expect(parsed.AI_MODEL_FROM_ENV).toBe(false);
+  });
+
+  it('tracks whether AI_MODEL was explicitly set in env', () => {
     expect(
-      validateEnv({ AUTH_SECRET: 'a'.repeat(32) }).OPENAI_BASE_URL,
-    ).toBeUndefined();
+      validateEnv({ AUTH_SECRET: 'a'.repeat(32), AI_MODEL: '   ' })
+        .AI_MODEL_FROM_ENV,
+    ).toBe(false);
+    expect(
+      validateEnv({ AUTH_SECRET: 'a'.repeat(32), AI_MODEL: 'gpt-4o' })
+        .AI_MODEL_FROM_ENV,
+    ).toBe(true);
   });
 
   it('treats a blank value as unset', () => {
@@ -268,6 +279,75 @@ describe('OPENAI_BASE_URL', () => {
   ])('refuses a fragment in %s', (value) => {
     expect(() => withAddress(value)).toThrow(
       'OPENAI_BASE_URL must not carry a fragment',
+    );
+  });
+});
+
+describe('APP_STORE_PAGE_PROXY', () => {
+  const withAddress = (value: string) =>
+    validateEnv({ AUTH_SECRET: 'a'.repeat(32), APP_STORE_PAGE_PROXY: value });
+
+  it('is unset by default', () => {
+    expect(
+      validateEnv({ AUTH_SECRET: 'a'.repeat(32) }).APP_STORE_PAGE_PROXY,
+    ).toBeUndefined();
+  });
+
+  it('treats a blank value as unset', () => {
+    expect(withAddress('   ').APP_STORE_PAGE_PROXY).toBeUndefined();
+  });
+
+  it('trims the address', () => {
+    expect(withAddress('  http://127.0.0.1:8080  ').APP_STORE_PAGE_PROXY).toBe(
+      'http://127.0.0.1:8080',
+    );
+  });
+
+  it.each([
+    'http://127.0.0.1:8080',
+    'https://proxy.example:8443',
+    'http://user:secret@proxy.example:8080',
+  ])('accepts %s', (value) => {
+    expect(withAddress(value).APP_STORE_PAGE_PROXY).toBe(value);
+  });
+
+  it.each(['proxy.example:8080', 'socks5://127.0.0.1:1080', 'not a url'])(
+    'refuses %s',
+    (value) => {
+      expect(() => withAddress(value)).toThrow(
+        'APP_STORE_PAGE_PROXY must be the http or https address of a proxy',
+      );
+    },
+  );
+
+  it('refuses malformed percent-encoding in credentials', () => {
+    expect(() => withAddress('http://user:%ZZ@proxy.example:8080')).toThrow(
+      'APP_STORE_PAGE_PROXY must have a valid percent-encoded user name or password',
+    );
+  });
+
+  it('refuses a password without a user name', () => {
+    expect(() => withAddress('http://:secret@proxy.example:8080')).toThrow(
+      'APP_STORE_PAGE_PROXY must carry a user name when it carries a password',
+    );
+  });
+
+  it('accepts a user name without a password', () => {
+    expect(
+      withAddress('http://token@proxy.example:8080').APP_STORE_PAGE_PROXY,
+    ).toBe('http://token@proxy.example:8080');
+  });
+
+  it('refuses the proxy pool provider', () => {
+    expect(() =>
+      validateEnv({
+        AUTH_SECRET: 'a'.repeat(32),
+        PROXY_PROVIDER: 'webshare',
+        PROXY_API_KEY: 'key',
+        APP_STORE_PAGE_PROXY: 'http://127.0.0.1:8080',
+      }),
+    ).toThrow(
+      'APP_STORE_PAGE_PROXY cannot be used while PROXY_PROVIDER is webshare',
     );
   });
 });

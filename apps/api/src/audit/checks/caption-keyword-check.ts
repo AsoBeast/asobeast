@@ -1,4 +1,4 @@
-import { AuditCheckSource } from '@asobeast/shared';
+import { AuditCheckSource, claimsInTitle } from '@asobeast/shared';
 import {
   aiUnlock,
   AuditContext,
@@ -23,7 +23,9 @@ export const captionKeywordsCheck = (
   source: Extract<AuditCheckSource, 'ai' | 'keywords'>,
 ): RubricCheck => {
   const priority = priorityKeywords(context.keywords);
-  const targets = listingTargets(context.keywords);
+  const targets = listingTargets(context).filter(
+    ({ text }) => !claimsInTitle(text, context.ownNames),
+  );
   const hits = priority.filter((keyword) =>
     texts.some((text) => coversPhrase(text, keyword.text)),
   );

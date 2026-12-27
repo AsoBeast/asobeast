@@ -169,3 +169,4 @@ export * from './locale';
 export * from './loopback';
 export * from './request-body';
 export * from './url-credentials';
+export { readsInAnotherScript } from './scripts';
