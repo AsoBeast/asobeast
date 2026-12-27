@@ -4,9 +4,15 @@ export const LATER_RELEASES: readonly Release[] = [
   {
     version: "2.4.0",
     date: "2026-12-30",
-    title: "Action Center advice you can trust more",
-    summary: "We checked the advice on 300 real apps and fixed what was wrong.",
+    title: "A report you can hand over",
+    summary:
+      "One printable page per app, and Action Center advice you can trust more.",
     changes: [
+      {
+        kind: "new",
+        title: "A full report for each app",
+        text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it.",
+      },
       {
         kind: "fixed",
         title: "No more advice to make claims you cannot keep",

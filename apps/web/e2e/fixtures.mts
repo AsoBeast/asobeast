@@ -6863,6 +6863,12 @@ const recommendation = (
 
 const APP_STORE_LIMITATIONS = [
   {
+    id: "in-app-events",
+    label: "Past in-app events and their performance",
+    detail:
+      "The page shows the events that are live or upcoming. With App Store Connect connected, the readiness panel also reads when the last event ended; how each event performed stays App Store Connect only.",
+  },
+  {
     id: "review-replies",
     label: "Replies to reviews",
     detail: "The App Store review feed carries no developer replies.",

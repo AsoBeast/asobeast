@@ -2,7 +2,12 @@
 
 import type { VisibilityPoint } from "@asobeast/shared";
 import { Area, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
-import { type ChartConfig, ChartContainer } from "@/components/ui/chart";
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
 import { ChartNotice, ChartStat, trendState } from "./ChartStates";
 import { SeriesFade, useFadeId } from "./SeriesFade";
 import {
@@ -12,6 +17,7 @@ import {
   LINE_PROPS,
   seriesColor,
   TIME_AXIS_PROPS,
+  TIME_TOOLTIP_PROPS,
   VALUE_AXIS_PROPS,
 } from "./theme";
 
@@ -19,7 +25,7 @@ const chartConfig = {
   visibility: { label: "Visibility", color: seriesColor(0) },
 } satisfies ChartConfig;
 
-const NOTE_HEIGHT = "py-4";
+const NOTE_HEIGHT = `${CHART_HEIGHT.compact} print:h-auto print:py-4`;
 
 export function VisibilityPlot({
   points,
@@ -55,21 +61,19 @@ export function VisibilityPlot({
     <ChartContainer
       config={chartConfig}
       className={`${CHART_HEIGHT.compact} w-full`}
-      role="img"
+      role="region"
       aria-label={label}
     >
-      <ComposedChart
-        accessibilityLayer={false}
-        data={points}
-        margin={CHART_MARGIN}
-      >
+      <ComposedChart accessibilityLayer data={points} margin={CHART_MARGIN}>
         <SeriesFade id={fadeId} color="var(--color-visibility)" />
         <CartesianGrid {...GRID_PROPS} />
         <XAxis {...TIME_AXIS_PROPS} />
         <YAxis {...VALUE_AXIS_PROPS} />
+        <ChartTooltip
+          content={<ChartTooltipContent {...TIME_TOOLTIP_PROPS} />}
+        />
         <Area
           {...LINE_PROPS}
-          activeDot={false}
           dataKey="visibility"
           stroke="var(--color-visibility)"
           fill={`url(#${fadeId})`}

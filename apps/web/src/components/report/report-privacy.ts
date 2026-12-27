@@ -1,11 +1,17 @@
 import {
+  ACTION_RULES,
   isStopword,
   normalizeText,
   tokenize,
+  type ActionListResult,
+  type ActionRule,
   type AuditFactorResult,
   type AuditRecommendation,
+  type MetadataFieldAudit,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
+import { actionKind } from "@/components/actions/action-waiting";
+import type { Shortened } from "./report-lists";
 
 const KEYWORD_FIELD_CHECK = "keyword-field-";
 const MOVES_FIELD_WORDS = "subtitle-keyword";
@@ -59,6 +65,9 @@ export function fieldKeywords(
       !heldByOne(words, shownSets),
   };
 }
+
+export const ONLY_PRIVATE =
+  "The only keywords here come from your private keyword field.";
 
 export const withoutPrivate = <T extends { keywordId: string }>(
   rows: readonly T[],
@@ -123,5 +132,70 @@ export function printedFix(
   return {
     ...withoutSentences(fix),
     label: [...names].join(": ") || UNNAMED_FIX,
+  };
+}
+
+export interface PrintedField extends Pick<
+  MetadataFieldAudit,
+  "field" | "chars" | "limit"
+> {
+  findings: number;
+  messages: string[];
+}
+
+export function printedField({
+  field,
+  chars,
+  limit,
+  issues,
+}: MetadataFieldAudit): PrintedField {
+  return {
+    field,
+    chars,
+    limit,
+    findings: issues.length,
+    messages:
+      field === "keywordField"
+        ? []
+        : [...new Set(issues.map(({ message }) => message))],
+  };
+}
+
+const SAID_ELSEWHERE: ReadonlySet<ActionRule> = new Set(["audit.fix_factor"]);
+
+const SAYS_FUNNEL_FIGURES: ReadonlySet<ActionRule> = new Set([
+  "conversion.investigate_drop",
+  "listing.cpp_underperforms",
+]);
+
+export const NEXT_STEP_RULES = ACTION_RULES.filter(
+  (rule) => !SAID_ELSEWHERE.has(rule) && !SAYS_FUNNEL_FIGURES.has(rule),
+);
+
+export interface NextStep {
+  id: string;
+  title: string;
+  keyword: string | null;
+}
+
+export function nextSteps(
+  { items, total }: Pick<ActionListResult, "items" | "total">,
+  keywords: readonly TrackedKeywordItem[],
+): Shortened<NextStep> {
+  const listed = new Set(
+    keywords
+      .filter((keyword) => keyword.active && !inKeywordField(keyword))
+      .map(({ keywordId }) => keywordId),
+  );
+  return {
+    shown: items.map((item) => ({
+      id: item.id,
+      title: actionKind(item),
+      keyword:
+        item.scope.keywordId !== null && listed.has(item.scope.keywordId)
+          ? item.scope.keywordText
+          : null,
+    })),
+    total,
   };
 }

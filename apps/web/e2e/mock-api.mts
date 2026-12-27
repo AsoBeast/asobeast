@@ -67,6 +67,14 @@ import {
 import "./keyword-map.mts";
 import "./keyword-insights.mts";
 import { planMockImport } from "./keyword-import.mts";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ACTIONS_COOKIE,
+  PRIVATE_ACTIONS,
+  PRIVATE_METADATA_AUDIT,
+  PRIVATE_REPORT_COOKIE,
+  withPrivateParts,
+} from "./report-fixtures.mts";
 import { summarizeActions } from "./actions-summary.mts";
 import { echoRequest } from "./echo-request.mts";
 import {
@@ -2631,6 +2639,9 @@ const runState = (
   error,
 });
 
+const printsPrivateReport = (req: IncomingMessage): boolean =>
+  hasCookie(req, PRIVATE_REPORT_COOKIE, "1");
+
 function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (id === "app-gp") return PLAY_AUDIT;
   if (id === "app-long") return LONG_AUDIT;
@@ -2638,6 +2649,7 @@ function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (hasCookie(req, "e2e_audit", "provisional")) {
     return { ...PROVISIONAL_AUDIT, appId: id };
   }
+  if (printsPrivateReport(req)) return withPrivateParts(APP_AUDIT);
   return { ...APP_AUDIT, appId: id };
 }
 
@@ -2656,6 +2668,10 @@ function fromKeywordField(
 }
 
 const AUDIT_SLOW_MS = 1_500;
+const AUDIT_SLOWER_MS = 4_000;
+
+const hasListing = (id: string): boolean =>
+  id === IMPORTED_APP.id || apps.some((app) => app.id === id);
 
 function auditFor(id: string, req: IncomingMessage, res: ServerResponse): void {
   const base = auditBase(id, req);
@@ -2811,6 +2827,8 @@ function actionsCrowded(req: IncomingMessage): boolean {
 }
 
 function actionRows(req: IncomingMessage): ActionItem[] {
+  if (printsPrivateReport(req)) return PRIVATE_ACTIONS;
+  if (hasCookie(req, AUDIT_ACTIONS_COOKIE, "1")) return AUDIT_ACTIONS;
   if (hasCookie(req, PLACED_COOKIE, "1")) return placedActions;
   return actionsCrowded(req) ? crowdedActions : actions;
 }
@@ -2880,7 +2898,14 @@ function actionListFor(
   const items = actionsUngenerated(req)
     ? []
     : filterActions(url, appId, actionRows(req));
-  return { items, total: items.length, generatedAt: actionsGeneratedAt(req) };
+  const limit = Number(
+    url.searchParams.get("limit") ?? QUERY_BOUNDS.actionsLimit.default,
+  );
+  return {
+    items: items.slice(0, limit),
+    total: items.length,
+    generatedAt: actionsGeneratedAt(req),
+  };
 }
 
 const DELETION_COOKIE = "workspace_deletion_requested";
@@ -5164,10 +5189,7 @@ const routes: Route[] = [
     pattern: /^\/apps\/([^/]+)\/metadata\/audit$/,
     handler: ([id], req, res) => {
       const path = req.url ?? "/";
-      if (
-        !apps.some((app) => app.id === id) &&
-        !Object.hasOwn(METADATA_AUDITS, id)
-      ) {
+      if (!hasListing(id) && !Object.hasOwn(METADATA_AUDITS, id)) {
         return json(res, 404, errorEnvelope(404, path, "App not found"));
       }
       const query = new URL(path, "http://localhost").searchParams;
@@ -5193,7 +5215,9 @@ const routes: Route[] = [
       }
       const audit = metadataAuditVariant(
         cookieValue(req, METADATA_AUDIT_COOKIE),
-        METADATA_AUDITS[id] ?? METADATA_AUDIT,
+        printsPrivateReport(req)
+          ? PRIVATE_METADATA_AUDIT
+          : (METADATA_AUDITS[id] ?? METADATA_AUDIT),
       );
       const home = DATASETS[id]?.detail.country;
       json(
@@ -5235,7 +5259,7 @@ const routes: Route[] = [
     handler: async ([id], req, res) => {
       await delayFromCookie(req, DRAFTS_LATENCY_COOKIE);
       withBody<MetadataAssistantRequest>(req, res, (body) => {
-        if (!apps.some((app) => app.id === id)) {
+        if (!hasListing(id)) {
           return json(
             res,
             404,
@@ -5344,7 +5368,7 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/audit$/,
     handler: ([id], req, res) => {
-      if (!apps.some((app) => app.id === id)) {
+      if (!hasListing(id)) {
         json(res, 404, errorEnvelope(404, req.url ?? "/", "App not found"));
         return;
       }
@@ -5356,6 +5380,10 @@ const routes: Route[] = [
         setTimeout(() => auditFor(id, req, res), AUDIT_SLOW_MS);
         return;
       }
+      if (hasCookie(req, "e2e_audit_slow", "slower")) {
+        setTimeout(() => auditFor(id, req, res), AUDIT_SLOWER_MS);
+        return;
+      }
       auditFor(id, req, res);
     },
   },
@@ -5363,7 +5391,7 @@ const routes: Route[] = [
     method: "POST",
     pattern: /^\/apps\/([^/]+)\/audit\/ai\/runs$/,
     handler: ([id], req, res) => {
-      if (!apps.some((app) => app.id === id)) {
+      if (!hasListing(id)) {
         json(res, 404, errorEnvelope(404, req.url ?? "/", "App not found"));
         return;
       }
@@ -5374,7 +5402,7 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/audit\/history$/,
     handler: ([id], req, res) =>
-      apps.some((app) => app.id === id)
+      hasListing(id)
         ? json(res, 200, {
             points: auditHistoryFor(
               id,

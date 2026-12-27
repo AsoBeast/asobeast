@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AuditFactorResult,
-  AuditRecommendation,
-  TrackedKeywordItem,
+import {
+  ACTION_RULES,
+  ACTION_RULE_TITLES,
+  type ActionItem,
+  type ActionRule,
+  type AuditFactorResult,
+  type AuditRecommendation,
+  type MetadataFieldAudit,
+  type TrackedKeywordItem,
 } from "@asobeast/shared";
-import { fieldKeywords, printedFix, withoutPrivate } from "./report-privacy";
+import {
+  fieldKeywords,
+  nextSteps,
+  printedField,
+  printedFix,
+  withoutPrivate,
+} from "./report-privacy";
+import { reportReads } from "./report-reads";
 
 const SECRET = "tomato";
 
@@ -171,23 +183,157 @@ describe("fieldKeywords", () => {
   });
 });
 
+const field = (
+  name: MetadataFieldAudit["field"],
+  messages: string[],
+): MetadataFieldAudit => ({
+  field: name,
+  value: "secretword",
+  chars: 10,
+  limit: 100,
+  indexed: true,
+  issues: messages.map((message) => ({
+    rule: "duplicate-token",
+    severity: "warn",
+    message,
+    offendingText: "secretword",
+  })),
+});
+
+describe("printedField", () => {
+  it("counts the findings of the keyword field and quotes none", () => {
+    const printed = printedField(
+      field("keywordField", ["secretword repeats", "secretword is short"]),
+    );
+
+    expect(printed).toEqual({
+      field: "keywordField",
+      chars: 10,
+      limit: 100,
+      findings: 2,
+      messages: [],
+    });
+    expect(JSON.stringify(printed)).not.toContain("secretword");
+  });
+
+  it("says each finding of a public field once", () => {
+    expect(
+      printedField(field("title", ["Too short.", "Too short."])),
+    ).toMatchObject({ findings: 2, messages: ["Too short."] });
+  });
+});
+
+describe("nextSteps", () => {
+  const action = (rule: ActionRule, keywordText: string | null = null) =>
+    ({
+      id: rule,
+      rule,
+      scope: { keywordId: keywordText, keywordText },
+      note: "call the client",
+      evidence: { rule, sessions: 4321 },
+    }) as unknown as ActionItem;
+
+  const listOf = (...items: ActionItem[]) => ({ items, total: items.length });
+
+  it("counts every action and never says a note or evidence", () => {
+    const steps = nextSteps(
+      { items: [action("keyword.defend")], total: 201 },
+      [],
+    );
+
+    expect(steps.total).toBe(201);
+    expect(steps.shown).toHaveLength(1);
+    expect(JSON.stringify(steps)).not.toMatch(/call the client|4321/);
+  });
+
+  it("never tells a client to add a keyword that waits or needs a check", () => {
+    const waiting = (evidence: object) =>
+      nextSteps(
+        listOf({
+          ...action("keyword.add_uncovered", "timer"),
+          status: "OPEN",
+          evidence: { rule: "keyword.add_uncovered", ...evidence },
+        } as unknown as ActionItem),
+        [keyword("timer")],
+      ).shown[0].title;
+
+    expect(waiting({ placements: [], blockedBy: ["policy-term"] })).toBe(
+      "A keyword on hold",
+    );
+    expect(waiting({ placements: [], blockedBy: ["possible-brand"] })).toBe(
+      "Check whether a keyword is another app's name",
+    );
+    expect(waiting({ placements: [{ field: "title" }] })).toBe(
+      ACTION_RULE_TITLES["keyword.add_uncovered"],
+    );
+  });
+
+  it("asks for no fix of the summary and nothing the funnel says", () => {
+    const { queryKey } = reportReads(
+      { id: "app-1", country: "us" },
+      "2026-03-31",
+    ).actions;
+    const { rule: asked = [], limit } = queryKey[3];
+
+    expect(limit).toBe(5);
+    expect(ACTION_RULES.filter((rule) => !asked.includes(rule)).sort()).toEqual(
+      [
+        "audit.fix_factor",
+        "conversion.investigate_drop",
+        "listing.cpp_underperforms",
+      ],
+    );
+  });
+
+  it.each([
+    ["of the private field", [inField("tomato"), keyword("timer")]],
+    ["that is no longer tracked", [keyword("timer")]],
+  ])("keeps a step and drops a keyword %s", (_, keywords) => {
+    const [step] = nextSteps(
+      listOf(action("keyword.defend", "tomato")),
+      keywords,
+    ).shown;
+
+    expect(step).toEqual({
+      id: "keyword.defend",
+      title: ACTION_RULE_TITLES["keyword.defend"],
+      keyword: null,
+    });
+  });
+
+  it("keeps the keyword of a step", () => {
+    expect(
+      nextSteps(listOf(action("keyword.defend", "timer")), [keyword("timer")])
+        .shown,
+    ).toEqual([
+      {
+        id: "keyword.defend",
+        title: ACTION_RULE_TITLES["keyword.defend"],
+        keyword: "timer",
+      },
+    ]);
+  });
+});
+
 describe("a fix that quotes a part of a private keyword", () => {
   const advice = (words: string): AuditRecommendation =>
     fix("subtitle-coverage", {
       label: `Add ${words} to your subtitle`,
       fix: "The subtitle is indexed right after the title.",
     });
-  const prints = (
-    words: string,
+  const printedText = (
+    from: AuditRecommendation,
     shown: string[],
     hidden: string,
-    from = advice(words),
-  ) =>
-    printedFix(
+  ) => {
+    const { label, fix: advised } = printedFix(
       from,
       factors,
       fieldKeywords([...shown.map((text) => keyword(text)), inField(hidden)]),
-    ).label === from.label;
+    );
+    return { label, fix: advised };
+  };
+  const WITHHELD = { label: "Keyword field", fix: undefined };
 
   it.each([
     ["“habit tracker”", ["habit app", "mood tracker"], "best habit tracker"],
@@ -201,7 +347,7 @@ describe("a fix that quotes a part of a private keyword", () => {
   ])(
     "never prints %s when no listed keyword holds it",
     (words, shown, hidden) => {
-      expect(prints(words, shown, hidden)).toBe(false);
+      expect(printedText(advice(words), shown, hidden)).toEqual(WITHHELD);
     },
   );
 
@@ -211,7 +357,11 @@ describe("a fix that quotes a part of a private keyword", () => {
     ["“editor”", ["video editor"], "photo editor app"],
     ["“sleep sounds”", ["habit tracker"], "photo editor app"],
   ])("prints %s when it gives nothing away", (words, shown, hidden) => {
-    expect(prints(words, shown, hidden)).toBe(true);
+    const { label, fix: advised } = advice(words);
+    expect(printedText(advice(words), shown, hidden)).toEqual({
+      label,
+      fix: advised,
+    });
   });
 
   it("reads the words of the advice too", () => {
@@ -221,12 +371,11 @@ describe("a fix that quotes a part of a private keyword", () => {
     });
 
     expect(
-      prints(
-        "",
+      printedText(
+        quotedBelow,
         ["photo filters", "video editor"],
         "photo editor app",
-        quotedBelow,
       ),
-    ).toBe(false);
+    ).toEqual(WITHHELD);
   });
 });

@@ -9,19 +9,25 @@ import type {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { GradedNumber } from "@/components/ui/graded";
 import { formatCountry } from "@/lib/format";
-import { gapEmpty, gapRows, type GapEmpty } from "@/lib/gap-lists";
+import { gapRows } from "@/lib/gap-lists";
+import { grade } from "@/lib/grade";
+import { lostPosition } from "@/lib/keyword-checks";
+import { gapSentence } from "./gap-sentence";
 import { KEYWORD_CELL, KeywordTable } from "./KeywordTable";
 import { Missing, PositionFigure, ScoreFigure } from "./report-cells";
 import { ReportBlock, ReportNote } from "./ReportBlock";
 import { shorten, shortenedLine, uncoveredKeywords } from "./report-lists";
 import {
   fieldKeywords,
+  ONLY_PRIVATE,
   withoutPrivate,
   type FieldKeywords,
 } from "./report-privacy";
@@ -35,15 +41,7 @@ const WINNABLE = "Winnable now";
 const NOTHING_MISSING =
   "No keyword worth adding is known to be missing from your listing.";
 
-const ONLY_PRIVATE =
-  "The only keywords here come from your private keyword field.";
-
-const NOTHING_WINNABLE: Record<GapEmpty, string> = {
-  none: "No winnable gaps right now.",
-  noCompetitors: "No competitor is tracked, so there is nothing to compare.",
-  allDelisted: "Every competitor you track is delisted.",
-  notCompared: "Your competitors have not been checked yet.",
-};
+const NOTHING_WINNABLE = "No winnable gaps right now.";
 
 function CompetitorCell({
   row: { bestCompetitorId, bestCompetitorPosition },
@@ -57,9 +55,30 @@ function CompetitorCell({
   }
   return (
     <>
-      <span dir="auto">{names.get(bestCompetitorId) ?? "A competitor"}</span>
-      <span className="numeric">{` #${bestCompetitorPosition}`}</span>
+      <span dir="auto">{names.get(bestCompetitorId) ?? "A competitor"}</span>{" "}
+      <GradedNumber
+        value={`#${bestCompetitorPosition}`}
+        grade={grade("position", bestCompetitorPosition)}
+        label="Competitor position"
+      />
     </>
+  );
+}
+
+function YourPosition({
+  check,
+  known,
+}: {
+  check: TrackedKeywordItem | undefined;
+  known: number | null;
+}) {
+  return (
+    <PositionFigure
+      position={check ? check.latestPosition : known}
+      depth={check?.latestDepth ?? null}
+      resultCount={check?.latestResultCount}
+      lost={check ? lostPosition(check) : null}
+    />
   );
 }
 
@@ -81,7 +100,7 @@ function Winnable({
       <ReportBlock title={WINNABLE}>
         <ReportNote>
           {winnable.length === 0
-            ? NOTHING_WINNABLE[gapEmpty(analysis.gaps.coverage, country)]
+            ? gapSentence(analysis.gaps, country, NOTHING_WINNABLE)
             : ONLY_PRIVATE}
         </ReportNote>
       </ReportBlock>
@@ -95,57 +114,50 @@ function Winnable({
   );
   return (
     <ReportBlock title={WINNABLE} note={shortenedLine(list, "keyword")}>
-      {(headingId) => (
-        <Table
-          density="compact"
-          aria-labelledby={headingId}
-          scrollLabel={WINNABLE}
-          scrollFocus="overflow"
-        >
-          <TableHeader>
-            <TableRow>
-              <TableHead>Keyword</TableHead>
-              <TableHead numeric>You</TableHead>
-              <TableHead>Best competitor</TableHead>
-              <TableHead numeric>Popularity</TableHead>
-              <TableHead numeric>Opportunity</TableHead>
+      <Table density="compact" scrollLabel={WINNABLE} scrollFocus="overflow">
+        <TableCaption className="sr-only">{WINNABLE}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Keyword</TableHead>
+            <TableHead numeric>You</TableHead>
+            <TableHead>Best competitor</TableHead>
+            <TableHead numeric>Popularity</TableHead>
+            <TableHead numeric>Opportunity</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.shown.map((row) => (
+            <TableRow key={row.keywordId}>
+              <TableCell translate="no" dir="auto" className={KEYWORD_CELL}>
+                <span>{row.text}</span>
+              </TableCell>
+              <TableCell numeric>
+                <YourPosition
+                  check={checks.get(row.keywordId)}
+                  known={row.yourPosition}
+                />
+              </TableCell>
+              <TableCell className="whitespace-normal wrap-anywhere">
+                <CompetitorCell row={row} names={names} />
+              </TableCell>
+              <TableCell numeric>
+                <ScoreFigure
+                  metric="popularity"
+                  label="Popularity"
+                  value={row.volume}
+                />
+              </TableCell>
+              <TableCell numeric>
+                <ScoreFigure
+                  metric="opportunity"
+                  label="Opportunity"
+                  value={row.opportunity}
+                />
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.shown.map((row) => (
-              <TableRow key={row.keywordId}>
-                <TableCell translate="no" dir="auto" className={KEYWORD_CELL}>
-                  {row.text}
-                </TableCell>
-                <TableCell numeric>
-                  <PositionFigure
-                    position={row.yourPosition}
-                    depth={checks.get(row.keywordId)?.latestDepth ?? null}
-                    resultCount={checks.get(row.keywordId)?.latestResultCount}
-                  />
-                </TableCell>
-                <TableCell className="whitespace-normal wrap-anywhere">
-                  <CompetitorCell row={row} names={names} />
-                </TableCell>
-                <TableCell numeric>
-                  <ScoreFigure
-                    metric="popularity"
-                    label="Popularity"
-                    value={row.volume}
-                  />
-                </TableCell>
-                <TableCell numeric>
-                  <ScoreFigure
-                    metric="opportunity"
-                    label="Opportunity"
-                    value={row.opportunity}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+          ))}
+        </TableBody>
+      </Table>
     </ReportBlock>
   );
 }
