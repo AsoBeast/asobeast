@@ -38,6 +38,7 @@ export const SIGNED_IN_ROUTES = [
   ["app-reviews", `/apps/${APP}/reviews`],
   ["app-actions", `/apps/${APP}/actions`],
   ["app-setup", `/apps/${APP}/setup`],
+  ["app-report", `/apps/${APP}/report`],
 ] as const;
 
 const APP_ROUTE_PREFIX = `/apps/${APP}`;
