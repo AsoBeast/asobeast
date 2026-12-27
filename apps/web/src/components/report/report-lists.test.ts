@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AuditFactorResult, TrackedKeywordItem } from "@asobeast/shared";
 import {
   popularKeywords,
@@ -149,6 +149,20 @@ describe("uncoveredKeywords", () => {
 
     expect(list.shown).toHaveLength(10);
     expect(list.total).toBe(12);
+  });
+});
+
+describe("keywords with the same score", () => {
+  it("reads in one order whatever language the browser speaks", () => {
+    const compare = vi.spyOn(String.prototype, "localeCompare");
+
+    popularKeywords([keyword("öl"), keyword("zebra"), keyword("apfel")]);
+
+    expect(compare).toHaveBeenCalled();
+    expect(compare.mock.calls.every(([, locale]) => locale === "en")).toBe(
+      true,
+    );
+    compare.mockRestore();
   });
 });
 
