@@ -125,7 +125,7 @@ export function ReportKeywords({
         <ReportNote>
           {up.length + down.length === 0
             ? `No keyword moved ${MOVER_PERIOD.span}.`
-            : `The keywords that moved most ${MOVER_PERIOD.span} come from your private keyword field.`}
+            : `The keywords that moved most ${MOVER_PERIOD.span} are private, so none is listed here.`}
         </ReportNote>
       ) : (
         <>
