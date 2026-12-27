@@ -577,9 +577,10 @@ describe("appKeys", () => {
     );
   });
 
-  it("retries a coverage preview only when the server was busy", () => {
-    const { retry } = coveragePreviewOptions(APP, { title: "Habit" });
-
+  it.each([
+    ["a coverage preview", coveragePreviewOptions(APP, { title: "Habit" })],
+    ["competitor suggestions", competitorSuggestionsOptions(APP)],
+  ])("retries %s only when the server was busy", (_, { retry }) => {
     expect(retry).toBe(busyRetry.retry);
   });
 
@@ -670,7 +671,6 @@ describe("appKeys", () => {
     });
 
     expect(options.queryKey).toEqual(appKeys.competitorSuggestions(APP));
-    expect(options.retry).toBe(false);
     expect(isPrefixOf(appKeys.detail(APP), options.queryKey)).toBe(false);
 
     await client.invalidateQueries({ queryKey: appKeys.detail(APP) });

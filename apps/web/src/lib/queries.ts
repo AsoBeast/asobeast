@@ -1184,7 +1184,7 @@ export const competitorSuggestionsOptions = (id: string) =>
     queryKey: appKeys.competitorSuggestions(id),
     queryFn: () => getCompetitorSuggestions(id),
     staleTime: ONE_DAY_MS,
-    retry: false,
+    ...busyRetry,
   });
 
 export const discoveryOptions = (id: string, days: number) =>
