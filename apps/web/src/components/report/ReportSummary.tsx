@@ -17,7 +17,7 @@ import { topFixes } from "@/components/audit/top-fixes";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { formatMeasure } from "@/lib/format";
 import { REPORT_ROW, ReportList } from "./ReportList";
-import { weakestFactors } from "./report-lists";
+import { shorten, shortenedLine, weakestFactors } from "./report-lists";
 import { fieldKeywords, printedFix, type PrintedFix } from "./report-privacy";
 import type { ReportReads } from "./report-reads";
 
@@ -107,26 +107,33 @@ export function ReportSummary({ reads }: { reads: ReportReads }) {
   const { data: keywords } = useSuspenseQuery(reads.keywords);
   const hidden = fieldKeywords(keywords);
   const problems = weakestFactors(audit.factors);
-  const fixes = topFixes(audit.recommendations, FIRST_FIXES);
+  const fixes = shorten(
+    topFixes(audit.recommendations, Number.POSITIVE_INFINITY),
+    FIRST_FIXES,
+  );
 
   return (
     <>
       <Score audit={audit} />
       <ReportList
         title="Main problems"
-        empty={problems.length === 0 ? noProblem(audit) : null}
+        note={
+          problems.total === 0 ? undefined : shortenedLine(problems, "problem")
+        }
+        empty={problems.total === 0 ? noProblem(audit) : null}
       >
-        {problems.map((factor) => (
+        {problems.shown.map((factor) => (
           <ProblemRow key={factor.id} factor={factor} />
         ))}
       </ReportList>
       <ReportList
         title="What to do first"
+        note={fixes.total === 0 ? undefined : shortenedLine(fixes, "step")}
         empty={
-          fixes.length === 0 ? "No change is waiting on you right now." : null
+          fixes.total === 0 ? "No change is waiting on you right now." : null
         }
       >
-        {fixes.map((fix) => (
+        {fixes.shown.map((fix) => (
           <FixRow
             key={`${fix.factorId}-${fix.checkId}`}
             item={printedFix(fix, audit.factors, hidden)}

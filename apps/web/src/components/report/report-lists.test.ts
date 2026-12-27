@@ -73,7 +73,15 @@ describe("shortenedLine", () => {
 
 describe("weakestFactors", () => {
   const ids = (factors: AuditFactorResult[]) =>
-    weakestFactors(factors).map(({ id }) => id);
+    weakestFactors(factors).shown.map(({ id }) => id);
+
+  it("counts the problems it leaves out", () => {
+    const list = weakestFactors(
+      ["a", "b", "c", "d"].map((id) => factor(id, 2)),
+    );
+
+    expect(shortenedLine(list, "problem")).toBe("3 of 4 problems");
+  });
 
   it("names the three lowest scores and skips a factor with no score", () => {
     expect(

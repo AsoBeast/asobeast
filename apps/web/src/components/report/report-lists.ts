@@ -39,16 +39,16 @@ export function shortenedLine(
 
 export function weakestFactors(
   factors: readonly AuditFactorResult[],
-): AuditFactorResult[] {
-  return factors
+): Shortened<AuditFactorResult> {
+  const weak = factors
     .flatMap((factor) =>
       factor.score === null || scoreStatus(factor.score) === "pass"
         ? []
         : [{ factor, score: factor.score }],
     )
     .sort((a, b) => a.score - b.score || b.factor.weight - a.factor.weight)
-    .slice(0, MAIN_PROBLEMS)
     .map(({ factor }) => factor);
+  return shorten(weak, MAIN_PROBLEMS);
 }
 
 const highestFirst =

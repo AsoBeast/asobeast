@@ -315,28 +315,62 @@ describe("nextSteps", () => {
   });
 });
 
-describe("a fix that shortens a private keyword", () => {
-  const advice = fix("subtitle-coverage", {
-    label: 'Add "habit tracker" to your subtitle',
-    fix: "Work it in.",
+describe("a fix that quotes a part of a private keyword", () => {
+  const advice = (words: string): AuditRecommendation =>
+    fix("subtitle-coverage", {
+      label: `Add ${words} to your subtitle`,
+      fix: "The subtitle is indexed right after the title.",
+    });
+  const prints = (
+    words: string,
+    shown: string[],
+    hidden: string,
+    from = advice(words),
+  ) =>
+    printedFix(
+      from,
+      factors,
+      fieldKeywords([...shown.map((text) => keyword(text)), inField(hidden)]),
+    ).label === from.label;
+
+  it.each([
+    ["“habit tracker”", ["habit app", "mood tracker"], "best habit tracker"],
+    ["“photo editor”", ["photo filters", "video editor"], "photo editor app"],
+    [
+      "“photo” and “editor”",
+      ["photo filters", "video editor"],
+      "photo and video editor pro",
+    ],
+    ['"editor pro"', ["video editor", "pro camera"], "photo editor pro"],
+  ])(
+    "never prints %s when no listed keyword holds it",
+    (words, shown, hidden) => {
+      expect(prints(words, shown, hidden)).toBe(false);
+    },
+  );
+
+  it.each([
+    ["“habit tracker”", ["habit tracker"], "best habit tracker"],
+    ["“photo editor”", ["free photo editor"], "photo editor app"],
+    ["“editor”", ["video editor"], "photo editor app"],
+    ["“sleep sounds”", ["habit tracker"], "photo editor app"],
+  ])("prints %s when it gives nothing away", (words, shown, hidden) => {
+    expect(prints(words, shown, hidden)).toBe(true);
   });
-  const shown = [keyword("habit app"), keyword("mood tracker")];
 
-  it("never prints the words left of a private keyword without its claim", () => {
-    const hidden = fieldKeywords([...shown, inField("best habit tracker")]);
+  it("reads the words of the advice too", () => {
+    const quotedBelow = fix("description-coverage", {
+      label: "Cover more keywords in your description",
+      fix: "Missing: “photo editor”.",
+    });
 
-    expect(JSON.stringify(printedFix(advice, factors, hidden))).not.toContain(
-      "habit tracker",
-    );
-  });
-
-  it("prints them when the report lists the shorter keyword anyway", () => {
-    const hidden = fieldKeywords([
-      ...shown,
-      keyword("habit tracker"),
-      inField("best habit tracker"),
-    ]);
-
-    expect(printedFix(advice, factors, hidden)).toEqual(advice);
+    expect(
+      prints(
+        "",
+        ["photo filters", "video editor"],
+        "photo editor app",
+        quotedBelow,
+      ),
+    ).toBe(false);
   });
 });
