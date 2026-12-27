@@ -1,10 +1,12 @@
 import { FooterLine, FooterLink } from '../../mail/email-footer';
+import type { MomentReader } from '../report/moment-reader';
 import { alertSettingsLink, atHost } from '../../mail/email-links';
 
 export interface AlertEmailContext {
   origin: string | null;
   unsubscribe: string | null;
   intro?: boolean;
+  reader?: MomentReader;
 }
 
 function subscriptionReason(origin: string | null): string {

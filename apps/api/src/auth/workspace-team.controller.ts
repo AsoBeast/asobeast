@@ -25,6 +25,7 @@ import { AuthService } from './auth.service';
 import type { AccountUser } from './auth.types';
 import { AllowUnentitled } from './decorators/allow-unentitled.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { DetectedTimeZone } from './decorators/detected-time-zone.decorator';
 import { Public } from './decorators/public.decorator';
 import { SessionOnly } from './decorators/session-only.decorator';
 import { AcceptInviteDto } from './dto/accept-invite.dto';
@@ -90,13 +91,18 @@ export class WorkspaceTeamController {
     @Req() req: Request,
     @Body() dto: AcceptInviteDto,
     @SignUpLocale() locale: Locale | null,
+    @DetectedTimeZone() detectedTimeZone: string | null,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthUser> {
     const cookies = req.cookies as Record<string, string> | undefined;
     const signedIn = await this.auth.resolveSessionUser(
       cookies?.[SESSION_COOKIE],
     );
-    const user = await this.team.accept(dto, locale, signedIn);
+    const user = await this.team.accept(
+      dto,
+      { locale, detectedTimeZone },
+      signedIn,
+    );
     res.cookie(
       SESSION_COOKIE,
       await this.auth.openSession(user),

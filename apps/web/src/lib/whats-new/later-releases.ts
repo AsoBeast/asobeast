@@ -62,6 +62,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "More competitor names spotted",
         text: "A keyword that holds the name of another app, such as whatsapp alternative, is now questioned before it is suggested for your listing.",
       },
+      {
+        kind: "improved",
+        title: "Alert emails in your time zone",
+        text: "An email about a single alert, sent to the address you sign in with, now shows its time in the time zone and on the clock you chose in Settings, with the difference from UTC beside it. Chose nothing? It follows the time zone your browser last reported, on a 24 hour clock. Teammates each read their own time. Any other address still reads UTC, and days in reports stay UTC days.",
+      },
     ],
   },
   {
