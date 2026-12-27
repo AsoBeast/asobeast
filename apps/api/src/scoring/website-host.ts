@@ -1,4 +1,6 @@
-const WEBSITE_HOST = /^(?:https?:\/\/)?([^/?#:]+)/i;
+const withScheme = (website: string): string =>
+  website.includes('://') ? website : `http://${website}`;
 
 export const websiteHostOf = (website: string | undefined): string | null =>
-  WEBSITE_HOST.exec(website ?? '')?.[1].toLowerCase() ?? null;
+  URL.parse(withScheme(website?.trim() ?? ''))?.hostname.replace(/\.$/, '') ||
+  null;
