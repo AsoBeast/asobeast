@@ -178,7 +178,10 @@ describe('StatsCollectorService', () => {
     const [first, ...rest] = buildSearch();
     const { registry, search } = buildProvider([]);
     search.mockResolvedValue([
-      { ...first, website: 'https://first.example' },
+      {
+        ...first,
+        website: 'https://www.First.example:8080/about?ref=store#team',
+      },
       ...rest,
     ]);
 
@@ -192,7 +195,7 @@ describe('StatsCollectorService', () => {
       country: 'us',
     });
 
-    expect(stats.top10[0].website).toBe('https://first.example');
+    expect(stats.top10[0].website).toBe('www.first.example');
     expect(stats.top10[1]).not.toHaveProperty('website');
     expect(stats.competitors?.[0]).not.toHaveProperty('website');
   });

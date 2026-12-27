@@ -1,6 +1,7 @@
 import { isUnsegmented } from '@asobeast/shared';
 import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
+import { websiteHostOf } from '../scoring/website-host';
 import {
   developerWordsOf,
   holdsJoined,
@@ -131,11 +132,8 @@ const publisherSegmentOf = (leader: SerpLeader): string | undefined =>
 export const packagedUnder = (leader: SerpLeader, word: string): boolean =>
   word.length >= JOINED_NAME_MIN_CHARS && publisherSegmentOf(leader) === word;
 
-const WEBSITE_HOST = /^(?:https?:\/\/)?([^/?#:]+)/i;
-
 const siteNameOf = (leader: SerpLeader): string | undefined =>
-  (WEBSITE_HOST.exec(leader.website ?? '')?.[1] ?? '')
-    .toLowerCase()
+  (websiteHostOf(leader.website) ?? '')
     .split('.')
     .slice(0, -1)
     .map((label) => label.replaceAll('-', ''))
