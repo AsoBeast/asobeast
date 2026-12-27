@@ -13,9 +13,21 @@ import type {
   AiSettingsTestResult,
   UpdateAiSettingsRequest,
 } from "@asobeast/shared";
+import {
+  closeUnlessPending,
+  ConfirmActionFooter,
+} from "@/components/ConfirmActionFooter";
 import { LocalTime } from "@/components/layout/LocalTime";
 import { PANEL_HEADER } from "@/components/layout/panel-classes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,10 +40,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  ApiError,
+  apiErrorMessage,
   testAdminAiSettings,
   updateAdminAiSettings,
 } from "@/lib/api";
+import { returnFocusTo, useCloseFocusHandoff } from "@/lib/focus-handoff";
 import {
   adminAiSettingsOptions,
   adminKeys,
@@ -42,26 +55,6 @@ const PROVIDER_LABELS: Record<AiProvider, string> = {
   openai: "OpenAI",
   compatible: "OpenAI-compatible",
 };
-
-const OPENAI_DOMAIN = "openai.com";
-
-function providerForBaseUrl(baseUrl: string, fallback: AiProvider): AiProvider {
-  const trimmed = baseUrl.trim();
-  if (!trimmed) return "openai";
-  const parsed = URL.parse(trimmed);
-  if (!parsed) return fallback;
-  const host = parsed.hostname;
-  return host === OPENAI_DOMAIN || host.endsWith(`.${OPENAI_DOMAIN}`)
-    ? "openai"
-    : "compatible";
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.message.trim().length > 0) {
-    return error.message;
-  }
-  return fallback;
-}
 
 function AiSettingsNotices({
   lockedByEnv,
@@ -133,24 +126,110 @@ function AiTestResultAlert({ result }: { result: AiSettingsTestResult }) {
   );
 }
 
+function ClearKeyButton({
+  disabled,
+  apiKeyRef,
+  onCleared,
+}: {
+  disabled: boolean;
+  apiKeyRef: RefObject<HTMLInputElement | null>;
+  onCleared: (saved: AiSettingsState) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { handOff, onCloseAutoFocus } = useCloseFocusHandoff();
+
+  const clearMutation = useMutation({
+    mutationFn: () => updateAdminAiSettings({ apiKey: null }),
+    onSuccess: (saved) => {
+      setError(null);
+      onCleared(saved);
+    },
+    onError: (err) => {
+      setError(apiErrorMessage(err, "Could not clear the stored API key."));
+    },
+  });
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={closeUnlessPending(clearMutation.isPending, (next) => {
+        if (next) setError(null);
+        setOpen(next);
+      })}
+    >
+      <AlertDialogTrigger asChild>
+        <Button
+          ref={triggerRef}
+          type="button"
+          variant="outline"
+          aria-disabled={disabled || undefined}
+          onClick={(event) => {
+            if (disabled) event.preventDefault();
+          }}
+        >
+          <span>Clear key</span>
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus(event);
+          if (!event.defaultPrevented) returnFocusTo(triggerRef)(event);
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>Clear stored API key?</AlertDialogTitle>
+          <AlertDialogDescription>
+            AI features stop working until a new key is saved or set in the
+            environment.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error ? (
+          <Alert variant="destructive">
+            <TriangleAlert aria-hidden="true" />
+            <AlertDescription>
+              <span>{error}</span>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <ConfirmActionFooter
+          pending={clearMutation.isPending}
+          label="Clear key"
+          pendingLabel="Clearing…"
+          onConfirm={() => {
+            void clearMutation.mutateAsync().then(
+              () => {
+                handOff(apiKeyRef.current);
+                setOpen(false);
+              },
+              () => undefined,
+            );
+          }}
+        />
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function AiSettingsActions({
   readOnly,
   saving,
   testing,
   apiKeySet,
   updatedAt,
-  clearKeyRef,
+  apiKeyRef,
   onTest,
-  onClearKey,
+  onCleared,
 }: {
   readOnly: boolean;
   saving: boolean;
   testing: boolean;
   apiKeySet: boolean;
   updatedAt: string | null;
-  clearKeyRef: RefObject<HTMLButtonElement | null>;
+  apiKeyRef: RefObject<HTMLInputElement | null>;
   onTest: () => void;
-  onClearKey: () => void;
+  onCleared: (saved: AiSettingsState) => void;
 }) {
   return (
     <CardFooter className="flex flex-wrap items-center justify-between gap-3">
@@ -171,15 +250,11 @@ function AiSettingsActions({
           <span>{testing ? "Testing..." : "Test connection"}</span>
         </Button>
         {apiKeySet && !readOnly ? (
-          <Button
-            ref={clearKeyRef}
-            type="button"
-            variant="outline"
-            aria-disabled={saving || undefined}
-            onClick={onClearKey}
-          >
-            <span>Clear key</span>
-          </Button>
+          <ClearKeyButton
+            disabled={saving}
+            apiKeyRef={apiKeyRef}
+            onCleared={onCleared}
+          />
         ) : null}
       </div>
       {updatedAt ? (
@@ -322,17 +397,11 @@ function AiSettingsFields({
   );
 }
 
-interface SentSnapshot {
+interface SaveVariables {
+  payload: UpdateAiSettingsRequest;
   apiKey: string;
-  baseUrl: string;
-  model: string;
-}
-
-interface ClearKeySnapshot {
-  baseUrl: string;
-  model: string;
-  baseUrlDirty: boolean;
-  modelDirty: boolean;
+  baseUrlDraft: string | null;
+  modelDraft: string | null;
 }
 
 export function AdminAiSettings() {
@@ -340,11 +409,10 @@ export function AdminAiSettings() {
   const queryClient = useQueryClient();
 
   const apiKeyRef = useRef<HTMLInputElement>(null);
-  const clearKeyRef = useRef<HTMLButtonElement>(null);
   const testGeneration = useRef(0);
   const [apiKey, setApiKey] = useState("");
-  const [baseUrl, setBaseUrl] = useState(data.baseUrl ?? "");
-  const [model, setModel] = useState(data.model ?? "");
+  const [baseUrlDraft, setBaseUrlDraft] = useState<string | null>(null);
+  const [modelDraft, setModelDraft] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<AiSettingsTestResult | null>(
     null,
   );
@@ -352,6 +420,8 @@ export function AdminAiSettings() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const readOnly = data.lockedByEnv || !data.encryptionAvailable;
+  const baseUrl = baseUrlDraft ?? data.baseUrl ?? "";
+  const model = modelDraft ?? data.model ?? "";
   const savedBaseUrl = data.baseUrl ?? null;
   const savedModel = data.model ?? null;
   const normalizedBaseUrl = baseUrl.trim() || null;
@@ -360,84 +430,33 @@ export function AdminAiSettings() {
   const modelChanged = normalizedModel !== savedModel;
   const willClearKey =
     !readOnly && data.apiKeySet && baseUrlChanged && apiKey.trim().length === 0;
-  const effectiveProvider = providerForBaseUrl(baseUrl, data.provider);
 
   const invalidateTest = () => {
     testGeneration.current += 1;
     setTestResult(null);
   };
 
-  const applySaved = (
-    saved: AiSettingsState,
-    notice: string,
-    sent: SentSnapshot,
-  ) => {
-    queryClient.setQueryData(adminKeys.ai(), saved);
-    void queryClient.invalidateQueries({ queryKey: aiStatusOptions.queryKey });
-    setApiKey((current) => (current === sent.apiKey ? "" : current));
-    setBaseUrl((current) =>
-      current === sent.baseUrl ? (saved.baseUrl ?? "") : current,
-    );
-    setModel((current) =>
-      current === sent.model ? (saved.model ?? "") : current,
-    );
-    setSaveError(null);
-    setSaveNotice(notice);
-    invalidateTest();
-  };
-
   const saveMutation = useMutation({
-    mutationFn: ({
-      payload,
-    }: {
-      payload: UpdateAiSettingsRequest;
-      sent: SentSnapshot;
-    }) => updateAdminAiSettings(payload),
-    onSuccess: (saved, { sent }) =>
-      applySaved(saved, "AI settings saved.", sent),
-    onError: (error) => {
-      setSaveNotice(null);
-      setSaveError(errorMessage(error, "Could not save AI settings."));
-    },
-  });
-
-  const clearKeyMutation = useMutation<
-    AiSettingsState,
-    unknown,
-    ClearKeySnapshot
-  >({
-    mutationFn: () => updateAdminAiSettings({ apiKey: null }),
+    mutationFn: ({ payload }: SaveVariables) => updateAdminAiSettings(payload),
     onSuccess: (saved, sent) => {
-      const shouldRestoreFocus = document.activeElement === clearKeyRef.current;
       queryClient.setQueryData(adminKeys.ai(), saved);
       void queryClient.invalidateQueries({
         queryKey: aiStatusOptions.queryKey,
       });
-      const nextBaseUrl = saved.baseUrl ?? "";
-      const baseUrlChangedOnServer =
-        !sent.baseUrlDirty && nextBaseUrl !== sent.baseUrl;
-      const hadKeyDraft = (apiKeyRef.current?.value ?? "").length > 0;
-      setBaseUrl((current) =>
-        !sent.baseUrlDirty && current === sent.baseUrl ? nextBaseUrl : current,
+      setApiKey((current) => (current === sent.apiKey ? "" : current));
+      setBaseUrlDraft((current) =>
+        current === sent.baseUrlDraft ? null : current,
       );
-      if (baseUrlChangedOnServer) setApiKey("");
-      setModel((current) =>
-        !sent.modelDirty && current === sent.model
-          ? (saved.model ?? "")
-          : current,
+      setModelDraft((current) =>
+        current === sent.modelDraft ? null : current,
       );
       setSaveError(null);
-      setSaveNotice(
-        baseUrlChangedOnServer && hadKeyDraft
-          ? "Stored API key cleared. The base URL changed on the server, so the API key draft was cleared."
-          : "Stored API key cleared.",
-      );
+      setSaveNotice("AI settings saved.");
       invalidateTest();
-      if (shouldRestoreFocus) apiKeyRef.current?.focus();
     },
     onError: (error) => {
       setSaveNotice(null);
-      setSaveError(errorMessage(error, "Could not clear the stored API key."));
+      setSaveError(apiErrorMessage(error, "Could not save AI settings."));
     },
   });
 
@@ -455,40 +474,33 @@ export function AdminAiSettings() {
         ok: false,
         provider: null,
         model: null,
-        error: errorMessage(error, "AI connection test failed."),
+        error: apiErrorMessage(error, "AI connection test failed."),
       });
     },
   });
 
-  const saving = saveMutation.isPending || clearKeyMutation.isPending;
-
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (readOnly || saving) return;
+    if (readOnly || saveMutation.isPending) return;
     setSaveNotice(null);
     setSaveError(null);
     const trimmedKey = apiKey.trim();
-    const includeBaseUrl = baseUrlChanged || trimmedKey.length > 0;
+    const includeBaseUrl =
+      baseUrlDraft !== null && (baseUrlChanged || trimmedKey.length > 0);
     const payload: UpdateAiSettingsRequest = {
-      ...(includeBaseUrl
-        ? { provider: effectiveProvider, baseUrl: normalizedBaseUrl }
-        : {}),
+      ...(includeBaseUrl ? { baseUrl: normalizedBaseUrl } : {}),
       ...(modelChanged ? { model: normalizedModel } : {}),
       ...(trimmedKey.length > 0 ? { apiKey: trimmedKey } : {}),
     };
-    saveMutation.mutate({ payload, sent: { apiKey, baseUrl, model } });
+    saveMutation.mutate({ payload, apiKey, baseUrlDraft, modelDraft });
   };
 
-  const handleClearKey = () => {
-    if (readOnly || saving || !data.apiKeySet) return;
-    setSaveNotice(null);
+  const handleCleared = (saved: AiSettingsState) => {
+    queryClient.setQueryData(adminKeys.ai(), saved);
+    void queryClient.invalidateQueries({ queryKey: aiStatusOptions.queryKey });
     setSaveError(null);
-    clearKeyMutation.mutate({
-      baseUrl,
-      model,
-      baseUrlDirty: baseUrlChanged,
-      modelDirty: modelChanged,
-    });
+    setSaveNotice("Stored API key cleared.");
+    invalidateTest();
   };
 
   const handleTest = () => {
@@ -499,16 +511,14 @@ export function AdminAiSettings() {
 
   return (
     <Card className="max-w-2xl">
-      <AiSettingsHeader
-        configured={data.configured}
-        provider={effectiveProvider}
-      />
+      <AiSettingsHeader configured={data.configured} provider={data.provider} />
       <form onSubmit={handleSubmit}>
         <CardContent className="flex flex-col gap-4">
           <p className="text-caption text-muted-foreground">
             <span>
               Configure the instance-wide AI provider without restarting the
-              API. Testing never spends a workspace&apos;s monthly allowance.
+              API. Test connection checks the saved settings and never spends a
+              workspace&apos;s monthly allowance.
             </span>
           </p>
           <AiSettingsNotices
@@ -525,16 +535,19 @@ export function AdminAiSettings() {
             willClearKey={willClearKey}
             onApiKeyChange={(value) => {
               setApiKey(value);
+              if (value.length > 0 && baseUrlDraft === null) {
+                setBaseUrlDraft(data.baseUrl ?? "");
+              }
               setSaveError(null);
               invalidateTest();
             }}
             onBaseUrlChange={(value) => {
-              setBaseUrl(value);
+              setBaseUrlDraft(value);
               setSaveError(null);
               invalidateTest();
             }}
             onModelChange={(value) => {
-              setModel(value);
+              setModelDraft(value);
               setSaveError(null);
               invalidateTest();
             }}
@@ -556,13 +569,13 @@ export function AdminAiSettings() {
         </CardContent>
         <AiSettingsActions
           readOnly={readOnly}
-          saving={saving}
+          saving={saveMutation.isPending}
           testing={testMutation.isPending}
           apiKeySet={data.apiKeySet}
           updatedAt={data.updatedAt}
-          clearKeyRef={clearKeyRef}
+          apiKeyRef={apiKeyRef}
           onTest={handleTest}
-          onClearKey={handleClearKey}
+          onCleared={handleCleared}
         />
       </form>
     </Card>
