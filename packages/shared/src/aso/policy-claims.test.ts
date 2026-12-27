@@ -288,6 +288,8 @@ describe('unprovableClaims', () => {
     ['number 1 puzzle', ['number 1']],
     ['no. 1 puzzle', ['no 1']],
     ['No 1 planner', ['no 1']],
+    ['no1 vpn', ['no1']],
+    ['number1 puzzle', ['number1']],
   ])('names the claim in "%s"', (keyword, claims) => {
     expect(unprovableClaims(keyword)).toEqual(claims);
   });
@@ -318,6 +320,8 @@ describe('withoutClaims', () => {
     ['number one planner', 'planner'],
     ['#1 planner', 'planner'],
     ['no. 1 vpn', 'vpn'],
+    ['no1 vpn', 'vpn'],
+    ['number1 puzzle', 'puzzle'],
     ['best free vpn', 'vpn'],
     ['Best Friend quiz', 'Best Friend quiz'],
     ['sugar free recipes', 'sugar free recipes'],

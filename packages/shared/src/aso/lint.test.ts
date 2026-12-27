@@ -620,7 +620,7 @@ describe('lintDescription', () => {
     'Winner of the Google Play Best of 2020.',
     'Proud winner of a Webby.',
     'Plan your day. BAFTA winner.',
-    'Made by BAFTA winners.',
+    'From the Webby winners.',
     'Plan your day.\n** Winner of several prizes for design **',
     'Plan your day.\n* Webby Winner (2023, 2024)',
     'Apps of the Year for your day.',
