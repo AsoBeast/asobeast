@@ -9,12 +9,14 @@ import {
 import { toast } from "sonner";
 import { addKeywords, ApiError } from "@/lib/api";
 import { invalidateKeywordMutation } from "@/lib/queries";
+import { busyRetry } from "@/lib/query-retry";
 import { useKeyedSingleFlight } from "@/lib/single-flight";
 
 export function useTrackSuggestion(id: string, country: string) {
   const queryClient = useQueryClient();
   const trackKey = ["track-suggestion", id, country] as const;
   const track = useMutation({
+    ...busyRetry,
     mutationKey: trackKey,
     mutationFn: (text: string) => addKeywords(id, [text], country),
     onSuccess: (_data, text) => {

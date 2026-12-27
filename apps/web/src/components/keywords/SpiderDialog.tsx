@@ -24,6 +24,7 @@ import {
   keywordsOptions,
   spiderOptions,
 } from "@/lib/queries";
+import { busyRetry } from "@/lib/query-retry";
 import { spiderTermParser } from "@/lib/search-params";
 import { useSingleFlight } from "@/lib/single-flight";
 import {
@@ -73,6 +74,7 @@ export function SpiderDialog({
   const startOnce = useSingleFlight(start);
 
   const track = useMutation({
+    ...busyRetry,
     mutationFn: (text: string) => addKeywords(appId, [text], country),
     onSuccess: (_data, text) => {
       invalidateKeywordMutation(queryClient, appId);

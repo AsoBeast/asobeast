@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { busyEnvelope } from "./busy-answer.mts";
+import { answerBusy, busyEnvelope, countPosts } from "./busy-answer.mts";
 import { BUSY_ONCE_COOKIE } from "./fixtures.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
@@ -63,4 +63,47 @@ test("an edited keyword is saved once the server is free again", async ({
   await expect(dialog).toBeHidden();
   expect(answers).toHaveLength(2);
   await expect(page.getByText(/^Could not update/)).toHaveCount(0);
+});
+
+test("added keywords are tracked once the server is free again", async ({
+  page,
+}) => {
+  const adds = countPosts(page, /\/apps\/app-1\/keywords$/);
+  await answerBusy(
+    page,
+    "**/api/backend/apps/app-1/keywords",
+    "/apps/app-1/keywords",
+    1,
+  );
+  await page.goto("/apps/app-1/keywords");
+  await page.getByRole("button", { name: "Add keywords" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox").first().fill("busy hours");
+  await dialog.getByRole("button", { name: /^Add/ }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(adds).toHaveLength(2);
+});
+
+test("a draft is judged once the server is free again", async ({ page }) => {
+  const previews = countPosts(page, /\/metadata\/coverage-preview$/);
+  await answerBusy(
+    page,
+    "**/metadata/coverage-preview",
+    "/apps/app-1/metadata/coverage-preview",
+    1,
+  );
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await page
+    .getByRole("region", { name: "Draft listing" })
+    .getByRole("textbox", { name: "Title", exact: true })
+    .fill("Focus Timer Plus");
+
+  await expect(
+    page
+      .getByRole("region", { name: "Draft coverage" })
+      .getByRole("status")
+      .filter({ hasText: "tracked keywords" }),
+  ).toBeVisible();
+  expect(previews.length).toBeGreaterThanOrEqual(2);
 });

@@ -24,6 +24,7 @@ import {
   invalidateListingTargetsMutation,
   listingTargetsOptions,
 } from "@/lib/queries";
+import { busyRetry } from "@/lib/query-retry";
 import { useSingleFlight } from "@/lib/single-flight";
 
 const NO_SLOTS: TargetSlots = Array<null>(LISTING_TARGET_LIMIT).fill(null);
@@ -46,6 +47,7 @@ export function useTargetEdits(
   const key = appKeys.listingTargets(id, localization);
 
   const mutation = useMutation({
+    ...busyRetry,
     mutationFn: (request: ListingTargetsRequest) =>
       saveListingTargets(id, localization, request),
     onMutate: () => setError(null),
