@@ -161,6 +161,11 @@ describe('asksOtherApp', () => {
       ['www.acmenotes.com', true],
       ['https://acmenotes.ne.jp', true],
       ['https://acmenotes.web.app', true],
+      ['https://acmenotes.info.pl', true],
+      ['https://acmenotes.asso.fr', true],
+      ['https://acmenotes.info', true],
+      ['https://user:pw@acmenotes.info', true],
+      ['https://acmenotes.info.', true],
       ['https://acmenotes.github.io', false],
       ['https://acmenotes.studio.com', false],
       ['https://sites.google.com/view/acmenotes', false],
@@ -176,6 +181,15 @@ describe('asksOtherApp', () => {
       const SITE = sited('Notes', 'Studio D', 'https://sap.com');
 
       expect(asks('sap', [SITE])).toBe(false);
+    });
+
+    it.each([
+      ['support', 'https://support.sap.com'],
+      ['info', 'https://acmenotes.info.pl'],
+      ['info', 'https://www.info.pl'],
+      ['help', 'https://help.sap.co.uk'],
+    ])('never takes %s of %s for the name', (word, website) => {
+      expect(asks(word, [sited('Notes', 'Studio D', website)])).toBe(false);
     });
 
     it('leaves a word two other publishers use alone', () => {

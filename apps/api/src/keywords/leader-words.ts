@@ -132,13 +132,31 @@ const publisherSegmentOf = (leader: SerpLeader): string | undefined =>
 export const packagedUnder = (leader: SerpLeader, word: string): boolean =>
   word.length >= JOINED_NAME_MIN_CHARS && publisherSegmentOf(leader) === word;
 
-const siteNameOf = (leader: SerpLeader): string | undefined =>
-  (websiteHostOf(leader.website) ?? '')
-    .split('.')
-    .slice(0, -1)
-    .map((label) => label.replaceAll('-', ''))
-    .filter((label) => label.length >= JOINED_NAME_MIN_CHARS)
-    .at(-1);
+const SECOND_LEVEL_LABELS: ReadonlySet<string> = new Set([
+  'ac',
+  'asso',
+  'co',
+  'com',
+  'edu',
+  'gob',
+  'gov',
+  'info',
+  'ltd',
+  'me',
+  'ne',
+  'net',
+  'nom',
+  'or',
+  'org',
+  'web',
+]);
+
+const siteNameOf = (leader: SerpLeader): string | undefined => {
+  const labels = (websiteHostOf(leader.website) ?? '').split('.').slice(0, -1);
+  const domain = SECOND_LEVEL_LABELS.has(labels.at(-1) ?? '') ? -2 : -1;
+  const name = labels.at(domain)?.replaceAll('-', '') ?? '';
+  return name.length >= JOINED_NAME_MIN_CHARS ? name : undefined;
+};
 
 export const sitedUnder = (leader: SerpLeader, word: string): boolean =>
   siteNameOf(leader) === word;
