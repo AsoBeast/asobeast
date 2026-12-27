@@ -115,6 +115,7 @@ test.describe("admin AI provider settings", () => {
     });
 
     await page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
       window.dispatchEvent(new Event("focus"));
     });
 

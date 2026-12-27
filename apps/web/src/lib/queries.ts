@@ -513,6 +513,7 @@ export const adminAiSettingsOptions = queryOptions({
   queryKey: adminKeys.ai(),
   queryFn: getAdminAiSettings,
   staleTime: ADMIN_STALE_MS,
+  refetchOnWindowFocus: "always",
 });
 
 export const adminWorkspacesOptions = queryOptions({
