@@ -27,7 +27,7 @@ function ListingChecksTip() {
     <InfoTip
       label="About listing checks only"
       title="What the draft is checked against"
-      summary="The draft runs through the same listing checks as the Action Center: keywords to add, keywords to move into a stronger field and text that breaks a store rule. Rank, review and conversion actions are not previewed, because a draft does not change them."
+      summary="The draft runs through the same listing checks as the Action Center: keywords to add, keywords to move into a stronger field and problems in the listing text. Rank, review and conversion actions are not previewed, because a draft does not change them."
     />
   );
 }

@@ -203,6 +203,40 @@ describe('mineReviewPhrases', () => {
 });
 
 describe('reviewPhrases', () => {
+  it.each([
+    ['een', 'De app is een ramp en werkt niet', 'ramp'],
+    ['est', 'Le paiement est toujours bloqué dans votre app', 'bloqué'],
+    ['dass', 'Ich finde es schade, dass die Tickets fehlen', 'tickets'],
+  ])(
+    'never reads "%s" as a subject in a market of another language',
+    (filler, text, subject) => {
+      const phrases = reviewPhrases({ title: null, text }, ['en']);
+      const mined = mineReviewPhrases([{ title: null, text }], new Set(), [
+        'en',
+      ]).map((each) => each.text);
+
+      expect(phrases).toContain(subject);
+      expect(phrases).not.toContain(filler);
+      expect(mined).toContain(subject);
+      expect(mined).not.toContain(filler);
+    },
+  );
+
+  it('keeps an English word that another language also uses', () => {
+    expect(
+      reviewPhrases({ title: null, text: 'my heroes die at the start' }, []),
+    ).toContain('die');
+  });
+
+  it('keeps the words of a short English review that reads like Dutch', () => {
+    const review = { title: null, text: 'heroes die in menus' };
+
+    expect(reviewPhrases(review, [])).toContain('die in menus');
+    expect(
+      mineReviewPhrases([review], new Set(), []).map((each) => each.text),
+    ).toContain('die in menus');
+  });
+
   const REVIEW = { title: null, text: 'I encountered a fatal error today' };
 
   it('reads up to three words unless asked for more', () => {

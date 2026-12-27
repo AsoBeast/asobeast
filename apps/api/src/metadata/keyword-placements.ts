@@ -8,7 +8,6 @@ import {
   listedFormOf,
   MetadataField,
   MetadataFieldAudit,
-  namesPrice,
   normalizeText,
   PlacementBlock,
   PlacementRemoval,
@@ -16,6 +15,7 @@ import {
   tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { claimBlock } from './claim-blocks';
 import { FieldSwap, FieldSwaps, fieldSwaps } from './field-swap';
 import { STRONG_FIELDS } from './strong-fields';
 import {
@@ -107,7 +107,6 @@ export function placementPurpose(
 
 const ONLY_FREE_WORDS = 'only-free-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
-export const PRICE_TERM = 'price-term';
 export const NOTHING_TO_REPLACE = 'nothing-to-replace';
 export const TOO_MANY_KEEPS = 'too-many-keeps';
 export const SWAP_MAX_KEEPS = 30;
@@ -285,10 +284,20 @@ function swapIn(
 function blockBeforeDraft(
   inputs: PlacementInputs,
   { field, words }: PlacementMeasure,
-  { limit, chars }: FieldRoom,
+  { limit, chars, current }: FieldRoom,
 ): PlacementBlock | null {
-  const { store } = inputs.audit.app;
-  if (field !== 'description' && namesPrice(words)) return PRICE_TERM;
+  const { app, view, ownNames, adFree = false } = inputs.audit;
+  const { store } = app;
+  const claim = claimBlock({
+    field,
+    keyword: inputs.keyword.text,
+    words,
+    current,
+    paid: (view?.price ?? 0) > 0,
+    adFree,
+    ownNames,
+  });
+  if (claim) return claim;
   if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
     return KEYWORD_FIELD_UNSAVED;
   }

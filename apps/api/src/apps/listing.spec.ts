@@ -5,8 +5,6 @@ import {
   EVERY_LISTING,
   HOME_EVENTS,
   HOME_LISTING,
-  LATEST_HOME_LISTING,
-  latestListingIn,
   listingIn,
   listingMarket,
   storedLocalization,
@@ -70,19 +68,6 @@ describe('listing market', () => {
 
   it('names a read of every market as a filter that restricts nothing', () => {
     expect(EVERY_LISTING).toEqual({});
-  });
-
-  it('takes the newest listing of a market first', () => {
-    expect(latestListingIn('us', 'de')).toEqual({
-      where: { country: 'de', localization: null },
-      orderBy: { capturedAt: 'desc' },
-      take: 1,
-    });
-    expect(latestListingIn('us', 'us')).toEqual(LATEST_HOME_LISTING);
-    expect(latestListingIn('us', 'pl', 'pl').where).toEqual({
-      country: 'pl',
-      localization: 'pl',
-    });
   });
 });
 

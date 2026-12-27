@@ -47,10 +47,11 @@ describe(`route benchmark at ${size}`, () => {
   let meta: BenchMeta;
   let verdict: BudgetVerdict | undefined;
 
-  async function pass(stats: StatsMode): Promise<void> {
+  async function pass(stats: StatsMode): Promise<RunResult> {
     const startedAt = new Date().toISOString();
+    bench = await startBenchApp();
     const routes = await measureRoutes(
-      bench as BenchApp,
+      bench,
       { observer, ids },
       ROUTE_CASES,
       routePassOptions(size),
@@ -64,18 +65,23 @@ describe(`route benchmark at ${size}`, () => {
       routes,
     };
     results[stats] = result;
+    await closeBench();
+    report(result);
+    return result;
+  }
+
+  async function closeBench(): Promise<void> {
+    await bench?.close();
+    bench = undefined;
   }
 
   async function capturePlansInto(result: RunResult): Promise<void> {
-    await bench?.close();
-    bench = undefined;
+    if (process.env.BENCH_PLANS === '0') return;
     result.plans = await capturePlans(observer, ROUTE_CASES, ids, new Date());
-    for (const line of planChangeLines(
-      result.plans,
-      process.env.BENCH_COMPARE,
-    )) {
+    for (const line of planChangeLines(result, process.env.BENCH_COMPARE)) {
       process.stdout.write(`${line}\n`);
     }
+    process.stdout.write(`wrote plans to ${writeRunResult(result)}\n`);
   }
 
   function measured(): RunResult[] {
@@ -112,8 +118,7 @@ describe(`route benchmark at ${size}`, () => {
     return checked;
   }
 
-  function report(result: RunResult | undefined): void {
-    if (!result) return;
+  function report(result: RunResult): void {
     const path = writeRunResult(result);
     process.stdout.write(`\n${routeTable(result)}\n\nwrote ${path}\n`);
   }
@@ -125,29 +130,22 @@ describe(`route benchmark at ${size}`, () => {
     if (meta.size !== size) {
       throw new Error(`seeded size ${meta.size}, asked for ${size}`);
     }
-    bench = await startBenchApp();
     ids = await resolveBenchIds(observer, size);
     if (meta.stale) {
-      await pass('stale');
+      await capturePlansInto(await pass('stale'));
       await analyzeFresh(observer);
     } else {
       process.stdout.write(
         'statistics are fresh; seed again with BENCH_STATS=stale for a stale pass\n',
       );
     }
-    await pass('fresh');
-    report(results.stale);
-    report(results.fresh);
+    const fresh = await pass('fresh');
     verdict = judge(measured());
-    if (process.env.BENCH_PLANS !== '0') {
-      const fresh = results.fresh as RunResult;
-      await capturePlansInto(fresh);
-      process.stdout.write(`wrote plans to ${writeRunResult(fresh)}\n`);
-    }
+    await capturePlansInto(fresh);
   });
 
   afterAll(async () => {
-    await bench?.close();
+    await closeBench();
     await observer.end();
   });
 

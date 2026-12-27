@@ -33,6 +33,7 @@ const MOVE_UNRELEASED = "move-unreleased";
 const BLOCK_REASON: Record<string, string> = {
   "policy-term": "a store policy term",
   "price-term": "a word about the price",
+  "ads-claim": "a promise of no ads that your store page does not confirm",
   "repeats-title-word": "words already in your title",
   "repeats-subtitle-word": "words already in your subtitle",
   "contains-generic-word": "a word the App Store ignores",
@@ -124,6 +125,7 @@ export function roomNote(placement: ActionPlacement): string | null {
 export function blockedStep(
   keyword: string,
   reasons: readonly PlacementBlock[],
+  judgedFields?: string,
 ): string {
   if (reasons.includes(MOVE_UNRELEASED)) {
     return `Wait for the listing change that moves ${quoted(keyword)} out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it`;
@@ -144,14 +146,17 @@ export function blockedStep(
     ...new Set(reasons.map((reason) => BLOCK_REASON[reason] ?? LISTING_CHECK)),
   ];
   const why = phrases.length > 0 ? ` (${formatList(phrases)})` : "";
-  return `No field takes ${quoted(keyword)} cleanly${why}; keep tracking it as it is or pause it`;
+  const refusal = judgedFields
+    ? `Your ${judgedFields} cannot take ${quoted(keyword)} cleanly`
+    : `No field takes ${quoted(keyword)} cleanly`;
+  return `${refusal}${why}; keep tracking it as it is or pause it`;
 }
 
 export function brandCheckSteps(keyword: string): string[] {
   return [
-    `See which apps lead the search for ${quoted(keyword)}: one of the first three may use it as its name`,
-    `If it is another app's name, set the keyword's type to ${KEYWORD_CLASS_LABELS.competitorBrand} on the keywords page, and keep it out of your listing`,
-    `If it is an ordinary word, set its type to ${KEYWORD_CLASS_LABELS.generic} and leave this action open: the next daily run says where to put it`,
+    `See which apps lead the search for ${quoted(keyword)}: one of the first three may use it, or a part of it, as its name`,
+    `If it holds another app's name, set the keyword's type to ${KEYWORD_CLASS_LABELS.competitorBrand} on the keywords page, and keep it out of your listing`,
+    `If it does not, set its type to ${KEYWORD_CLASS_LABELS.generic}, or to ${KEYWORD_CLASS_LABELS.ownBrand} when it names your own app, and leave this action open: the next daily run judges the keyword again`,
   ];
 }
 

@@ -181,7 +181,6 @@ const completeContext = (store: Store): AuditContext => {
       screenshotCount: 8,
       screenshotUrls: Array.from({ length: 8 }, (_, i) => `s${i}.png`),
       ipadScreenshotCount: 3,
-      supportsIpad: store === Store.APP_STORE,
       languages: store === Store.APP_STORE ? ['EN', 'PL'] : [],
       releaseNotes: 'Adds streak reminders and widgets for every routine.',
       previewVideoCount: 1,

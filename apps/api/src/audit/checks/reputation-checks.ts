@@ -5,6 +5,7 @@ import {
   REVIEW_THEME_MIN_MENTIONS,
 } from '../../keywords/review-mining';
 import { listingLanguages } from '../../keywords/listing-languages';
+import { complaintPhraseTest } from '../../reviews/review-themes';
 import { logScale } from '../../scoring/formulas';
 import { round1, round2 } from '../audit-engine';
 import {
@@ -15,7 +16,7 @@ import {
   ratingAverageScore,
   RubricCheck,
 } from '../audit-scoring';
-import { formatCount, formatStars } from '../audit-format';
+import { counted, formatCount, formatStars } from '../audit-format';
 
 export const MIN_BENCHMARK_COMPETITORS = 2;
 export const RECENT_REVIEW_DAYS = 30;
@@ -88,11 +89,12 @@ export const complaintTheme = (
   const negative = reviews.filter(
     (review) => review.score <= context.reviewScoreMax,
   );
-  const [top] = mineReviewPhrases(
+  const isComplaint = complaintPhraseTest(context.title);
+  const top = mineReviewPhrases(
     negative,
     new Set(),
     listingLanguages(context.store, context.country),
-  );
+  ).find(({ text }) => isComplaint(text));
   const mentions = top?.usedByCount ?? 0;
   return top && mentions >= REVIEW_THEME_MIN_MENTIONS
     ? { text: top.text, mentions }
@@ -127,8 +129,8 @@ const averageCheck = (context: AuditContext, theme: string): RubricCheck => {
 
 const volumeSentence = (count: number, middle: number | null): string =>
   middle === null
-    ? `You have ${formatCount(count)} ratings. Add competitors to compare against your category.`
-    : `You have ${formatCount(count)} ratings; the median competitor has ${formatCount(middle)}.`;
+    ? `You have ${counted(count, 'rating')}. Add competitors to compare against your category.`
+    : `You have ${counted(count, 'rating')}; the median competitor has ${formatCount(middle)}.`;
 
 const volumeCheck = (context: AuditContext): RubricCheck => {
   const count = context.ratingCount;
@@ -180,7 +182,7 @@ const recentCheck = (context: AuditContext): RubricCheck => {
     score: mean === null ? null : recentScore(mean),
     detail: enough
       ? summary
-      : `Only ${reviewCount} reviews in the last ${RECENT_REVIEW_DAYS} days.`,
+      : `Only ${counted(reviews.length, 'review')} in the last ${RECENT_REVIEW_DAYS} days.`,
     unlock: REVIEWS_UNLOCK,
     advice: {
       title: 'Address what recent reviewers report',
@@ -249,7 +251,9 @@ const responseRateCheck = (context: AuditContext): RubricCheck | null => {
 
 export const ratingChecks = (context: AuditContext): RubricCheck[] => {
   const theme = complaintTheme(recentReviews(context), context);
-  const themeClause = theme ? ` and fix “${theme.text}”` : '';
+  const themeClause = theme
+    ? ` and read the reviews that mention “${theme.text}”`
+    : '';
   return [
     averageCheck(context, themeClause),
     volumeCheck(context),
