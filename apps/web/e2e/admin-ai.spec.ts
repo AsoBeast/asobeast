@@ -115,8 +115,7 @@ test.describe("admin AI provider settings", () => {
     });
 
     await page.evaluate(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("visibilitychange"));
     });
 
     await expect(page.getByLabel("Base URL")).toHaveValue(
