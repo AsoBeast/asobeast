@@ -12,6 +12,7 @@ const ADMIN_TABS = [
   "Workspaces",
   "Users",
   "Apps",
+  "AI",
 ];
 
 const tile = (scope: Locator, label: string) =>

@@ -71,6 +71,8 @@ Every other audit check still scores. The creative checks are listed as unanswer
 
 All four live in `apps/api/.env`. Restart the API after changing them.
 
+The platform operator can also set the API key, optional base URL and model from **Admin**, on the **AI** tab at `/admin/ai`, without restarting the API. The key is sealed at rest with `STORE_CONNECT_ENCRYPTION_KEY`, and **Test connection** checks the saved settings without spending a workspace allowance. When any of `OPENAI_API_KEY`, `OPENAI_BASE_URL` or `AI_MODEL` is set in the environment, all three fields stay locked in the web UI.
+
 ## Use an OpenAI compatible provider
 
 Set `OPENAI_BASE_URL` to the address of any API that speaks OpenAI's chat completions protocol, such as OpenRouter, a gateway like LiteLLM, or a model server on your own machine. Everything else stays the same: the key goes in `OPENAI_API_KEY`, the model in `AI_MODEL` exactly as the provider names it, and every call spends the same allowance. Restart the API after changing them.

@@ -7,6 +7,7 @@ export const ADMIN_SECTIONS = [
   { segment: "workspaces", label: "Workspaces" },
   { segment: "users", label: "Users" },
   { segment: "apps", label: "Apps" },
+  { segment: "ai", label: "AI" },
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
