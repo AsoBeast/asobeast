@@ -6,6 +6,7 @@ import {
   type AppRunStatus,
   type FirstRunStatus,
   type KeywordComparison,
+  type RankingSeries,
   type VisibilityHistory,
   type WorkspaceRunStatus,
 } from '@asobeast/shared';
@@ -296,5 +297,16 @@ describe('Reads under stale statistics (e2e)', () => {
     );
 
     expect(points).toHaveLength(CHART_DAYS);
+  });
+
+  it('answers the ranking history of an app', async () => {
+    const { series } = await read<RankingSeries>(
+      `/apps/${stack.appId}/rankings`,
+    );
+
+    expect(series).toHaveLength(KEYWORDS);
+    for (const { points } of series) {
+      expect(points).toHaveLength(CHART_DAYS);
+    }
   });
 });

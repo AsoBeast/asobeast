@@ -7,6 +7,7 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { CheckOrigin } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { RankingHistoryQueryDto } from './dto/ranking-history-query.dto';
+import { checkHistories } from './check-histories';
 import { CompetitorCapture, RankCapture } from './rank-milestones';
 import { RankingAlertsService } from './ranking-alerts.service';
 import { DAY_MS, toDateKey, utcToday } from './rankings.support';
@@ -309,20 +310,17 @@ export class RankingsService {
             text: true,
             store: true,
             country: true,
-            rankings: {
-              where: { appId, date: { gte: from, lte: to } },
-              orderBy: { date: 'asc' },
-              select: {
-                date: true,
-                position: true,
-                depth: true,
-                resultCount: true,
-              },
-            },
           },
         },
       },
     });
+
+    const histories = await checkHistories(
+      this.prisma,
+      appId,
+      tracked.map((row) => row.keywordId),
+      { from, to },
+    );
 
     return {
       series: tracked.map((row) => ({
@@ -330,12 +328,9 @@ export class RankingsService {
         text: row.keyword.text,
         store: row.keyword.store,
         country: row.keyword.country,
-        points: row.keyword.rankings.map((ranking) => ({
-          date: toDateKey(ranking.date),
-          position: ranking.position,
-          depth: ranking.depth,
-          resultCount: ranking.resultCount,
-        })),
+        points: (histories.get(row.keywordId) ?? [])
+          .map((check) => ({ ...check, date: toDateKey(check.date) }))
+          .reverse(),
       })),
     };
   }
