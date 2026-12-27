@@ -148,13 +148,24 @@ const SECOND_LEVEL_LABELS: ReadonlySet<string> = new Set([
   'nom',
   'or',
   'org',
-  'web',
 ]);
 
+const COUNTRY_ENDING_CHARS = 2;
+
+const SHARED_HOSTS: ReadonlySet<string> = new Set(['pages.dev', 'web.app']);
+
+const endsInTwoLabels = (label: string, ending: string): boolean =>
+  SHARED_HOSTS.has(`${label}.${ending}`) ||
+  (ending.length === COUNTRY_ENDING_CHARS && SECOND_LEVEL_LABELS.has(label));
+
 const siteNameOf = (leader: SerpLeader): string | undefined => {
-  const labels = (websiteHostOf(leader.website) ?? '').split('.').slice(0, -1);
-  const domain = SECOND_LEVEL_LABELS.has(labels.at(-1) ?? '') ? -2 : -1;
-  const name = labels.at(domain)?.replaceAll('-', '') ?? '';
+  const [ending = '', label = '', ...before] = (
+    websiteHostOf(leader.website) ?? ''
+  )
+    .split('.')
+    .reverse();
+  const domain = endsInTwoLabels(label, ending) ? (before[0] ?? '') : label;
+  const name = domain.replaceAll('-', '');
   return name.length >= JOINED_NAME_MIN_CHARS ? name : undefined;
 };
 

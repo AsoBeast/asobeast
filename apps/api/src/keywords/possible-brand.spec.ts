@@ -161,6 +161,7 @@ describe('asksOtherApp', () => {
       ['www.acmenotes.com', true],
       ['https://acmenotes.ne.jp', true],
       ['https://acmenotes.web.app', true],
+      ['https://acmenotes.pages.dev', true],
       ['https://acmenotes.info.pl', true],
       ['https://acmenotes.asso.fr', true],
       ['https://acmenotes.info', true],
@@ -188,8 +189,19 @@ describe('asksOtherApp', () => {
       ['info', 'https://acmenotes.info.pl'],
       ['info', 'https://www.info.pl'],
       ['help', 'https://help.sap.co.uk'],
+      ['support', 'https://support.info.com'],
+      ['pages', 'https://acmenotes.pages.dev'],
+      ['pages', 'https://pages.dev'],
     ])('never takes %s of %s for the name', (word, website) => {
       expect(asks(word, [sited('Notes', 'Studio D', website)])).toBe(false);
+    });
+
+    it.each([
+      ['书旗小说', 'https://书旗小说.cn'],
+      ['书旗小说', 'xn--1jqw64avshex3b.cn'],
+      ['fußball', 'https://www.fußball.de'],
+    ])('reads the name %s in %s', (word, website) => {
+      expect(asks(word, [sited('Notes', 'Studio D', website)])).toBe(true);
     });
 
     it('leaves a word two other publishers use alone', () => {
