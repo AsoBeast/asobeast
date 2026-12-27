@@ -45,10 +45,7 @@ const PROVIDER_LABELS: Record<AiProvider, string> = {
 
 const OPENAI_DOMAIN = "openai.com";
 
-function providerForBaseUrl(
-  baseUrl: string,
-  fallback: AiProvider,
-): AiProvider {
+function providerForBaseUrl(baseUrl: string, fallback: AiProvider): AiProvider {
   const trimmed = baseUrl.trim();
   if (!trimmed) return "openai";
   const parsed = URL.parse(trimmed);
@@ -142,6 +139,7 @@ function AiSettingsActions({
   testing,
   apiKeySet,
   updatedAt,
+  clearKeyRef,
   onTest,
   onClearKey,
 }: {
@@ -150,6 +148,7 @@ function AiSettingsActions({
   testing: boolean;
   apiKeySet: boolean;
   updatedAt: string | null;
+  clearKeyRef: RefObject<HTMLButtonElement | null>;
   onTest: () => void;
   onClearKey: () => void;
 }) {
@@ -173,6 +172,7 @@ function AiSettingsActions({
         </Button>
         {apiKeySet && !readOnly ? (
           <Button
+            ref={clearKeyRef}
             type="button"
             variant="outline"
             aria-disabled={saving || undefined}
@@ -328,11 +328,19 @@ interface SentSnapshot {
   model: string;
 }
 
+interface ClearKeySnapshot {
+  baseUrl: string;
+  model: string;
+  baseUrlDirty: boolean;
+  modelDirty: boolean;
+}
+
 export function AdminAiSettings() {
   const { data } = useSuspenseQuery(adminAiSettingsOptions);
   const queryClient = useQueryClient();
 
   const apiKeyRef = useRef<HTMLInputElement>(null);
+  const clearKeyRef = useRef<HTMLButtonElement>(null);
   const testGeneration = useRef(0);
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState(data.baseUrl ?? "");
@@ -379,8 +387,12 @@ export function AdminAiSettings() {
   };
 
   const saveMutation = useMutation({
-    mutationFn: ({ payload }: { payload: UpdateAiSettingsRequest; sent: SentSnapshot }) =>
-      updateAdminAiSettings(payload),
+    mutationFn: ({
+      payload,
+    }: {
+      payload: UpdateAiSettingsRequest;
+      sent: SentSnapshot;
+    }) => updateAdminAiSettings(payload),
     onSuccess: (saved, { sent }) =>
       applySaved(saved, "AI settings saved.", sent),
     onError: (error) => {
@@ -389,17 +401,32 @@ export function AdminAiSettings() {
     },
   });
 
-  const clearKeyMutation = useMutation({
+  const clearKeyMutation = useMutation<
+    AiSettingsState,
+    unknown,
+    ClearKeySnapshot
+  >({
     mutationFn: () => updateAdminAiSettings({ apiKey: null }),
-    onSuccess: (saved) => {
+    onSuccess: (saved, sent) => {
+      const shouldRestoreFocus = document.activeElement === clearKeyRef.current;
       queryClient.setQueryData(adminKeys.ai(), saved);
       void queryClient.invalidateQueries({
         queryKey: aiStatusOptions.queryKey,
       });
+      setBaseUrl((current) =>
+        !sent.baseUrlDirty && current === sent.baseUrl
+          ? (saved.baseUrl ?? "")
+          : current,
+      );
+      setModel((current) =>
+        !sent.modelDirty && current === sent.model
+          ? (saved.model ?? "")
+          : current,
+      );
       setSaveError(null);
       setSaveNotice("Stored API key cleared.");
       invalidateTest();
-      apiKeyRef.current?.focus();
+      if (shouldRestoreFocus) apiKeyRef.current?.focus();
     },
     onError: (error) => {
       setSaveNotice(null);
@@ -449,7 +476,12 @@ export function AdminAiSettings() {
     if (readOnly || saving || !data.apiKeySet) return;
     setSaveNotice(null);
     setSaveError(null);
-    clearKeyMutation.mutate();
+    clearKeyMutation.mutate({
+      baseUrl,
+      model,
+      baseUrlDirty: baseUrlChanged,
+      modelDirty: modelChanged,
+    });
   };
 
   const handleTest = () => {
@@ -521,6 +553,7 @@ export function AdminAiSettings() {
           testing={testMutation.isPending}
           apiKeySet={data.apiKeySet}
           updatedAt={data.updatedAt}
+          clearKeyRef={clearKeyRef}
           onTest={handleTest}
           onClearKey={handleClearKey}
         />
