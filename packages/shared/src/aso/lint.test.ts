@@ -640,6 +640,8 @@ describe('lintDescription', () => {
     'Winner of our giveaway.',
     'Winner of a giveaway.',
     'Be the next raffle winner.',
+    'Predict the BAFTA winner in our quiz.',
+    'Guess all the Webby winners.',
     'Winner of any raffle you run.',
     'Winner of tonight takes the crown.',
     'Winner of each round takes the pot.',
