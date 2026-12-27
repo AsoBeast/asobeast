@@ -2668,6 +2668,7 @@ function fromKeywordField(
 }
 
 const AUDIT_SLOW_MS = 1_500;
+const AUDIT_SLOWER_MS = 4_000;
 
 const hasListing = (id: string): boolean =>
   id === IMPORTED_APP.id || apps.some((app) => app.id === id);
@@ -5377,6 +5378,10 @@ const routes: Route[] = [
       }
       if (hasCookie(req, "e2e_audit_slow", "1")) {
         setTimeout(() => auditFor(id, req, res), AUDIT_SLOW_MS);
+        return;
+      }
+      if (hasCookie(req, "e2e_audit_slow", "slower")) {
+        setTimeout(() => auditFor(id, req, res), AUDIT_SLOWER_MS);
         return;
       }
       auditFor(id, req, res);
