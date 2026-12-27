@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { AuditPage as AuditPageView } from "@/components/audit/AuditPage";
 import { ApiError } from "@/lib/api";
+import { fetchUnlessBusy } from "@/lib/fetch-unless-busy";
 import { getQueryClient } from "@/lib/get-query-client";
 import { auditHistoryOptions, auditOptions } from "@/lib/queries";
 import { presetToRange } from "@/lib/ranges";
 import { visibilityRangeParser } from "@/lib/search-params";
+import Loading from "./loading";
 
 export default async function AuditPage({
   params,
@@ -19,7 +21,7 @@ export default async function AuditPage({
   const range = visibilityRangeParser.parseServerSide(query.range);
   const queryClient = getQueryClient();
   await Promise.all([
-    queryClient.fetchQuery(auditOptions(id)).catch((err: unknown) => {
+    fetchUnlessBusy(queryClient, auditOptions(id)).catch((err: unknown) => {
       if (err instanceof ApiError && err.envelope.statusCode === 404) {
         notFound();
       }
@@ -30,7 +32,7 @@ export default async function AuditPage({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<Loading />}>
         <AuditPageView appId={id} />
       </Suspense>
     </HydrationBoundary>

@@ -5,6 +5,7 @@ import { ChangeImpactService } from './change-impact.service';
 import { ChangesService } from './changes.service';
 import { ChangeImpactQueryDto } from './dto/change-impact-query.dto';
 import { ChangeTimelineQueryDto } from './dto/change-timeline-query.dto';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('changes')
 @Controller('apps/:id/changes')
@@ -26,6 +27,7 @@ export class ChangesController {
   }
 
   @Get('impact')
+  @LoadsKeywords()
   @ApiOperation({
     summary:
       'Keyword position and visibility movement after each change to an app listing',

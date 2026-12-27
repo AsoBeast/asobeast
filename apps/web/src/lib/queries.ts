@@ -174,6 +174,7 @@ import {
   hasPendingScreenshots,
   SCREENSHOT_POLL_MS,
 } from "./screenshot-captions";
+import { busyRetry } from "@/lib/query-retry";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -904,7 +905,7 @@ export const coveragePreviewOptions = (
     queryKey: appKeys.coveragePreview(id, request),
     queryFn: () => previewListingCoverage(id, request),
     staleTime: 30_000,
-    retry: false,
+    ...busyRetry,
     placeholderData: keepPreviousData,
   });
 
@@ -1183,7 +1184,7 @@ export const competitorSuggestionsOptions = (id: string) =>
     queryKey: appKeys.competitorSuggestions(id),
     queryFn: () => getCompetitorSuggestions(id),
     staleTime: ONE_DAY_MS,
-    retry: false,
+    ...busyRetry,
   });
 
 export const discoveryOptions = (id: string, days: number) =>

@@ -192,6 +192,7 @@ import {
   ACTION_SUMMARY,
   APP_1_KEYWORDS,
   BUSY_ACTIONS_COOKIE,
+  BUSY_ONCE_COOKIE,
   BUSY_SUMMARY_COOKIE,
   SLOW_PORTFOLIO_COOKIE,
   APP_1_MARKET_SUMMARIES,
@@ -1373,6 +1374,16 @@ function whileBusy(cookie: string, route: Route): Route {
       );
     },
   };
+}
+
+const busyAnswersGiven = new Set<string>();
+
+function busyOnce(req: IncomingMessage, pathname: string): boolean {
+  const asked = cookieValue(req, BUSY_ONCE_COOKIE);
+  if (asked === undefined || !asked.endsWith(`:${pathname}`)) return false;
+  if (busyAnswersGiven.has(asked)) return false;
+  busyAnswersGiven.add(asked);
+  return true;
 }
 
 const LATE_ANSWER_MS = 500;
@@ -6840,6 +6851,14 @@ const server = createServer(async (req, res) => {
       res,
       401,
       errorEnvelope(401, req.url ?? "/", "Not authenticated"),
+    );
+  }
+  if (busyOnce(req, pathname)) {
+    return json(
+      res,
+      503,
+      { ...errorEnvelope(503, req.url ?? "/"), retryAfterSeconds: 1 },
+      { "retry-after": "1" },
     );
   }
   for (const route of routes) {

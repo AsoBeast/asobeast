@@ -17,7 +17,7 @@ interface AskedHistories {
   appId: string;
   keywordIds: string[];
   from: string;
-  to: string;
+  to?: string;
 }
 
 const askedOf = (sent: readonly unknown[]): AskedHistories => {
@@ -31,7 +31,7 @@ const historyRow = (
 ) => {
   const checks = (keyword?.rankings ?? []).filter(({ date }) => {
     const day = toDateKey(date);
-    return day >= from && day <= to;
+    return day >= from && (to === undefined || day <= to);
   });
   return {
     keywordId,

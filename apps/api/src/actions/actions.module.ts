@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { JobsModule } from '../jobs/jobs.module';
+import { KeywordLoadModule } from '../keyword-load/keyword-load.module';
 import { MetadataModule } from '../metadata/metadata.module';
 import { ActionRunModule } from './action-run.module';
 import { ActionsEngineModule } from './actions-engine.module';
@@ -20,6 +21,7 @@ import { MetadataDraftController } from './metadata-draft.controller';
     ActionsEngineModule,
     AiModule,
     JobsModule,
+    KeywordLoadModule,
     MetadataModule,
   ],
   controllers: [

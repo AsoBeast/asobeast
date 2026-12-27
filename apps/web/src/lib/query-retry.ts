@@ -12,7 +12,7 @@ function neverReachedApi(error: unknown): boolean {
   );
 }
 
-function refusedWithWait(error: unknown): boolean {
+export function refusedWithWait(error: unknown): boolean {
   const answer = answerOf(error);
   return (
     answer?.statusCode === BUSY_STATUS && answer.retryAfterSeconds !== null

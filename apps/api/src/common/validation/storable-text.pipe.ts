@@ -62,6 +62,9 @@ function requirementBrokenBy(text: string): string | undefined {
   return TEXT_RULES.find((rule) => rule.refuses(text))?.requirement;
 }
 
+export const isStorableText = (text: string): boolean =>
+  requirementBrokenBy(text) === undefined;
+
 function nameOf(path: string, source: string): string {
   return path === '' || requirementBrokenBy(path) ? source : path;
 }
