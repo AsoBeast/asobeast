@@ -73,7 +73,10 @@ export function ReportPage({
   app: Pick<AppDetail, "id" | "country">;
   day: string;
 }) {
-  const reads = useMemo(() => reportReads({ id, country }), [id, country]);
+  const reads = useMemo(
+    () => reportReads({ id, country }, day),
+    [id, country, day],
+  );
   const { isPending } = useQuery(reads.firstRun);
   const [settled, setSettled] = useState(0);
   const onSettled = useCallback(

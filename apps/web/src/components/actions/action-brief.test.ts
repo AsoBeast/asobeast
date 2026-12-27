@@ -72,7 +72,7 @@ describe("actionBrief", () => {
     );
   });
 
-  it("counts the characters of a field that breaks a store rule", () => {
+  it("counts the characters of a field with a text problem", () => {
     expect(brief("act-lint")).toBe("Title is 34 of 30 characters");
   });
 
@@ -109,6 +109,27 @@ describe("actionBrief", () => {
     expect(
       actionBrief({ ...evidence, rankedDays: 3, checkedDepth: 30 })[0],
     ).toEqual(["Ranked on ", { strong: "3 of 40" }, " checks"]);
+  });
+
+  it("says how long ago the competitors last updated, never how often", () => {
+    const evidence = evidenceOf("act-stale");
+    if (evidence.rule !== "listing.ship_update") throw new Error(evidence.rule);
+
+    const brief = (competitorMedianDays: number) =>
+      briefText(
+        actionBrief({
+          ...evidence,
+          competitorMedianDays,
+          competitorsCompared: 3,
+        }),
+        "UTC",
+        "12h",
+      );
+
+    expect(brief(25)).toContain(
+      "competitors last updated 25 days ago (median of 3)",
+    );
+    expect(brief(1)).toContain("competitors last updated 1 day ago");
   });
 
   it.each([

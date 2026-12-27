@@ -1,4 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import { PeerComparisonReader } from './peer-comparison.reader';
 
 const FROM = new Date('2026-11-10T00:00:00.000Z');
@@ -49,11 +50,6 @@ const fakePrisma = (tracked: string[] = ['k1', 'k2']) => ({
 const readerOf = (prisma: ReturnType<typeof fakePrisma>) =>
   new PeerComparisonReader(prisma as unknown as PrismaService);
 
-const sqlOf = (call: unknown[]) => {
-  const [strings, ...values] = call as [TemplateStringsArray, ...unknown[]];
-  return { sql: strings.join('?'), values };
-};
-
 describe('PeerComparisonReader.read', () => {
   it('reads every tracked keyword of the market, active or paused', async () => {
     const prisma = fakePrisma();
@@ -75,7 +71,7 @@ describe('PeerComparisonReader.read', () => {
       },
       select: { keywordId: true, date: true, resultCount: true },
     });
-    const { values } = sqlOf(prisma.$queryRaw.mock.calls[0] as unknown[]);
+    const { values } = sentSql(prisma.$queryRaw.mock.calls[0] as unknown[]);
     expect(values).toEqual([['k1', 'k2'], '2026-11-07', '2026-11-30', 10]);
   });
 
@@ -148,7 +144,9 @@ describe('PeerComparisonReader.listings', () => {
       FROM,
       TO,
     );
-    const { sql, values } = sqlOf(prisma.$queryRaw.mock.calls[0] as unknown[]);
+    const { sql, values } = sentSql(
+      prisma.$queryRaw.mock.calls[0] as unknown[],
+    );
     expect(sql).toContain('DISTINCT ON ("storeAppId")');
     expect(sql).toContain('ORDER BY "storeAppId", date DESC, position');
     expect(values).toEqual([
@@ -179,7 +177,9 @@ describe('PeerComparisonReader.developerOf', () => {
     const prisma = fakePrisma();
     prisma.$queryRaw.mockResolvedValue([{ developer: 'Own Dev' }]);
     const developer = await readerOf(prisma).developerOf('com.own.app', TO);
-    const { sql, values } = sqlOf(prisma.$queryRaw.mock.calls[0] as unknown[]);
+    const { sql, values } = sentSql(
+      prisma.$queryRaw.mock.calls[0] as unknown[],
+    );
     expect(sql).toContain('developer IS NOT NULL');
     expect(sql).toContain('ORDER BY date DESC, position');
     expect(values).toEqual(['com.own.app', '2026-11-30']);

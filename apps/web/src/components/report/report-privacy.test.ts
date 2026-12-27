@@ -246,8 +246,33 @@ describe("nextSteps", () => {
     expect(JSON.stringify(steps)).not.toMatch(/call the client|4321/);
   });
 
+  it("never tells a client to add a keyword that waits or needs a check", () => {
+    const waiting = (evidence: object) =>
+      nextSteps(
+        listOf({
+          ...action("keyword.add_uncovered", "timer"),
+          status: "OPEN",
+          evidence: { rule: "keyword.add_uncovered", ...evidence },
+        } as unknown as ActionItem),
+        [keyword("timer")],
+      ).shown[0].title;
+
+    expect(waiting({ placements: [], blockedBy: ["policy-term"] })).toBe(
+      "A keyword on hold",
+    );
+    expect(waiting({ placements: [], blockedBy: ["possible-brand"] })).toBe(
+      "Check whether a keyword is another app's name",
+    );
+    expect(waiting({ placements: [{ field: "title" }] })).toBe(
+      ACTION_RULE_TITLES["keyword.add_uncovered"],
+    );
+  });
+
   it("asks for no fix of the summary and nothing the funnel says", () => {
-    const { queryKey } = reportReads({ id: "app-1", country: "us" }).actions;
+    const { queryKey } = reportReads(
+      { id: "app-1", country: "us" },
+      "2026-03-31",
+    ).actions;
     const { rule: asked = [], limit } = queryKey[3];
 
     expect(limit).toBe(5);
@@ -287,5 +312,31 @@ describe("nextSteps", () => {
         keyword: "timer",
       },
     ]);
+  });
+});
+
+describe("a fix that shortens a private keyword", () => {
+  const advice = fix("subtitle-coverage", {
+    label: 'Add "habit tracker" to your subtitle',
+    fix: "Work it in.",
+  });
+  const shown = [keyword("habit app"), keyword("mood tracker")];
+
+  it("never prints the words left of a private keyword without its claim", () => {
+    const hidden = fieldKeywords([...shown, inField("best habit tracker")]);
+
+    expect(JSON.stringify(printedFix(advice, factors, hidden))).not.toContain(
+      "habit tracker",
+    );
+  });
+
+  it("prints them when the report lists the shorter keyword anyway", () => {
+    const hidden = fieldKeywords([
+      ...shown,
+      keyword("habit tracker"),
+      inField("best habit tracker"),
+    ]);
+
+    expect(printedFix(advice, factors, hidden)).toEqual(advice);
   });
 });

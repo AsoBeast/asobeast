@@ -107,6 +107,23 @@ export function contentWordsOf(keyword: string): string[] {
   ];
 }
 
+export function readApart(keyword: string, added: readonly string[]): boolean {
+  if (added.length < 2) return false;
+  const places = freePlaces(keyword).filter(
+    ({ token }) => !GENERIC_WORDS.has(token),
+  );
+  const isAdded = ({ token }: { token: string }) => added.includes(token);
+  const marks = places.map(isAdded);
+  const first = marks.indexOf(true);
+  const last = marks.lastIndexOf(true);
+  return places.some(
+    (place, index) =>
+      !isAdded(place) &&
+      index < last &&
+      (index > first || (place.free && index === first - 1)),
+  );
+}
+
 export const containingToken = (
   word: string,
   present: ReadonlySet<string>,

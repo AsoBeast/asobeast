@@ -1,5 +1,6 @@
 import { SERP_DEPTH } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import { TOP_TEN_ROWS, loadTopTens, topTenOf } from './top-ten';
 
 describe('top ten', () => {
@@ -38,14 +39,10 @@ describe('loadTopTens', () => {
     const from = new Date('2026-11-10T00:00:00.000Z');
     const to = new Date('2026-12-09T00:00:00.000Z');
     const lists = await loadTopTens(prisma, ['k1', 'k2'], from, to);
-    const [strings, ...values] = queryRaw.mock.calls[0] as [
-      TemplateStringsArray,
-      ...unknown[],
-    ];
-    const sql = strings.join('?');
+    const { sql, values } = sentSql(queryRaw.mock.calls[0] as unknown[]);
     expect(sql).toContain('array_agg("storeAppId" ORDER BY position)');
     expect(sql).toContain('max("createdAt")');
-    expect(sql).toContain('GROUP BY "keywordId", date');
+    expect(sql).toContain('GROUP BY date');
     expect(values).toEqual([['k1', 'k2'], '2026-11-10', '2026-12-09', 10]);
     expect(lists.get('k1')?.get('2026-12-09')).toEqual({
       apps: ['a', 'b'],

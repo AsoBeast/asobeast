@@ -148,6 +148,7 @@ describe('lintContextOf', () => {
       competitorNames: ['Forest'],
       trackedKeywords: ['habit tracker'],
       ownNames: [],
+      languages: [],
     });
   });
 

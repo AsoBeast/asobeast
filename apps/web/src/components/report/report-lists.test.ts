@@ -232,3 +232,15 @@ describe("reportThemes", () => {
     expect(complaint.total).toBe(7);
   });
 });
+
+describe("keywords worth adding", () => {
+  it("leaves out a keyword that may be another app's name", () => {
+    const list = uncoveredKeywords([
+      keyword("habit tracker", { uncovered: true }),
+      keyword("whatsapp alternative", { uncovered: true, possibleBrand: true }),
+    ]);
+
+    expect(texts(list)).toEqual(["habit tracker"]);
+    expect(list.total).toBe(1);
+  });
+});

@@ -75,7 +75,7 @@ const HOUR_SECONDS = 60 * 60;
 const NO_PRICE: PlanPrices = { monthlyUsd: null, annualUsd: null };
 
 const INDIE_RATES: PlanRates = {
-  apiRequestsPerMinute: 300,
+  apiRequestsPerMinute: 600,
   apiWritesPerMinute: 60,
   apiRequestsPerDay: 40_000,
   apiConcurrentRequests: 16,

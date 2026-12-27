@@ -173,6 +173,28 @@ describe('Adversarial isolation attempts', () => {
     ).resolves.toBe(1);
   });
 
+  it('tags a shared keyword without touching the row of the other workspace', async () => {
+    const tagged = await fixture.a.agent
+      .post(`/apps/${fixture.a.appleAppId}/keywords/bulk`)
+      .send({
+        action: 'tag',
+        keywordIds: [fixture.a.keywordId, fixture.b.privateKeywordId],
+        tag: 'isolated',
+      })
+      .expect(200);
+
+    expect(tagged.body).toMatchObject({
+      changed: 1,
+      missing: [fixture.b.privateKeywordId],
+    });
+    await expect(
+      fixture.db.trackedKeyword.findMany({
+        where: { tags: { has: 'isolated' } },
+        select: { appId: true },
+      }),
+    ).resolves.toEqual([{ appId: fixture.a.appleAppId }]);
+  });
+
   it('refuses a bulk change through the other workspace app', async () => {
     await fixture.a.agent
       .post(`/apps/${fixture.b.appleAppId}/keywords/bulk`)

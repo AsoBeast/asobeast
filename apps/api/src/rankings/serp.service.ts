@@ -30,10 +30,10 @@ import {
   utcToday,
 } from './rankings.support';
 import { serpExits, serpMovement } from './serp-history';
-import { detectEntrants, SerpSnapshotDay } from './serp-movers';
+import { detectEntrants } from './serp-movers';
 import { listingJudge } from './serp-listing-judge';
+import { loadSerpSnapshotDays } from './serp-snapshot-days';
 import { titleJudge } from './serp-title-match';
-import { TOP_TEN_ROWS } from './top-ten';
 
 type SerpRole = Pick<SerpEntryItem, 'appId' | 'isCompetitor'>;
 
@@ -235,6 +235,7 @@ export class SerpService {
         active: true,
         keyword: query.country ? { country: query.country } : undefined,
       },
+      orderBy: { keywordId: 'asc' },
       select: { keywordId: true, keyword: { select: { text: true } } },
     });
     const textByKeyword = new Map(
@@ -276,48 +277,13 @@ export class SerpService {
     keywordIds: string[],
     days: number,
   ): Promise<SerpEntrant[]> {
-    const from = new Date(utcToday().getTime() - days * DAY_MS);
-    const rows = await this.prisma.serpEntry.findMany({
-      where: {
-        keywordId: { in: keywordIds },
-        date: { gte: from },
-        ...TOP_TEN_ROWS,
-      },
-      select: {
-        keywordId: true,
-        date: true,
-        position: true,
-        storeAppId: true,
-        title: true,
-      },
-    });
-
-    const snapshotsByKeyword = new Map<string, Map<string, SerpSnapshotDay>>();
-    for (const row of rows) {
-      const dateKey = toDateKey(row.date);
-      let dayMap = snapshotsByKeyword.get(row.keywordId);
-      if (!dayMap) {
-        dayMap = new Map();
-        snapshotsByKeyword.set(row.keywordId, dayMap);
-      }
-      let snapshot = dayMap.get(dateKey);
-      if (!snapshot) {
-        snapshot = { date: dateKey, entries: [] };
-        dayMap.set(dateKey, snapshot);
-      }
-      snapshot.entries.push({
-        position: row.position,
-        storeAppId: row.storeAppId,
-        title: row.title,
-      });
-    }
-
-    const movers: SerpEntrant[] = [];
-    for (const [keywordId, byDay] of snapshotsByKeyword) {
-      for (const entrant of detectEntrants([...byDay.values()])) {
-        movers.push({ keywordId, ...entrant });
-      }
-    }
-    return movers;
+    const snapshots = await loadSerpSnapshotDays(
+      this.prisma,
+      keywordIds,
+      new Date(utcToday().getTime() - days * DAY_MS),
+    );
+    return [...snapshots].flatMap(([keywordId, captured]) =>
+      detectEntrants(captured).map((entrant) => ({ keywordId, ...entrant })),
+    );
   }
 }

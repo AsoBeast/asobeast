@@ -5,8 +5,31 @@ import {
   GENERIC_WORDS,
   isContainedInPresent,
   isFormOfPresent,
+  readApart,
   wordsToAdd,
 } from './free-words';
+
+describe('readApart', () => {
+  it.each([
+    ['to do list', ['do', 'list']],
+    ['how to draw', ['how', 'draw']],
+    ["kid's planner", ['kid', 'planner']],
+    ['photo collage editor', ['photo', 'editor']],
+  ])('reads the added words of "%s" as no phrase', (keyword, words) => {
+    expect(readApart(keyword, words)).toBe(true);
+  });
+
+  it.each([
+    ['photo editor', ['photo', 'editor']],
+    ['free vpn', ['vpn']],
+    ['photo editor app', ['photo', 'editor']],
+    ['best photo editor', ['photo', 'editor']],
+    ['to do list', ['list']],
+    ['учёт и бюджет', ['учёт', 'и', 'бюджет']],
+  ])('reads the added words of "%s" as they stand', (keyword, words) => {
+    expect(readApart(keyword, words)).toBe(false);
+  });
+});
 
 describe('freeWordsOf', () => {
   it.each([

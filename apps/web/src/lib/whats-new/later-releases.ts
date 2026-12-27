@@ -3,14 +3,75 @@ import type { Release } from "./release-notes";
 export const LATER_RELEASES: readonly Release[] = [
   {
     version: "2.4.0",
-    date: "2026-12-24",
+    date: "2026-12-30",
     title: "A report you can hand over",
-    summary: "Everything about one app on one page, ready to print.",
+    summary:
+      "One printable page per app, and Action Center advice you can trust more.",
     changes: [
       {
         kind: "new",
         title: "A full report for each app",
         text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it.",
+      },
+      {
+        kind: "fixed",
+        title: "No more advice to make claims you cannot keep",
+        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject.",
+      },
+      {
+        kind: "fixed",
+        title: "No advice to promise no ads when the app shows them",
+        text: "An app whose Google Play page says it shows ads is no longer told to write that it has none. The App Store never says, so there an action adds such words to the hidden keyword field only.",
+      },
+      {
+        kind: "fixed",
+        title: "A waiting keyword says so in its title",
+        text: "An action whose keyword has to wait no longer tells you to add it. Its title now says to leave your listing as it is, and its steps say why.",
+      },
+      {
+        kind: "fixed",
+        title: "One bad day no longer opens a drop action",
+        text: "The Action Center now waits until a second day shows the same fall before it reports a drop in your rankings, so a single failed check of the store no longer alarms you.",
+      },
+      {
+        kind: "fixed",
+        title: "Tiny words no longer count as repeats",
+        text: "Single letters, as in AT&T, and small words such as and or in are no longer reported as repeated, in every language AsoBeast knows. A repeated word is now called a text problem, because it wastes room but breaks no store rule.",
+      },
+      {
+        kind: "fixed",
+        title: "Fairer audit scores outside English",
+        text: "The checks for a call to action and social proof only read English, so a description in another language is no longer marked down for them. Its audit score can change once, and the chart marks that day.",
+      },
+      {
+        kind: "fixed",
+        title: "No iPad advice where it may not apply",
+        text: "An app that shows no iPad screenshots is no longer told to add them, because it may only support iPhone.",
+      },
+      {
+        kind: "fixed",
+        title: "Review themes that name a problem",
+        text: "Your app's own name, words such as game and small words in many other languages are no longer reported as what reviewers complain about.",
+      },
+      {
+        kind: "fixed",
+        title: "Fairer checks of your description and release notes",
+        text: "A short opening that says what the app does, a web address in the first line and an award you name now count. Short release notes are called short, not empty.",
+      },
+      {
+        kind: "improved",
+        title: "Clearer words to add",
+        text: "When the words to add do not read well on their own, as with to do list, the advice now asks you to work them into a phrase that makes sense.",
+      },
+      {
+        kind: "improved",
+        title: "More competitor names spotted",
+        text: "A keyword that holds the name of another app, such as whatsapp alternative, is now questioned before it is suggested for your listing.",
+      },
+      {
+        kind: "improved",
+        title: "Alert emails in your time zone",
+        text: "An email about a single alert, sent to the address you sign in with, now shows its time in the time zone and on the clock you chose in Settings, with the difference from UTC beside it. Chose nothing? It follows the time zone your browser last reported, on a 24 hour clock. Teammates each read their own time. Any other address still reads UTC, and days in reports stay UTC days.",
       },
     ],
   },

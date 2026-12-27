@@ -9,6 +9,7 @@ import {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import { ListingTexts } from '../apps/listing-texts';
+import { judgedListingLanguages } from '../keywords/listing-languages';
 import {
   CoverageSources,
   JudgedApp,
@@ -37,6 +38,7 @@ export interface ListingAuditInputs {
   active: TrackedKeywordItem[];
   competitorNames: readonly string[];
   ownNames: readonly string[];
+  adFree?: boolean;
   sources: CoverageSources;
   view: ListingTexts | undefined;
   editedFields: ReadonlySet<MetadataField>;
@@ -128,6 +130,7 @@ export function buildListingAudit(
     competitorNames: inputs.competitorNames,
     trackedKeywords: active.map((item) => item.text),
     ownNames: inputs.ownNames,
+    languages: judgedListingLanguages(app, market, localization),
   };
   const texts = auditedTexts(inputs);
   const fields = lintedFields(inputs, texts, lintSubject);

@@ -22,6 +22,7 @@ import {
   windowStartOf,
   type FunnelWorkspace,
 } from './conversion-tallies';
+import { FIRST_DAY_RANKING } from './first-day-ranking';
 
 const CONVERSION_JUSTIFICATION =
   'the operator conversion report counts every workspace without reading their data';
@@ -144,11 +145,8 @@ export class SupportConversionService {
              ) AS "firstAppAt",
              EXISTS (
                SELECT 1 FROM "App" a
-               JOIN "KeywordRanking" r ON r."appId" = a."id"
-               WHERE a."workspaceId" = w."id"
-                 AND a."isCompetitor" = false
-                 AND r."position" IS NOT NULL
-                 AND r."createdAt" <= a."createdAt" + interval '1 day'
+               CROSS JOIN LATERAL (${FIRST_DAY_RANKING}) ranking
+               WHERE a."workspaceId" = w."id" AND a."isCompetitor" = false
              ) AS "rankedWithinADay"
       FROM "Workspace" w
       WHERE w."createdAt" >= ${since}

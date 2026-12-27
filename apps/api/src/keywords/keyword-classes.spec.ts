@@ -37,11 +37,15 @@ const prismaWith = (keywordClass: string | null) =>
           keyword: {
             text: 'santander',
             country: 'mx',
-            metrics: [{ stats: { signals, top10: [leader] } }],
           },
         },
       ]),
     },
+    $queryRaw: jest
+      .fn()
+      .mockResolvedValue([
+        { keywordId: 'k1', stats: { signals, top10: [leader] } },
+      ]),
   }) as unknown as PrismaService;
 
 describe('trackedKeywordClasses', () => {
@@ -82,10 +86,11 @@ describe('trackedKeywordClasses', () => {
             keywordId: `k${index}`,
             keywordClass: null,
             active: true,
-            keyword: { text, country: 'kz', metrics: [] },
+            keyword: { text, country: 'kz' },
           })),
         ),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     } as unknown as PrismaService;
     classOf.mockImplementation(({ text }: { text: string }) =>
       text === 'halyk' ? 'competitorBrand' : 'generic',

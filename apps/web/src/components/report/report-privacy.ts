@@ -1,9 +1,9 @@
 import {
   ACTION_RULES,
-  ACTION_RULE_TITLES,
   isStopword,
   normalizeText,
   tokenize,
+  withoutClaims,
   type ActionListResult,
   type ActionRule,
   type AuditFactorResult,
@@ -11,6 +11,7 @@ import {
   type MetadataFieldAudit,
   type TrackedKeywordItem,
 } from "@asobeast/shared";
+import { actionKind } from "@/components/actions/action-waiting";
 import type { Shortened } from "./report-lists";
 
 const KEYWORD_FIELD_CHECK = "keyword-field-";
@@ -33,16 +34,21 @@ export function fieldKeywords(
   const shown = keywords.filter(
     (keyword) => keyword.active && !inKeywordField(keyword),
   );
+  const shownTexts = new Set(shown.map(({ text }) => normalizeText(text)));
   const shownWords = new Set(shown.flatMap(({ text }) => tokenize(text)));
   const hiddenWords = hidden
     .flatMap(({ text }) => tokenize(text))
     .filter((word) => !shownWords.has(word) && !isStopword(word));
+  const shortened = hidden
+    .map(({ text }) => normalizeText(withoutClaims(text)))
+    .filter((text) => text !== "" && !shownTexts.has(text));
   return {
     total: hidden.filter(({ active }) => active).length,
     ids: new Set(hidden.map(({ keywordId }) => keywordId)),
     terms: [
       ...new Set([
         ...hidden.map(({ text }) => normalizeText(text)),
+        ...shortened,
         ...hiddenWords,
       ]),
     ],
@@ -161,12 +167,12 @@ export function nextSteps(
       .map(({ keywordId }) => keywordId),
   );
   return {
-    shown: items.map(({ id, rule, scope }) => ({
-      id,
-      title: ACTION_RULE_TITLES[rule],
+    shown: items.map((item) => ({
+      id: item.id,
+      title: actionKind(item),
       keyword:
-        scope.keywordId !== null && listed.has(scope.keywordId)
-          ? scope.keywordText
+        item.scope.keywordId !== null && listed.has(item.scope.keywordId)
+          ? item.scope.keywordText
           : null,
     })),
     total,

@@ -45,7 +45,7 @@ const keyword = {
 
 function render(keywords: TrackedKeywordItem[]) {
   const client = new QueryClient();
-  const reads = reportReads({ id: "app-1", country: "us" });
+  const reads = reportReads({ id: "app-1", country: "us" }, "2026-03-31");
   client.setQueryData(reads.keywords.queryKey, keywords);
   client.setQueryData(reads.analysis.queryKey, analysis);
   return renderToStaticMarkup(
