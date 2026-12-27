@@ -55,7 +55,7 @@ const highestFirst =
   (figure: KeywordSort) =>
   (a: TrackedKeywordItem, b: TrackedKeywordItem): number =>
     (scoreValue(b, figure) ?? -1) - (scoreValue(a, figure) ?? -1) ||
-    a.text.localeCompare(b.text);
+    a.text.localeCompare(b.text, "en");
 
 export const popularKeywords = (
   keywords: readonly TrackedKeywordItem[],

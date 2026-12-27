@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type {
   AuditFactorResult,
   PositionMapPoint,
@@ -230,6 +230,20 @@ describe("reportThemes", () => {
       "bug 4",
     ]);
     expect(complaint.total).toBe(7);
+  });
+});
+
+describe("keywords with the same score", () => {
+  it("reads in one order whatever language the browser speaks", () => {
+    const compare = vi.spyOn(String.prototype, "localeCompare");
+
+    popularKeywords([keyword("öl"), keyword("zebra"), keyword("apfel")]);
+
+    expect(compare).toHaveBeenCalled();
+    expect(compare.mock.calls.every(([, locale]) => locale === "en")).toBe(
+      true,
+    );
+    compare.mockRestore();
   });
 });
 
