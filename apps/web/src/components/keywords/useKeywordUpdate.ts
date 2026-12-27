@@ -6,6 +6,7 @@ import type {
 } from "@asobeast/shared";
 import { updateKeyword } from "@/lib/api";
 import { appKeys, invalidateKeywordMutation } from "@/lib/queries";
+import { busyRetry } from "@/lib/query-retry";
 import { answeredKeyword, optimisticKeyword } from "./keyword-class";
 import { rollbackKeywordUpdate } from "./keyword-rollback";
 
@@ -21,6 +22,7 @@ export function useKeywordUpdate(appId: string, keyword: TrackedKeywordItem) {
     );
 
   return useMutation({
+    ...busyRetry,
     scope: { id: `keyword-update:${appId}:${keyword.keywordId}` },
     mutationFn: (update: KeywordUpdateRequest) =>
       updateKeyword(appId, keyword.keywordId, update),

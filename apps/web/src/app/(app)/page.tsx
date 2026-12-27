@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { fetchUnlessBusy } from "@/lib/fetch-unless-busy";
 import { getQueryClient } from "@/lib/get-query-client";
 import {
   actionActivityOptions,
@@ -53,6 +54,7 @@ import {
   dashboardRangeParser,
 } from "@/lib/search-params";
 import { viewerIsOperator } from "@/lib/viewer";
+import Loading from "./loading";
 
 export default async function Page({
   searchParams,
@@ -72,14 +74,15 @@ export default async function Page({
   const metric = dashboardMetricParser.parseServerSide(params.metric);
   void queryClient.prefetchQuery(portfolioHistoryOptions(range));
   const [portfolio, operator] = await Promise.all([
-    queryClient.fetchQuery(portfolioOptions),
+    fetchUnlessBusy(queryClient, portfolioOptions),
     viewerIsOperator(),
   ]);
+  const apps = portfolio?.apps ?? [];
   if (operator) void queryClient.prefetchQuery(budgetOptions);
   const scope = historyScope(
     dashboardBreakdownParsers.by.parseServerSide(params.by),
     dashboardBreakdownParsers.scope.parseServerSide(params.scope),
-    portfolio.apps,
+    apps,
   );
   if (metric === "actions") {
     void queryClient.prefetchQuery(
@@ -95,68 +98,68 @@ export default async function Page({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <FirstRunGate>
-        <div className="page-wide @container/dashboard flex flex-col gap-6">
-          <Suspense fallback={null}>
-            <OnboardingBanner />
-          </Suspense>
-          {operator ? (
+      <Suspense fallback={<Loading />}>
+        <FirstRunGate>
+          <div className="page-wide @container/dashboard flex flex-col gap-6">
             <Suspense fallback={null}>
-              <BudgetBanner />
+              <OnboardingBanner />
             </Suspense>
-          ) : null}
-
-          <DashboardHeader
-            lede={
-              <Suspense fallback={<DashboardLedeSkeleton />}>
-                <DashboardLede />
+            {operator ? (
+              <Suspense fallback={null}>
+                <BudgetBanner />
               </Suspense>
-            }
-          >
-            <Suspense fallback={<PortfolioStatusLineSkeleton />}>
-              {operator ? (
-                <OperatorPortfolioStatusLine />
-              ) : (
-                <PortfolioStatusLine />
-              )}
+            ) : null}
+
+            <DashboardHeader
+              lede={
+                <Suspense fallback={<DashboardLedeSkeleton />}>
+                  <DashboardLede />
+                </Suspense>
+              }
+            >
+              <Suspense fallback={<PortfolioStatusLineSkeleton />}>
+                {operator ? (
+                  <OperatorPortfolioStatusLine />
+                ) : (
+                  <PortfolioStatusLine />
+                )}
+              </Suspense>
+            </DashboardHeader>
+
+            <Suspense
+              fallback={<PortfolioPulseSkeleton rows={breakdownSize(apps)} />}
+            >
+              <PortfolioPulse />
             </Suspense>
-          </DashboardHeader>
 
-          <Suspense
-            fallback={
-              <PortfolioPulseSkeleton rows={breakdownSize(portfolio.apps)} />
-            }
-          >
-            <PortfolioPulse />
-          </Suspense>
-
-          <div className={SPLIT_ROW}>
-            <div className={SPLIT_WIDE}>
-              <Suspense fallback={<PortfolioMoversCardSkeleton />}>
-                <PortfolioMoversCard />
-              </Suspense>
+            <div className={SPLIT_ROW}>
+              <div className={SPLIT_WIDE}>
+                <Suspense fallback={<PortfolioMoversCardSkeleton />}>
+                  <PortfolioMoversCard />
+                </Suspense>
+              </div>
+              <div className={SPLIT_NARROW}>
+                <Suspense fallback={<DoNextCardSkeleton />}>
+                  <DoNextCard />
+                </Suspense>
+              </div>
             </div>
-            <div className={SPLIT_NARROW}>
-              <Suspense fallback={<DoNextCardSkeleton />}>
-                <DoNextCard />
-              </Suspense>
+
+            <Suspense fallback={<AppsDashboardSkeleton view={view} />}>
+              <AppsDashboard />
+            </Suspense>
+
+            <div className={SPLIT_ROW}>
+              <div className={SPLIT_WIDE}>
+                <RecentChangesCard today={today} />
+              </div>
+              <div className={SPLIT_NARROW}>
+                <AlertsCard now={rendered.getTime()} />
+              </div>
             </div>
           </div>
-
-          <Suspense fallback={<AppsDashboardSkeleton view={view} />}>
-            <AppsDashboard />
-          </Suspense>
-
-          <div className={SPLIT_ROW}>
-            <div className={SPLIT_WIDE}>
-              <RecentChangesCard today={today} />
-            </div>
-            <div className={SPLIT_NARROW}>
-              <AlertsCard now={rendered.getTime()} />
-            </div>
-          </div>
-        </div>
-      </FirstRunGate>
+        </FirstRunGate>
+      </Suspense>
     </HydrationBoundary>
   );
 }
