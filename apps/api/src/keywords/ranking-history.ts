@@ -1,47 +1,24 @@
-import { type KeywordRanking, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { addDays, utcToday } from '../analytics/days';
 import type { PrismaService } from '../prisma/prisma.service';
+import { checkHistories, type DayCheck } from '../rankings/check-histories';
 
 type Client = Prisma.TransactionClient | PrismaService;
 
 export const RANKING_HISTORY_LIMIT = 60;
 
-export type HistoryCheck = Pick<
-  KeywordRanking,
-  'position' | 'date' | 'depth' | 'resultCount'
->;
-
-type HistoryRow = HistoryCheck & { keywordId: string };
+type HistoryRow = DayCheck & { keywordId: string };
 
 function groupNewestFirst(
   rows: readonly HistoryRow[],
-): Map<string, HistoryCheck[]> {
-  const byKeyword = new Map<string, HistoryCheck[]>();
+): Map<string, DayCheck[]> {
+  const byKeyword = new Map<string, DayCheck[]>();
   for (const { keywordId, ...check } of rows) {
     const checks = byKeyword.get(keywordId) ?? [];
     checks.push(check);
     byKeyword.set(keywordId, checks);
   }
   return byKeyword;
-}
-
-function recentChecks(
-  client: Client,
-  appId: string,
-  keywordIds: string[],
-  since: Date,
-): Promise<HistoryRow[]> {
-  return client.keywordRanking.findMany({
-    where: { appId, keywordId: { in: keywordIds }, date: { gte: since } },
-    orderBy: { date: 'desc' },
-    select: {
-      keywordId: true,
-      position: true,
-      date: true,
-      depth: true,
-      resultCount: true,
-    },
-  });
 }
 
 function newestChecksBefore(
@@ -68,13 +45,11 @@ async function rankingHistories(
   client: Client,
   appId: string,
   keywordIds: readonly string[],
-): Promise<Map<string, HistoryCheck[]>> {
+): Promise<Map<string, DayCheck[]>> {
   const ids = [...new Set(keywordIds)];
   if (ids.length === 0) return new Map();
   const since = addDays(utcToday(), -RANKING_HISTORY_LIMIT);
-  const histories = groupNewestFirst(
-    await recentChecks(client, appId, ids, since),
-  );
+  const histories = await checkHistories(client, appId, ids, { from: since });
   const short = ids.filter(
     (id) => (histories.get(id)?.length ?? 0) < RANKING_HISTORY_LIMIT,
   );
@@ -102,7 +77,7 @@ export async function withRankingHistories<
   appId: string,
   rows: readonly Row[],
 ): Promise<
-  Array<Row & { keyword: Row['keyword'] & { rankings: HistoryCheck[] } }>
+  Array<Row & { keyword: Row['keyword'] & { rankings: DayCheck[] } }>
 > {
   const histories = await rankingHistories(
     client,

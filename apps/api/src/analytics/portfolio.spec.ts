@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
+import { historiesOf } from '../rankings/check-histories.fixture';
 import { PortfolioService } from './portfolio.service';
 
 describe('PortfolioService.portfolio', () => {
@@ -31,6 +32,7 @@ describe('PortfolioService.portfolio', () => {
               findMany: trackedFindMany,
               groupBy: trackedGroupBy,
             },
+            $queryRaw: historiesOf(trackedFindMany),
             changeEvent: { findMany: changeEventFindMany },
             keywordDiscovery: { groupBy: discoveryGroupBy },
           },
