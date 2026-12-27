@@ -6,6 +6,8 @@ import {
   type AppRunStatus,
   type FirstRunStatus,
   type KeywordComparison,
+  type RankingSeries,
+  type VisibilityHistory,
   type WorkspaceRunStatus,
 } from '@asobeast/shared';
 import { addDays } from '../src/analytics/days';
@@ -18,6 +20,7 @@ import {
 const STATEMENT_LIMIT_MS = 1_000;
 const KEYWORDS = 1_000;
 const DAYS = 60;
+const CHART_DAYS = 31;
 const RIVALS = 5;
 const PAUSED_FOR_DAYS = 30;
 const DORMANT_FOR_DAYS = 100;
@@ -285,6 +288,25 @@ describe('Reads under stale statistics (e2e)', () => {
       expect(latestPosition).toBe(
         1 + (Number(keywordId.replace('kw-', '')) % 40),
       );
+    }
+  });
+
+  it('answers the visibility of an app', async () => {
+    const { points } = await read<VisibilityHistory>(
+      `/apps/${stack.appId}/visibility-history`,
+    );
+
+    expect(points).toHaveLength(CHART_DAYS);
+  });
+
+  it('answers the ranking history of an app', async () => {
+    const { series } = await read<RankingSeries>(
+      `/apps/${stack.appId}/rankings`,
+    );
+
+    expect(series).toHaveLength(KEYWORDS);
+    for (const { points } of series) {
+      expect(points).toHaveLength(CHART_DAYS);
     }
   });
 });

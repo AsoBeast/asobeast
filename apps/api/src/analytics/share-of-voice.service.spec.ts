@@ -1,6 +1,7 @@
 import { RANK_DEPTH } from '@asobeast/shared';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { historiesOf } from '../rankings/check-histories.fixture';
 import { addDays, TrackedRow } from './analytics.support';
 import { AnalyticsService } from './analytics.service';
 import { BrandKeywords } from './brand-keywords';
@@ -20,17 +21,21 @@ const ROW: TrackedRow = {
   },
 };
 
-const fakePrisma = () => ({
-  app: {
-    findFirst: jest.fn().mockResolvedValue({ id: 'app' }),
-    findMany: jest.fn().mockResolvedValue([{ id: 'rival' }]),
-  },
-  trackedKeyword: { findMany: jest.fn().mockResolvedValue([ROW]) },
-  keywordRanking: {
-    findMany: jest.fn().mockResolvedValue([]),
-    findFirst: jest.fn().mockResolvedValue(null),
-  },
-});
+const fakePrisma = () => {
+  const trackedFindMany = jest.fn().mockResolvedValue([ROW]);
+  return {
+    app: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'app' }),
+      findMany: jest.fn().mockResolvedValue([{ id: 'rival' }]),
+    },
+    trackedKeyword: { findMany: trackedFindMany },
+    $queryRaw: historiesOf(trackedFindMany),
+    keywordRanking: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+  };
+};
 
 const asPrisma = (prisma: ReturnType<typeof fakePrisma>) =>
   prisma as unknown as PrismaService;

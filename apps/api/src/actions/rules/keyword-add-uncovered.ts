@@ -1,7 +1,6 @@
 import {
   freeChars,
   KeywordAddUncoveredEvidence,
-  KeywordCoverageRow,
   MetadataField,
   MetadataFieldAudit,
   ScoringConfidence,
@@ -23,6 +22,7 @@ import type {
   ActionRankingDay,
 } from '../action-context';
 import { keywordActionFingerprint } from '../action-fingerprint';
+import type { ActionCoverageRow } from '../../metadata/listing-audit-builder';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { ActionMarketMetadata, appListings } from '../action-market-metadata';
 import { MarketPlan } from '../placement-plan';
@@ -197,7 +197,7 @@ function detectInMarket(
   siblings: AccentGroups,
   now: Date,
 ): DetectedAction[] {
-  const coverage = new Map<string, KeywordCoverageRow>(
+  const coverage = new Map<string, ActionCoverageRow>(
     market.coverage.map((row) => [row.keywordId, row]),
   );
   const indexed = indexedFields(market.fields);
@@ -212,7 +212,7 @@ function detectInMarket(
       : qualifyingOpportunity(keyword);
     if (opportunity === null) continue;
     const row = coverage.get(keyword.keywordId);
-    if (!row || !row.uncovered) continue;
+    if (!row?.uncovered || row.otherSpelling) continue;
     if (ranksWell(app.rankingDaysByKeyword.get(keyword.keywordId) ?? [], now)) {
       continue;
     }

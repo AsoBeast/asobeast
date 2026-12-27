@@ -28,6 +28,7 @@ import {
   OwnIdentity,
   packagedUnder,
   sameWords,
+  sitedUnder,
   startsWith,
 } from './leader-words';
 
@@ -162,6 +163,21 @@ export const publishesUnderWord = (
   startsWith(leaderDeveloperWords(leader), words) &&
   holdsInARow(leaderTitleWords(leader), words);
 
+export function keepsToItself(
+  leader: SerpLeader,
+  name: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  const others = leaders.filter(
+    (other) =>
+      !isOwnLeader(other, own) &&
+      groupKey(other) !== groupKey(leader) &&
+      carriesKeyword(other, name),
+  );
+  return new Set(others.map(groupKey)).size <= LEADER_IMITATOR_GROUPS;
+}
+
 const keepsPackageName = (
   leader: SerpLeader,
   words: readonly string[],
@@ -178,6 +194,15 @@ const keepsPackageName = (
   );
 };
 
+const keepsSiteName = (
+  leader: SerpLeader,
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean =>
+  sitedUnder(leader, words.join('')) &&
+  keepsToItself(leader, words, leaders, own);
+
 export function sharesLeaderName(
   words: readonly string[],
   leaders: readonly SerpLeader[],
@@ -193,7 +218,8 @@ export function sharesLeaderName(
           !isOwnLeader(leader, own) &&
           (namesInAnyForm(leader, words) ||
             publishesUnderWord(leader, words) ||
-            keepsPackageName(leader, words, leaders)),
+            keepsPackageName(leader, words, leaders) ||
+            keepsSiteName(leader, words, leaders, own)),
       )
   );
 }

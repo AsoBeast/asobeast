@@ -1,6 +1,7 @@
 import { isUnsegmented } from '@asobeast/shared';
 import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
+import { websiteHostOf } from '../scoring/website-host';
 import {
   holdsJoined,
   JOINED_NAME_MIN_CHARS,
@@ -93,6 +94,14 @@ export const isDeveloperName = (
   );
 };
 
+export const opensWithPublisher = (
+  leader: SerpLeader,
+  words: readonly string[],
+): boolean => {
+  const developerWords = developerWordsOf(leader.developer);
+  return developerWords.length > 0 && startsWith(words, developerWords);
+};
+
 export const PACKAGE_PUBLISHER_SEGMENTS = 2;
 
 const writesPublisher = (leader: SerpLeader, segment: string): boolean =>
@@ -124,6 +133,46 @@ const publisherSegmentOf = (leader: SerpLeader): string | undefined =>
 
 export const packagedUnder = (leader: SerpLeader, word: string): boolean =>
   word.length >= JOINED_NAME_MIN_CHARS && publisherSegmentOf(leader) === word;
+
+const SECOND_LEVEL_LABELS: ReadonlySet<string> = new Set([
+  'ac',
+  'asso',
+  'co',
+  'com',
+  'edu',
+  'gob',
+  'gov',
+  'info',
+  'ltd',
+  'me',
+  'ne',
+  'net',
+  'nom',
+  'or',
+  'org',
+]);
+
+const COUNTRY_ENDING_CHARS = 2;
+
+const SHARED_HOSTS: ReadonlySet<string> = new Set(['pages.dev', 'web.app']);
+
+const endsInTwoLabels = (label: string, ending: string): boolean =>
+  SHARED_HOSTS.has(`${label}.${ending}`) ||
+  (ending.length === COUNTRY_ENDING_CHARS && SECOND_LEVEL_LABELS.has(label));
+
+const siteNameOf = (leader: SerpLeader): string | undefined => {
+  const [ending = '', label = '', ...before] = (
+    websiteHostOf(leader.website) ?? ''
+  )
+    .split('.')
+    .reverse();
+  const domain = endsInTwoLabels(label, ending) ? (before[0] ?? '') : label;
+  const name = domain.replaceAll('-', '');
+  return name.length >= JOINED_NAME_MIN_CHARS ? name : undefined;
+};
+
+export const sitedUnder = (leader: SerpLeader, word: string): boolean =>
+  siteNameOf(leader) === word;
 
 export const packageHolds = (
   leader: SerpLeader,

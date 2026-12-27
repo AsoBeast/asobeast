@@ -152,11 +152,13 @@ export const isFormOfPresent = (
   present: ReadonlySet<string>,
 ): boolean => listedFormOf(word, present) !== null;
 
-export function wordsToAdd(
+export const wordsMissing = (
+  words: readonly string[],
+  present: ReadonlySet<string>,
+): string[] =>
+  words.filter((word) => !present.has(word) && !isFormOfPresent(word, present));
+
+export const wordsToAdd = (
   keyword: string,
   present: ReadonlySet<string>,
-): string[] {
-  return contentWordsOf(keyword).filter(
-    (word) => !present.has(word) && !isFormOfPresent(word, present),
-  );
-}
+): string[] => wordsMissing(contentWordsOf(keyword), present);
