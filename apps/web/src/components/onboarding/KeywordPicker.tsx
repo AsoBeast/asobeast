@@ -17,6 +17,7 @@ import {
   TRACK_SELECTED_FAILED,
   trackingSelectedMessage,
   trackSelectedLabel,
+  withoutTexts,
   withTick,
 } from "@/components/keywords/suggestion-selection";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function KeywordPicker({
       tryAgainIfBusy(() => addKeywords(appId, texts, country)),
     onSuccess: (_items, texts) => {
       invalidateKeywordMutation(queryClient, appId);
-      setSelected(NOTHING_TICKED);
+      setSelected((current) => withoutTexts(current, texts));
       toast.success(trackingSelectedMessage(texts.length));
     },
     onError: (error) =>

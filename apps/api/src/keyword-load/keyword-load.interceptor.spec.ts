@@ -232,9 +232,11 @@ describe('KeywordLoadInterceptor', () => {
   });
 
   it('reads its own workspace after a wait', async () => {
+    const enter = jest.spyOn(app.get(KeywordLoadGate), 'enter');
     const first = ask('/apps/large/list');
     await loadStarted('large');
     const waited = ask('/apps/other/list', OTHER_WORKSPACE);
+    await until(() => enter.mock.results.length === 2);
     letGo();
 
     expect((await first).body).toMatchObject({ workspaceId: WORKSPACE });
