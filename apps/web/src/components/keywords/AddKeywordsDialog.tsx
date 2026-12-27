@@ -27,7 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addKeywords, ApiError } from "@/lib/api";
 import { invalidateKeywordMutation, keywordsOptions } from "@/lib/queries";
-import { busyRetry } from "@/lib/query-retry";
+import { tryAgainIfBusy } from "@/lib/query-retry";
 import { addedToast, newKeywords, parseKeywords } from "./keyword-entry";
 import { MarketAvailabilityNotice } from "./MarketAvailabilityNotice";
 
@@ -51,7 +51,6 @@ export function AddKeywordsDialog({
   const validMarket = isStorefront(store, market);
 
   const mutation = useMutation({
-    ...busyRetry,
     mutationFn: async (list: string[]) => {
       const tracked = await queryClient
         .fetchQuery({
@@ -59,7 +58,7 @@ export function AddKeywordsDialog({
           networkMode: "always",
         })
         .catch(() => null);
-      await addKeywords(appId, list, market);
+      await tryAgainIfBusy(() => addKeywords(appId, list, market));
       return tracked && newKeywords(list, tracked).length;
     },
     onSuccess: (added, list) => {

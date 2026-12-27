@@ -26,7 +26,7 @@ import {
   invalidateKeywordMutation,
   pickerSuggestionsOptions,
 } from "@/lib/queries";
-import { busyRetry } from "@/lib/query-retry";
+import { tryAgainIfBusy } from "@/lib/query-retry";
 import { useSingleFlight } from "@/lib/single-flight";
 import { activeKeywordCount } from "./setup-progress";
 import {
@@ -53,8 +53,8 @@ export function KeywordPicker({
     pickerSuggestionsOptions(appId, strategy, country),
   );
   const track = useMutation({
-    ...busyRetry,
-    mutationFn: (texts: string[]) => addKeywords(appId, texts, country),
+    mutationFn: (texts: string[]) =>
+      tryAgainIfBusy(() => addKeywords(appId, texts, country)),
     onSuccess: (_items, texts) => {
       invalidateKeywordMutation(queryClient, appId);
       setSelected(NOTHING_TICKED);

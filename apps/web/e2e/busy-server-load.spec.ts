@@ -107,3 +107,36 @@ test("a draft is judged once the server is free again", async ({ page }) => {
   ).toBeVisible();
   expect(previews.length).toBeGreaterThanOrEqual(2);
 });
+
+test("an add that waits for the server keeps the market it was sent for", async ({
+  page,
+}) => {
+  const markets: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      /\/apps\/app-1\/keywords$/.test(request.url())
+    ) {
+      markets.push(request.postDataJSON().country);
+    }
+  });
+  await answerBusy(
+    page,
+    "**/api/backend/apps/app-1/keywords",
+    "/apps/app-1/keywords",
+    1,
+  );
+  await page.goto("/apps/app-1/keywords");
+  await page.getByRole("button", { name: "Add keywords" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Keywords", { exact: true }).fill("busy hours");
+  await dialog.getByRole("button", { name: "Add keywords" }).click();
+  await expect.poll(() => markets.length).toBe(1);
+
+  await dialog.getByRole("combobox", { name: "Keyword market" }).click();
+  await page.getByRole("option", { name: /Poland/ }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(markets).toHaveLength(2);
+  expect(markets[1]).toBe(markets[0]);
+});
