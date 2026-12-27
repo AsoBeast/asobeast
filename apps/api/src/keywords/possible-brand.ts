@@ -43,15 +43,14 @@ const holdsLeaderName = (
   own: OwnIdentity,
 ): boolean =>
   words.length > 1 &&
-  words
-    .filter((word) => !isListed([word], own))
-    .some((word) =>
-      frontRivals(leaders, own).some(
-        (leader) =>
-          isKnownBy(leader, word) &&
-          keepsToItself(leader, [word], leaders, own),
-      ),
-    );
+  frontRivals(leaders, own).some((leader) =>
+    words.some(
+      (word) =>
+        isKnownBy(leader, word) &&
+        !isListed([word], own) &&
+        keepsToItself(leader, [word], leaders, own),
+    ),
+  );
 
 const isLeaderPhrase = (
   words: Words,
@@ -62,8 +61,8 @@ const isLeaderPhrase = (
   words.length <= BRAND_NAME_MAX_WORDS &&
   frontRivals(leaders, own).some(
     (leader) =>
-      namesInAnyForm(leader, words) &&
       (packageHolds(leader, words) || opensWithPublisher(leader, words)) &&
+      namesInAnyForm(leader, words) &&
       keepsToItself(leader, words, leaders, own),
   ) &&
   !isListed(words, own);

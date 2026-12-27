@@ -7,6 +7,7 @@ const WEBKIT_SPECS = [
   "**/share-card-engine.spec.ts",
   "**/viewer-time-zone.spec.ts",
 ];
+const ANY_ENGINE_SPECS = ["**/report-print.spec.ts"];
 const ACTION_STATE_SPECS = [
   "actions",
   "actions-queue",
@@ -29,7 +30,7 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      testMatch: WEBKIT_SPECS,
+      testMatch: [...WEBKIT_SPECS, ...ANY_ENGINE_SPECS],
       use: { ...devices["Desktop Safari"] },
     },
     ...ACTION_STATE_SPECS.map((name, index) => ({

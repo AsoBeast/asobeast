@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { scoredPoints, weekChange } from "./score-history";
 
-const point = (date: string, overall: number | null) => ({
+const point = (date: string, overall: number | null, rubricVersion = "v4") => ({
   date,
   overall,
   coveredWeight: 90,
   totalWeight: 110,
+  rubricVersion,
 });
 
 const audit = (
@@ -14,6 +15,7 @@ const audit = (
 ) => ({
   overall,
   generatedAt,
+  rubricVersion: "v4",
 });
 
 describe("scoredPoints", () => {
@@ -69,6 +71,16 @@ describe("weekChange", () => {
       ),
     ).toBeNull();
     expect(weekChange([], audit(74.2))).toBeNull();
+  });
+
+  it("never compares the scores of two rubrics", () => {
+    expect(weekChange([point("2026-11-06", 60, "v3")], audit(63))).toBeNull();
+    expect(
+      weekChange(
+        [point("2026-11-05", 60), point("2026-11-06", 70, "v3")],
+        audit(63),
+      ),
+    ).toBe(3);
   });
 
   it("does not call a month old snapshot last week", () => {

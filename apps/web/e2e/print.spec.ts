@@ -441,7 +441,7 @@ async function countPrints(page: Page) {
   });
 }
 
-test("offers print report on the two report pages only", async ({ page }) => {
+test("offers print report on the pages that print as one", async ({ page }) => {
   await countPrints(page);
   const action = page.getByRole("button", { name: "Print report" });
 
@@ -462,6 +462,7 @@ test("offers print report on the two report pages only", async ({ page }) => {
 const REPORTS = [
   ["overview", OVERVIEW],
   ["rankings", RANKINGS],
+  ["report", `${OVERVIEW}/report`],
 ] as const;
 
 const MIN_REPORT_BYTES = 10_000;
@@ -547,7 +548,7 @@ test("keeps every chart at its screen height while printed", async ({
   }
 });
 
-test("prints both reports to pdf in the light theme", async ({
+test("prints every report to pdf in the light theme", async ({
   page,
 }, testInfo) => {
   await page.addInitScript(() => window.localStorage.setItem("theme", "dark"));

@@ -1,11 +1,13 @@
 import {
   AlertBatchAppSection,
   AlertBatchPayload,
+  AlertPayload,
   KeywordAddUncoveredEvidence,
   POSSIBLE_BRAND_BLOCK,
   RANK_DEPTH,
 } from '@asobeast/shared';
 import { ACTION_RULE_TITLES } from '@asobeast/shared';
+import type { AlertEmailContext } from './emails/alert-footer';
 import {
   formatBatchEmail,
   formatEmail,
@@ -1093,5 +1095,87 @@ describe('the subject of a daily update', () => {
 
     expect(email.subject).not.toMatch(/[\n\t]/);
     expect(email.subject.startsWith('[asobeast] A ')).toBe(true);
+  });
+});
+
+describe('the time of an instant alert', () => {
+  const at = '2026-07-11T08:05:00.000Z';
+  const mailTo = (
+    reader: AlertEmailContext['reader'],
+    payload: AlertPayload = { ...dropped, occurredAt: at },
+  ) => formatEmail(payload, { origin: null, unsubscribe: null, reader });
+
+  it.each<[string, AlertEmailContext['reader'], string]>([
+    [
+      'Warsaw',
+      { timeZone: 'Europe/Warsaw', clock: '24h' },
+      '11 Jul 2026, 10:05 UTC+2 · Days in UTC',
+    ],
+    [
+      'Warsaw on a 12 hour clock',
+      { timeZone: 'Europe/Warsaw', clock: '12h' },
+      '11 Jul 2026, 10:05 AM UTC+2 · Days in UTC',
+    ],
+    [
+      'Kathmandu',
+      { timeZone: 'Asia/Kathmandu', clock: '24h' },
+      '11 Jul 2026, 13:50 UTC+5:45 · Days in UTC',
+    ],
+    [
+      'UTC chosen on a 12 hour clock',
+      { timeZone: 'UTC', clock: '12h' },
+      '11 Jul 2026, 8:05 AM UTC',
+    ],
+    [
+      'Reykjavik, which keeps UTC all year',
+      { timeZone: 'Atlantic/Reykjavik', clock: '24h' },
+      '11 Jul 2026, 08:05 UTC',
+    ],
+    ['nobody known', undefined, '11 Jul 2026, 08:05 UTC'],
+  ])('reads for %s', async (_case, reader, expected) => {
+    const { html, text } = await mailTo(reader);
+
+    expect(text.split('\n')).toContain(expected);
+    expect(html).toContain(`>${expected}<`);
+  });
+
+  it('keeps the day of the event in UTC beside a local time', async () => {
+    const spike = reviewSpike();
+    const { text } = await mailTo(
+      { timeZone: 'Pacific/Kiritimati', clock: '24h' },
+      { ...spike, date: '2026-07-10', occurredAt: '2026-07-10T23:00:00.000Z' },
+    );
+
+    expect(text).toContain('Day: 10 Jul 2026');
+    expect(text).toContain('11 Jul 2026, 13:00 UTC+14 · Days in UTC');
+  });
+});
+
+describe('the days of a report', () => {
+  const reader = { timeZone: 'Asia/Tokyo', clock: '12h' } as const;
+  const noteIn = (text: string) => text.split('Days in UTC').length - 1;
+
+  it('says once that a batched report counts days in UTC', async () => {
+    const forUtc = await formatEmail(batch);
+    const forTokyo = await formatEmail(batch, {
+      origin: null,
+      unsubscribe: null,
+      reader,
+    });
+
+    expect(noteIn(forUtc.text)).toBe(1);
+    expect(noteIn(forUtc.html)).toBe(1);
+    expect(forTokyo).toEqual(forUtc);
+  });
+
+  it('says it once in the weekly digest, for a reader on UTC too', async () => {
+    expect(noteIn((await formatEmail(digest)).text)).toBe(1);
+    const { text } = await formatEmail(digest, {
+      origin: null,
+      unsubscribe: null,
+      reader,
+    });
+    expect(noteIn(text)).toBe(1);
+    expect(text).toContain('Window: 6 to 13 Jul 2026');
   });
 });

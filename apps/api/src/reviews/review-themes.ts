@@ -35,7 +35,7 @@ const IGNORED_WORDS = `
   good great love loved like liked nice amazing awesome best better cool fun
   bad worse worst hate terrible awful horrible perfect excellent favorite
   favourite beautiful wonderful fantastic enjoy enjoyed recommend thanks thank
-  star stars five
+  star stars five one fix
   use used using get gets got getting make made makes want wants wanted need
   needs try trying tried said say says know think see seen way thing things
   lot lots many without always never since later time times day days keep
@@ -99,6 +99,13 @@ interface Candidate extends Judgement, Counts {}
 
 export function themeIgnoredWords(appName: string | null): Set<string> {
   return new Set([...IGNORED_WORDS, ...tokenize(appName ?? '')]);
+}
+
+export function complaintPhraseTest(
+  appName: string | null,
+): (phrase: string) => boolean {
+  const ignored = themeIgnoredWords(appName);
+  return (phrase) => tokenize(phrase).some((token) => !ignored.has(token));
 }
 
 type PhraseReader = (review: ThemeReview) => Map<string, boolean>;

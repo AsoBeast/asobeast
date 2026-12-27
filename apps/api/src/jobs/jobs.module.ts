@@ -35,6 +35,7 @@ import { AlertDeadline } from './alert-deadline';
 import { DefaultAlertsRun } from './default-alerts-run';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
+import { StatisticsRefresh } from './statistics-refresh.service';
 import { StoreReportFanOut } from './store-report-fanout';
 import { StoreConnectModule } from '../store-connect/store-connect.module';
 import { StoreIndexModule } from '../store-index/store-index.module';
@@ -56,6 +57,7 @@ import { FLOW_PRODUCERS, QUEUES } from './jobs.types';
 import { PipelineService } from './pipeline.service';
 import { CollectedWorkspaceReports } from './collected-workspace-reports';
 import { DailyRunLedger } from './daily-run-ledger';
+import { DailyFlow } from './daily-flow';
 import { DailyRunner } from './daily-runner';
 import { PreLedgerRun } from './pre-ledger-run';
 import { PipelineSchedules } from './pipeline-schedules';
@@ -167,6 +169,7 @@ const bullBoardModules: DynamicModule[] =
     WorkspaceActionRun,
     CollectedWorkspaceReports,
     DailyRunLedger,
+    DailyFlow,
     DailyRunner,
     PreLedgerRun,
     PipelineService,
@@ -176,6 +179,7 @@ const bullBoardModules: DynamicModule[] =
     RetentionService,
     RunStatusService,
     RunTrigger,
+    StatisticsRefresh,
     StoreHealthService,
     DigestDispatcher,
   ],

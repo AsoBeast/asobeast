@@ -1,16 +1,26 @@
 import { aggregateDiscovery, DiscoveryRow } from './discovery';
 
-const row = (over: Partial<DiscoveryRow>): DiscoveryRow => ({
+const FIRST_DAY = new Date('2026-07-01T00:00:00.000Z');
+
+const row = ({
+  position = 5,
+  ...over
+}: Partial<DiscoveryRow> & { position?: number }): DiscoveryRow => ({
   storeAppId: 'app-a',
   title: 'App A',
   developer: 'Dev A',
   iconUrl: null,
   ratingAvg: 4,
   ratingCount: 100,
-  position: 5,
-  date: new Date('2026-07-01T00:00:00.000Z'),
+  date: FIRST_DAY,
   country: 'us',
   keywordText: 'habit tracker',
+  appearances: 1,
+  positionSum: position,
+  bestPosition: position,
+  newestIcon: over.iconUrl
+    ? { url: over.iconUrl, date: over.date ?? FIRST_DAY }
+    : null,
   ...over,
 });
 

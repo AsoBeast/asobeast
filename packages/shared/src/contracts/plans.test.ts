@@ -255,15 +255,18 @@ describe('plan limits', () => {
 });
 
 describe('metered request budgets', () => {
-  const DASHBOARD_REQUESTS_PER_VIEW = 12;
-  const DASHBOARD_VIEWS_PER_MINUTE = 20;
+  const READS_PER_PAGE_CHANGE = 14;
+  const PAGE_CHANGES_PER_MINUTE = 20;
+  const PEOPLE_BROWSING_TOGETHER = 2;
   const DASHBOARD_PARALLEL_REQUESTS = 5;
   const METERED_PLANS = ['trial', ...PAID_PLAN_NAMES] as const;
 
-  it('lets a workspace load the dashboard as often as a team needs to', () => {
+  it('lets two people browse the app at the same time', () => {
     for (const plan of METERED_PLANS) {
       expect(PLAN_LIMITS[plan].apiRequestsPerMinute).toBeGreaterThanOrEqual(
-        DASHBOARD_REQUESTS_PER_VIEW * DASHBOARD_VIEWS_PER_MINUTE,
+        READS_PER_PAGE_CHANGE *
+          PAGE_CHANGES_PER_MINUTE *
+          PEOPLE_BROWSING_TOGETHER,
       );
     }
   });

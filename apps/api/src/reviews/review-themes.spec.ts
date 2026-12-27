@@ -4,10 +4,28 @@ import {
   REVIEW_THEME_LIMITS,
   reviewThemes,
   themeChange,
+  complaintPhraseTest,
   themeIgnoredWords,
   ThemeReview,
 } from './review-themes';
 import { REVIEW_THEME_FADED_LIMIT } from '@asobeast/shared';
+
+describe('complaintPhraseTest', () => {
+  it('needs a word beyond the app name, its kind and filler', () => {
+    const isComplaint = complaintPhraseTest('Focus Timer');
+
+    expect(
+      ['focus', 'focus timer', 'game', 'one', 'fix', 'back'].filter(
+        isComplaint,
+      ),
+    ).toEqual([]);
+    expect(
+      ['timer stops', 'fix login', 'update', 'subscription'].filter(
+        isComplaint,
+      ),
+    ).toEqual(['timer stops', 'fix login', 'update', 'subscription']);
+  });
+});
 
 const OPTIONS = {
   languages: [],

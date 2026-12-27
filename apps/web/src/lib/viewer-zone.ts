@@ -2,11 +2,12 @@ import {
   type ClockFormat,
   isClockFormat,
   isValidTimeZone,
+  VIEWER_ZONE_COOKIE,
 } from "@asobeast/shared";
 import { readCookieValue } from "./cookie-value";
 import { TWELVE_HOUR, TWENTY_FOUR_HOUR } from "./format";
 
-export const VIEWER_ZONE_COOKIE = "asobeast_tz";
+export { VIEWER_ZONE_COOKIE };
 export const VIEWER_CLOCK_COOKIE = "asobeast_clock";
 
 const VIEWER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;

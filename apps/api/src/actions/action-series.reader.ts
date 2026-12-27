@@ -24,8 +24,10 @@ import {
   conversionPercent,
 } from './action-trend';
 import { lintErrorPoints, snapshotLintField } from './action-lint-trend';
+import { isSettledOn } from './action-outcome';
 import { panelVisibilityPoints } from './rules/comparable-visibility';
 import type { ActionRankingDay, ActionVisibilityPoint } from './action-context';
+import { defaultListingLanguages } from '../keywords/listing-languages';
 import { HOME_LISTING, listingIn } from '../apps/listing';
 import { finalThrough, marketFunnelScope } from '../store-connect/store-funnel';
 
@@ -59,16 +61,43 @@ interface SeriesBody {
   points: ActionTrend['points'];
 }
 
+interface TrendApp {
+  country: string;
+  storeAppId: string;
+  defaultLocalization: string | null;
+}
+
 interface TrendSubject {
   metric: ActionTrendMetric;
-  home: string | null;
-  storeAppId: string | null;
+  app: TrendApp | null;
 }
 
 function trendKeywordId(item: ActionItem): string | null {
   return item.evidence?.rule === 'competitor.investigate_overtake'
     ? (item.evidence.keywords[0]?.keywordId ?? null)
     : item.scope.keywordId;
+}
+
+interface RubricDay {
+  date: Date;
+  rubricVersion: string;
+}
+
+function judgedRubric(
+  rows: readonly RubricDay[],
+  closedAt: string | null,
+): string | undefined {
+  const newest = rows.at(-1)?.rubricVersion;
+  if (closedAt === null) return newest;
+  const closed = new Date(closedAt);
+  const atClose = rows
+    .filter((row) => row.date <= closed)
+    .at(-1)?.rubricVersion;
+  const measured = rows.some(
+    (row) =>
+      row.rubricVersion === atClose && isSettledOn(toDateKey(row.date), closed),
+  );
+  return measured ? atClose : newest;
 }
 
 @Injectable()
@@ -91,22 +120,21 @@ export class ActionSeriesReader {
 
   private async subjectOf(item: ActionItem): Promise<TrendSubject | null> {
     if (MARKET_TREND_METRIC[item.rule] === undefined) {
-      return { metric: TREND_METRIC[item.rule], home: null, storeAppId: null };
+      return { metric: TREND_METRIC[item.rule], app: null };
     }
     const app = await this.prisma.app.findFirst({
       where: { id: item.scope.appId },
-      select: { country: true, storeAppId: true },
+      select: { country: true, storeAppId: true, defaultLocalization: true },
     });
     if (!app) return null;
     return {
       metric: trendMetricOf(item.rule, item.scope.country, app.country),
-      home: app.country,
-      storeAppId: app.storeAppId,
+      app,
     };
   }
 
   private series(
-    { metric, home, storeAppId }: TrendSubject,
+    { metric, app }: TrendSubject,
     item: ActionItem,
     window: TrendWindow,
   ): Promise<SeriesBody | null> {
@@ -124,7 +152,7 @@ export class ActionSeriesReader {
       case 'conversion':
         return this.conversion(item, window);
       case 'lintErrors':
-        return this.lintErrors(item, window, home, storeAppId);
+        return this.lintErrors(item, window, app);
     }
   }
 
@@ -178,12 +206,16 @@ export class ActionSeriesReader {
         date: { gte: from },
         overall: { not: null },
       },
-      select: { date: true, overall: true },
+      orderBy: { date: 'asc' },
+      select: { date: true, overall: true, rubricVersion: true },
     });
+    const rubric = judgedRubric(rows, item.closedAt);
     return {
       depth: null,
       points: dailyPoints(
-        rows.map((row) => ({ date: row.date, value: row.overall })),
+        rows
+          .filter((row) => row.rubricVersion === rubric)
+          .map((row) => ({ date: row.date, value: row.overall })),
         from,
         to,
       ),
@@ -304,21 +336,20 @@ export class ActionSeriesReader {
   private async lintErrors(
     item: ActionItem,
     window: TrendWindow,
-    home: string | null,
-    storeAppId: string | null,
+    app: TrendApp | null,
   ): Promise<SeriesBody | null> {
     const field = snapshotLintField(item);
-    if (field === null || home === null || storeAppId === null) return null;
-    const { appId, store } = item.scope;
+    if (field === null || app === null) return null;
+    const { appId, store, country } = item.scope;
     const ownNames = await loadOwnNames(this.prisma, {
       id: appId,
       store,
-      storeAppId,
+      storeAppId: app.storeAppId,
     });
     const rows = await this.prisma.appSnapshot.findMany({
       where: {
         appId: item.scope.appId,
-        ...listingIn(home, item.scope.country),
+        ...listingIn(app.country, country),
         capturedAt: { gte: window.from },
       },
       select: {
@@ -331,7 +362,16 @@ export class ActionSeriesReader {
     });
     return {
       depth: null,
-      points: lintErrorPoints({ store, field, ownNames }, rows, window),
+      points: lintErrorPoints(
+        {
+          store,
+          field,
+          ownNames,
+          languages: defaultListingLanguages({ ...app, store }, country),
+        },
+        rows,
+        window,
+      ),
     };
   }
 }

@@ -88,7 +88,7 @@ describe("draftActionLabel", () => {
         action({ rule: "metadata.fix_lint", keyword: null, field: null }),
       ),
     ).toEqual({
-      verb: "Fix listing text that breaks a store rule",
+      verb: "Fix a problem in your listing text",
       keyword: null,
     });
   });

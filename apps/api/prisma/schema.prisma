@@ -134,6 +134,7 @@ model User {
   locale                String?
   timeZone              String?
   clockFormat           String?
+  detectedTimeZone      String?
   tokens                ApiToken[]
   sessions              Session[]
   actionEvents          ActionEvent[]
@@ -1265,4 +1266,13 @@ model SupportAccess {
 
   @@index([workspaceId, createdAt])
   @@index([createdAt])
+}
+
+model AiSettings {
+  id               String   @id @default("default")
+  provider         String   @default("openai")
+  apiKeyCiphertext String?
+  baseUrl          String?
+  model            String?
+  updatedAt        DateTime @updatedAt
 }

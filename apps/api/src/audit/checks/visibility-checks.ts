@@ -5,9 +5,9 @@ import {
   AuditContext,
   check,
   KEYWORDS_UNLOCK,
-  listingTargets,
   priorityKeywords,
   RubricCheck,
+  safeTargets,
 } from '../audit-scoring';
 
 export const FULL_VISIBILITY = 50;
@@ -51,7 +51,7 @@ export const rankingChecks = (context: AuditContext): RubricCheck[] => {
   const ranked = priority.filter(
     (keyword) => keyword.position !== null && keyword.position <= TOP_POSITION,
   );
-  const outside = listingTargets(context.keywords)
+  const outside = safeTargets(context)
     .filter(
       (keyword) => keyword.position === null || keyword.position > TOP_POSITION,
     )

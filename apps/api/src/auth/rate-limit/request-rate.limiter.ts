@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import {
   mcpRateRule,
   nextPlan,
@@ -18,11 +19,16 @@ import {
   rateLimitMessage,
 } from './rate-limit.errors';
 import { FailFastRedis } from '../../redis/fail-fast-redis';
+import { pause } from '../../store-providers/store-deadline';
 import { secondsUntilReset, windowKey } from './window';
 
 const CONCURRENCY_TTL_MS = 60_000;
 
 const CONCURRENCY_RENEWAL_MS = CONCURRENCY_TTL_MS / 2;
+
+export const SLOT_WAIT_MS = 4_000;
+
+const SLOT_RETRY_MS = 100;
 
 const ADMIT_SLOT = `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
@@ -55,6 +61,8 @@ export interface RateScope {
 
 @Injectable()
 export class RequestRateLimiter {
+  private readonly logger = new Logger(RequestRateLimiter.name);
+
   constructor(private readonly redis: FailFastRedis) {}
 
   async consume(
@@ -139,55 +147,75 @@ export class RequestRateLimiter {
 
   async acquire(
     scope: RateScope,
-    now = new Date(),
+    settled: AbortSignal,
   ): Promise<RateRelease | null> {
     const limit = scope.limits.apiConcurrentRequests;
     if (limit === null) return null;
 
     const key = `asobeast:concurrency:${scope.workspaceId}`;
     const member = randomUUID();
+    const deadline = Date.now() + SLOT_WAIT_MS;
 
-    const admitted = await this.redis.runOpen<unknown>(
-      (client) =>
-        client.eval(
-          ADMIT_SLOT,
-          1,
-          key,
-          now.getTime() - CONCURRENCY_TTL_MS,
-          limit,
-          now.getTime(),
-          member,
-          CONCURRENCY_TTL_MS,
-        ),
-      null,
+    do {
+      const admitted = await this.admit(key, member, limit);
+      if (admitted === null) {
+        void this.giveBack(key, member);
+        return null;
+      }
+      if (admitted) return this.leaseOf(key, member);
+    } while ((await pause(SLOT_RETRY_MS, settled)) && Date.now() < deadline);
+    throw new RateLimitExceededError(
+      this.detailOf(scope, 'read', 'concurrent', limit, 1),
     );
-    if (admitted === null) return null;
-    if (admitted !== 1) {
-      throw new RateLimitExceededError(
-        this.detailOf(scope, 'read', 'concurrent', limit, 1),
-      );
-    }
+  }
 
+  private admit(
+    key: string,
+    member: string,
+    limit: number,
+  ): Promise<boolean | null> {
+    const now = Date.now();
+    return this.redis.runOpen<boolean | null>(async (client) => {
+      const admitted: unknown = await client.eval(
+        ADMIT_SLOT,
+        1,
+        key,
+        now - CONCURRENCY_TTL_MS,
+        limit,
+        now,
+        member,
+        CONCURRENCY_TTL_MS,
+      );
+      return admitted === 1;
+    }, null);
+  }
+
+  private leaseOf(key: string, member: string): RateRelease {
     const renewal = setInterval(() => {
-      void this.redis.runOpen<unknown>(
-        (client) =>
-          client.eval(
-            RENEW_SLOT,
-            1,
-            key,
-            member,
-            Date.now(),
-            CONCURRENCY_TTL_MS,
-          ),
-        null,
+      void this.updateSlot((client) =>
+        client.eval(RENEW_SLOT, 1, key, member, Date.now(), CONCURRENCY_TTL_MS),
       );
     }, CONCURRENCY_RENEWAL_MS);
     renewal.unref();
 
     return async () => {
       clearInterval(renewal);
-      await this.redis.runOpen((client) => client.zrem(key, member), 0);
+      await this.giveBack(key, member);
     };
+  }
+
+  private giveBack(key: string, member: string): Promise<void> {
+    return this.updateSlot((client) => client.zrem(key, member));
+  }
+
+  private async updateSlot(
+    update: (client: Redis) => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await this.redis.runOpen(update, null);
+    } catch (error) {
+      this.logger.warn('a parallel request slot could not be updated', error);
+    }
   }
 
   private detailOf(
