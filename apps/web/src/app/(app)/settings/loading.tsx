@@ -1,3 +1,4 @@
+import { SettingsArrival } from "@/components/settings/settings-arrival";
 import {
   DeliveryCardSkeleton,
   EmailAlertsCardSkeleton,
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function Loading() {
   return (
     <div className="@container/settings">
+      <SettingsArrival />
       <div className="mx-auto grid w-full max-w-[59rem] grid-cols-1 gap-x-12 @[59rem]/settings:grid-cols-[11rem_minmax(0,1fr)]">
         <SettingsIndexSkeleton className="hidden @[59rem]/settings:block" />
         <div className="page-reading flex flex-col gap-8">
