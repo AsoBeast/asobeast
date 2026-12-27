@@ -72,7 +72,7 @@ const RULE_DESCRIPTION: Record<ActionRule, string> = {
   'keyword.push_to_top10':
     'A relevant, valuable keyword has sat just outside the top 10 for most of the last week and appears only in a weak metadata field.',
   'metadata.fix_lint':
-    'A listing field of this market has error-level lint issues that break a store rule, such as exceeding its character limit. Markets that read the same localization share the text, so one fix can clear it in all of them.',
+    'A listing field of this market has error-level lint issues: some break a store rule, such as a character limit, and some only waste characters, such as repeating a word of the title. Never say that a repeated word breaks a store rule. Markets that read the same localization share the text, so one fix can clear it in all of them.',
   'rank.investigate_unexplained_drop':
     'Visibility or several tracked ranks fell in a market over the last two weeks without an indexed metadata change of this app to explain it.',
   'competitor.investigate_overtake':

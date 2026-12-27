@@ -501,4 +501,5 @@ export const lintContext = (context: AuditContext) => ({
   ],
   competitorNames: competitorNames(context),
   trackedKeywords: context.keywords.map((keyword) => keyword.text),
+  languages: [...context.languages],
 });

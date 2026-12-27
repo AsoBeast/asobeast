@@ -380,7 +380,7 @@ describe('ActionSeriesReader', () => {
   });
 });
 
-describe('ActionSeriesReader store rule problems', () => {
+describe('ActionSeriesReader text problems', () => {
   const lint = (
     country: string,
     field: MetadataField | null = 'title',
@@ -430,7 +430,7 @@ describe('ActionSeriesReader store rule problems', () => {
 
     expect(prisma.app.findFirst).toHaveBeenCalledWith({
       where: { id: 'app_1' },
-      select: { country: true, storeAppId: true },
+      select: { country: true, storeAppId: true, defaultLocalization: true },
     });
     expect(prisma.appSnapshot.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -453,6 +453,27 @@ describe('ActionSeriesReader store rule problems', () => {
       { date: '2026-07-29', checked: true, value: 0 },
       { date: '2026-07-30', checked: false, value: null },
     ]);
+  });
+
+  it('never counts a filler word of the market language as a repeat', async () => {
+    const prisma = buildPrisma();
+    prisma.appSnapshot.findMany.mockResolvedValueOnce([
+      {
+        capturedAt: new Date('2026-07-29T05:00:00.000Z'),
+        title: 'Treino em Casa',
+        subtitle: 'Fique em forma sem academia',
+        summary: null,
+        description: '',
+      },
+    ] as never);
+
+    const { trend } = await read(lint('br', 'subtitle'), prisma);
+
+    expect(trend?.points.at(-2)).toEqual({
+      date: '2026-07-29',
+      checked: true,
+      value: 0,
+    });
   });
 
   it('counts no claim in a google play title its developer spells', async () => {
