@@ -12,6 +12,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AllExceptionsFilter } from '../common/all-exceptions.filter';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import { StorableTextPipe } from '../common/validation/storable-text.pipe';
 import { ErrorTracking } from '../observability/error-tracking.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeywordLoadBusyError } from './keyword-load.errors';
@@ -112,6 +113,7 @@ describe('KeywordLoadInterceptor', () => {
       .compile();
     app = moduleRef.createNestApplication({ logger: false });
     app.use(enterScope);
+    app.useGlobalPipes(new StorableTextPipe());
     app.useGlobalFilters(
       new AllExceptionsFilter({ capture } as unknown as ErrorTracking),
     );
@@ -167,6 +169,16 @@ describe('KeywordLoadInterceptor', () => {
     expect(await statusOf('/apps/large/missing')).toBe(404);
     expect(await statusOf('/apps/large/list')).toBe(200);
   });
+
+  it.each(['a%00b', 'large%00'])(
+    'leaves an id no database can store to its pipe: %s',
+    async (id) => {
+      letGo();
+
+      expect(await statusOf(`/apps/${id}/list`)).toBe(404);
+      expect(count).not.toHaveBeenCalled();
+    },
+  );
 
   it('asks nothing for a route without the mark', async () => {
     expect(await statusOf('/apps/large/light')).toBe(200);

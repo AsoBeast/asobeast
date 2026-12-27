@@ -9,6 +9,7 @@ import type { Request, Response } from 'express';
 import { finalize, Observable } from 'rxjs';
 import { READ_METHODS } from '../auth/read-access';
 import { settledSignal } from '../common/async/settled-signal';
+import { isStorableText } from '../common/validation/storable-text.pipe';
 import { KeywordTurns } from './keyword-turns.service';
 import { LOADS_KEYWORDS_KEY } from './loads-keywords.decorator';
 
@@ -30,6 +31,7 @@ export class KeywordLoadInterceptor implements NestInterceptor {
     }
     const http = context.switchToHttp();
     const { method, params } = http.getRequest<Request<{ id?: string }>>();
+    if (!isStorableText(params.id ?? '')) return next.handle();
     const left = READ_METHODS.includes(method)
       ? settledSignal(http.getResponse<Response>())
       : undefined;
