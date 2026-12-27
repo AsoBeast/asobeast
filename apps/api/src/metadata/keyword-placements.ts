@@ -36,7 +36,11 @@ import {
   lintedFields,
   ListingAuditInputs,
 } from './listing-audit-builder';
-import { isStoreTranslation } from './listing-field-audits';
+import {
+  isStoreTranslation,
+  LintSubject,
+  ListingFieldTexts,
+} from './listing-field-audits';
 import { keywordFieldOf } from './listing-surfaces';
 import { swapFactsOf } from './swap-facts';
 
@@ -152,6 +156,17 @@ function missingWords(
 const counts = (issue: LintIssue): boolean =>
   issue.severity === 'error' || COUNTED_WARNINGS.has(issue.rule);
 
+const countedLintSubject = (subject: LintSubject): LintSubject => ({
+  ...subject,
+  trackedKeywords: [],
+});
+
+const withoutUnchangedDescription = (
+  texts: ListingFieldTexts,
+  draft: ListingDraftTexts,
+): ListingFieldTexts =>
+  draft.description === undefined ? { ...texts, description: '' } : texts;
+
 const issueKey = (field: MetadataField, issue: LintIssue): string =>
   `${field}\u0000${issue.rule}\u0000${issue.offendingText ?? ''}`;
 
@@ -196,8 +211,11 @@ function blocksOf(
     draftedListing(audit.app, sources, target, audit.market) ?? audit.view;
   const drafted = lintedFields(
     audit,
-    auditedTexts({ ...audit, sources, view }),
-    built.lintSubject,
+    withoutUnchangedDescription(
+      auditedTexts({ ...audit, sources, view }),
+      draft,
+    ),
+    countedLintSubject(built.lintSubject),
   );
   const before = countedIssues(built.fields);
   const added = [
