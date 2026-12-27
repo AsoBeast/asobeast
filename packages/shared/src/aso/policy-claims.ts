@@ -269,11 +269,11 @@ const UNPROVABLE_TERMS: ReadonlySet<string> = new Set([
 ]);
 
 const RANKED_FIRST =
-  /(?<![\p{L}\p{N}])(number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d)/iu;
+  /(?<![\p{L}\p{N}])(?:number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d)/iu;
 
 const firstPlaceClaims = (keyword: string): string[] => {
-  const word = RANKED_FIRST.exec(keyword)?.[1];
-  return word === undefined ? [] : [`${word.toLowerCase()} 1`];
+  const claim = RANKED_FIRST.exec(keyword)?.[0];
+  return claim === undefined ? [] : [tokenize(claim).join(' ')];
 };
 
 export const unprovableClaims = (
@@ -319,7 +319,7 @@ const claimStart = (
   return words.findIndex(
     (_, start) =>
       term.every((word, offset) => words[start + offset] === word) &&
-      (term.length > 1 ||
+      (!CLAIM_WORDS.has(term[0]) ||
         wordClaim(
           term[0],
           {
