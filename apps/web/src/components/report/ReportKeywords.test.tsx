@@ -11,7 +11,7 @@ import { reportReads } from "./report-reads";
 import { ReportKeywords } from "./ReportKeywords";
 
 const DAY = "2026-03-31";
-const PRIVATE_MOVES = "come from your private keyword field";
+const PRIVATE_MOVES = "are private, so none is listed here";
 const UNKNOWN_COLLECTION = "Could not check whether every keyword is collected";
 
 const keyword = (keywordId: string, source: string) =>
