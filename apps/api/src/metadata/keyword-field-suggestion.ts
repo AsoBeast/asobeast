@@ -12,6 +12,7 @@ import {
   parseKeywordField,
   tokenize,
   TrackedKeywordItem,
+  wordsMissing,
   wordsToAdd,
 } from '@asobeast/shared';
 import { namesNoOtherApp } from '../keywords/keyword-class';
@@ -52,7 +53,7 @@ const candidateText = (
 };
 
 const missingFrom = (text: string, held: ReadonlySet<string>): string =>
-  wordsToAdd(text, held).join(' ');
+  wordsMissing(tokenize(text), held).join(' ');
 
 function fieldAdditions(
   texts: readonly string[],

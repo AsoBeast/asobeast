@@ -363,6 +363,17 @@ describe('suggestKeywordField', () => {
       expect(suggest(['sugar free radar']).value).toBe('sugar radar');
     });
 
+    it('keeps a letter the keyword needs beside a word the title holds', () => {
+      const { value } = suggestKeywordField(
+        [item('k0', 'can bus t shirt', 90)],
+        [row('k0', true)],
+        'en-US',
+        listing({ title: 'Bus', keywordField: 'prints' }),
+      );
+
+      expect(value).toBe('can t shirt');
+    });
+
     it('keeps a shared word with the first keyword that fits the saved field', () => {
       const saved = savedWith(12);
       const { addedTerms } = suggest(['bird identifier', 'bird song'], saved);
