@@ -243,6 +243,19 @@ describe('summarizeActionEvidence', () => {
     ).toBe('last store update 142 days ago, competitor median 25 days');
   });
 
+  it('writes one day in the singular', () => {
+    expect(
+      summarizeActionEvidence({
+        rule: 'listing.ship_update',
+        storeUpdatedAt: '2026-03-10T00:00:00.000Z',
+        daysSinceUpdate: 142,
+        version: '3.1.0',
+        competitorMedianDays: 1,
+        competitorsCompared: 3,
+      }),
+    ).toBe('last store update 142 days ago, competitor median 1 day');
+  });
+
   it('counts the text problems in a listing field', () => {
     const lint = {
       rule: 'metadata.fix_lint' as const,

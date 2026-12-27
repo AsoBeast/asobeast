@@ -72,6 +72,7 @@ const toActionPlacement = ({
   removes,
   forms,
   keeps,
+  otherScript,
 }: KeywordPlacement): ActionPlacement => ({
   field,
   words,
@@ -81,6 +82,7 @@ const toActionPlacement = ({
   ...(removes ? { removes } : {}),
   ...(forms ? { forms } : {}),
   ...(keeps ? { keeps } : {}),
+  ...(otherScript ? { otherScript } : {}),
 });
 
 export function adviceFrom(

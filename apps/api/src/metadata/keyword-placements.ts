@@ -11,6 +11,7 @@ import {
   normalizeText,
   PlacementBlock,
   PlacementRemoval,
+  readsInAnotherScript,
   STORE_FIELD_LIMITS,
   tokenize,
   TrackedKeywordItem,
@@ -25,6 +26,7 @@ import {
   withDraft,
 } from './draft-coverage';
 import { judgeKeywordCoverage } from './keyword-coverage-judge';
+import { areLeftoverWords } from './leftover-words';
 import { keywordFieldRemoval, withoutWords } from './keyword-field-move';
 import {
   actionCoverageOf,
@@ -106,6 +108,7 @@ export function placementPurpose(
 }
 
 const ONLY_FREE_WORDS = 'only-free-words';
+const LEFTOVER_WORDS = 'leftover-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
 export const NOTHING_TO_REPLACE = 'nothing-to-replace';
 export const TOO_MANY_KEEPS = 'too-many-keeps';
@@ -298,6 +301,13 @@ function blockBeforeDraft(
     ownNames,
   });
   if (claim) return claim;
+  if (
+    store === Store.APP_STORE &&
+    field !== 'keywordField' &&
+    areLeftoverWords(words, contentWordsOf(inputs.keyword.text))
+  ) {
+    return LEFTOVER_WORDS;
+  }
   if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
     return KEYWORD_FIELD_UNSAVED;
   }
@@ -342,6 +352,13 @@ function placementIn(
     blockedBy: blocked.length > 0 ? blocked : swap.blockedBy,
     ...(removes ? { removes } : {}),
     ...(missing?.forms ? { forms: missing.forms } : {}),
+    ...(field !== 'keywordField' &&
+    readsInAnotherScript(
+      words,
+      current || fieldValue(inputs.built.fields, 'title'),
+    )
+      ? { otherScript: true as const }
+      : {}),
   };
 }
 
