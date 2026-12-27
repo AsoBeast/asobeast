@@ -15,7 +15,7 @@ describe('websiteHostOf', () => {
   it('reads back the host it stored', () => {
     const host = websiteHostOf('https://münchen.example/start');
 
-    expect(host).toBe('xn--mnchen-3ya.example');
+    expect(host).toBe('münchen.example');
     expect(websiteHostOf(host ?? undefined)).toBe(host);
   });
 
