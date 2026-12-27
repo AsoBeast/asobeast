@@ -38,6 +38,7 @@ export interface ListingAuditInputs {
   active: TrackedKeywordItem[];
   competitorNames: readonly string[];
   ownNames: readonly string[];
+  adFree?: boolean;
   sources: CoverageSources;
   view: ListingTexts | undefined;
   editedFields: ReadonlySet<MetadataField>;
