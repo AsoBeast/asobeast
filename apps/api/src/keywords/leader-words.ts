@@ -98,7 +98,7 @@ export const opensWithPublisher = (
   leader: SerpLeader,
   words: readonly string[],
 ): boolean => {
-  const developerWords = developerWordsOf(leader.developer);
+  const developerWords = leaderDeveloperWords(leader);
   return developerWords.length > 0 && startsWith(words, developerWords);
 };
 
