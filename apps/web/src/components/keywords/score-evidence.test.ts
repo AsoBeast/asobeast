@@ -61,4 +61,17 @@ describe("score evidence", () => {
     expect(opportunityEvidence(row).value).toBeNull();
     expect(popularityEvidence(row).provenance).toBeNull();
   });
+
+  it("opens the difficulty details with the level of the shown number", () => {
+    expect(difficultyEvidence(keyword({ difficulty: 7 })).details[0]).toBe(
+      "Level: Hard",
+    );
+    expect(difficultyEvidence(keyword({ difficulty: 3.54 })).details[0]).toBe(
+      "Level: Easy",
+    );
+  });
+
+  it.each([0, null])("says no level for a difficulty of %s", (difficulty) => {
+    expect(difficultyEvidence(keyword({ difficulty })).details).toEqual([]);
+  });
 });

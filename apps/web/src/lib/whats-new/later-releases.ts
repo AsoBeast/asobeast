@@ -2,6 +2,19 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-27",
+    title: "Difficulty in plain words",
+    summary: "Every difficulty says how hard the keyword is.",
+    changes: [
+      {
+        kind: "improved",
+        title: "See whether a keyword is easy or hard",
+        text: "The details of a difficulty now say Easy, Moderate, Hard or Very hard, so a strong grade is no longer mistaken for strong competition. You find the level when you press a difficulty in the keywords table, when you open a keyword and in the keyword inspector.",
+      },
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-23",
     title: "Answer every review",

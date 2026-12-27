@@ -178,6 +178,9 @@ test("reads an inspection at a glance: grades, verdict and evidence", async ({
   const scores = page.getByRole("definition").filter({ hasText: "was 42" });
   await expect(scores).toContainText("fair");
   await expect(
+    page.getByRole("definition").filter({ hasText: "was 44" }),
+  ).toContainText("Moderate · fair");
+  await expect(
     page.getByRole("article").getByText("Worth fighting for", { exact: true }),
   ).toBeVisible();
   await expect(
