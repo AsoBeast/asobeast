@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { hydrated } from "./hydrated.mts";
 import { expect, test } from "./session.mts";
 
 test.describe("admin AI provider settings", () => {
@@ -103,20 +104,27 @@ test.describe("admin AI provider settings", () => {
     });
 
     await page.goto("/admin/ai");
-    await expect(page.getByLabel("Base URL")).toHaveValue(
+    await expect(await hydrated(page.getByLabel("Base URL"))).toHaveValue(
       "https://api.openai.com/v1",
     );
 
-    await page.request.put("/api/backend/admin/ai", {
+    const otherTabPut = await page.request.put("/api/backend/admin/ai", {
       data: {
         baseUrl: "http://localhost:11434/v1",
         apiKey: "sk-other-tab",
       },
     });
+    expect(otherTabPut.ok()).toBe(true);
 
+    const refetch = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        /\/api\/backend\/admin\/ai$/.test(response.url()),
+    );
     await page.evaluate(() => {
       window.dispatchEvent(new Event("visibilitychange"));
     });
+    await refetch;
 
     await expect(page.getByLabel("Base URL")).toHaveValue(
       "http://localhost:11434/v1",
