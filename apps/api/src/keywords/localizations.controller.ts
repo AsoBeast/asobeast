@@ -145,6 +145,7 @@ export class LocalizationsController {
   }
 
   @Put('localizations/:localization/targets')
+  @LoadsKeywords()
   @QueuesWork()
   @ApiOperation({
     summary: 'Save the target keywords of one localization',

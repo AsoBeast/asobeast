@@ -193,6 +193,28 @@ describe('MetadataAssistantService', () => {
     expect(request.background).toBeUndefined();
   });
 
+  it('keeps its turn until every read ends, although one failed', async () => {
+    const steps: string[] = [];
+    during.mockImplementationOnce((_appId, load) =>
+      load().finally(() => steps.push('turn ended')),
+    );
+    const audit = jest.fn(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+      steps.push('audit read');
+      return { fields: [], coverage: [] };
+    });
+    const service = appStoreService(jest.fn(), audit);
+    jest
+      .spyOn(service['keywords'], 'listTracked')
+      .mockRejectedValueOnce(new Error('database gone'));
+
+    await expect(service.generate('app-1', {}, 'usr_1')).rejects.toThrow(
+      'database gone',
+    );
+
+    expect(steps).toEqual(['audit read', 'turn ended']);
+  });
+
   it('gives its turn back before the model answers', async () => {
     const steps: string[] = [];
     during.mockImplementationOnce(async (appId, load) => {

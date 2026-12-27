@@ -5,11 +5,13 @@ import {
   NotFoundException,
   Param,
   Patch,
+  Post,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { ReadOnlyEndpoint } from '../auth/read-access';
 import { AllExceptionsFilter } from '../common/all-exceptions.filter';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { StorableTextPipe } from '../common/validation/storable-text.pipe';
@@ -63,6 +65,13 @@ describe('KeywordLoadInterceptor', () => {
     @LoadsKeywords()
     save(@Param('id') id: string) {
       saved.push(id);
+      return load(id);
+    }
+
+    @Post('apps/:id/preview')
+    @ReadOnlyEndpoint()
+    @LoadsKeywords()
+    preview(@Param('id') id: string) {
       return load(id);
     }
 
@@ -163,6 +172,25 @@ describe('KeywordLoadInterceptor', () => {
     expect(count).toHaveBeenCalledWith({ where: { appId: undefined } });
   });
 
+  it.each([
+    ['?appId=small', 'small'],
+    ['?appId=', undefined],
+    ['?appId=small&appId=other', undefined],
+    ['?store=APP_STORE', undefined],
+  ])('weighs a route narrowed by %s', async (query, appId) => {
+    letGo();
+
+    expect(await statusOf(`/portfolio${query}`)).toBe(200);
+    expect(count).toHaveBeenCalledWith({ where: { appId } });
+  });
+
+  it('leaves an app of the query no database can store to its handler', async () => {
+    letGo();
+
+    expect(await statusOf('/portfolio?appId=a%00b')).toBe(200);
+    expect(count).not.toHaveBeenCalled();
+  });
+
   it('gives the turn back when the handler fails', async () => {
     letGo();
 
@@ -211,22 +239,28 @@ describe('KeywordLoadInterceptor', () => {
     expect(await statusOf('/apps/large/list')).toBe(200);
   });
 
-  it('drops a list whose client left the queue', async () => {
-    const enter = jest.spyOn(app.get(KeywordLoadGate), 'enter');
-    const first = ask('/apps/large/list');
-    await loadStarted('large');
-    const leaving = request(app.getHttpServer()).get('/apps/other/list');
-    leaving.end(() => undefined);
-    await until(() => enter.mock.results.length === 2);
+  it.each([
+    ['list', 'get', '/apps/other/list'],
+    ['preview sent as a POST', 'post', '/apps/other/preview'],
+  ] as const)(
+    'drops a %s whose client left the queue',
+    async (_, method, path) => {
+      const enter = jest.spyOn(app.get(KeywordLoadGate), 'enter');
+      const first = ask('/apps/large/list');
+      await loadStarted('large');
+      const leaving = request(app.getHttpServer())[method](path);
+      leaving.end(() => undefined);
+      await until(() => enter.mock.results.length === 2);
 
-    leaving.abort();
+      leaving.abort();
 
-    await expect(enter.mock.results[1].value).rejects.toBeInstanceOf(
-      KeywordLoadBusyError,
-    );
-    letGo();
-    expect((await first).status).toBe(200);
-  });
+      await expect(enter.mock.results[1].value).rejects.toBeInstanceOf(
+        KeywordLoadBusyError,
+      );
+      letGo();
+      expect((await first).status).toBe(200);
+    },
+  );
 
   it('keeps a save in the queue although its client left', async () => {
     const enter = jest.spyOn(app.get(KeywordLoadGate), 'enter');

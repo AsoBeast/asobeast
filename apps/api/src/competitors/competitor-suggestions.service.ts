@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CompetitorSuggestions } from '@asobeast/shared';
 import { Store } from '@prisma/client';
 import { RateLimitExceededError } from '../auth/rate-limit/rate-limit.errors';
+import { KeywordTurns } from '../keyword-load/keyword-turns.service';
 import { listingTexts } from '../keywords/listing-texts';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -35,6 +36,7 @@ export class CompetitorSuggestionsService {
     private readonly competitors: CompetitorsService,
     private readonly registry: StoreProviderRegistry,
     private readonly egress: ProxyEgress,
+    private readonly turns: KeywordTurns,
   ) {}
 
   async suggest(
@@ -46,9 +48,9 @@ export class CompetitorSuggestionsService {
       app.storeAppId,
       ...app.competitors.map((competitor) => competitor.storeAppId),
     ]);
-    const serp = await this.competitors.discovery(appId, {
-      days: DISCOVERY_WINDOW_DAYS,
-    });
+    const serp = await this.turns.during(appId, () =>
+      this.competitors.discovery(appId, { days: DISCOVERY_WINDOW_DAYS }),
+    );
     const similar = await this.similarApps(app, spend);
     const shown = new Set([
       ...exclude,

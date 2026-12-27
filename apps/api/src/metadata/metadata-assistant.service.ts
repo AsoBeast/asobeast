@@ -190,8 +190,8 @@ export class MetadataAssistantService {
     };
   }
 
-  private readSources(app: AssistantApp) {
-    return Promise.all([
+  private async readSources(app: AssistantApp) {
+    const reads = [
       this.metadata.audit(app.id, app.country),
       this.keywords.listTracked(app.id, undefined, app.country, {
         brandFacts: true,
@@ -208,7 +208,9 @@ export class MetadataAssistantService {
       }),
       loadOwnListing(this.prisma, app),
       loadPaid(this.prisma, app.id),
-    ]);
+    ] as const;
+    await Promise.allSettled(reads);
+    return Promise.all(reads);
   }
 
   private async ensureApp(appId: string): Promise<AssistantApp> {
