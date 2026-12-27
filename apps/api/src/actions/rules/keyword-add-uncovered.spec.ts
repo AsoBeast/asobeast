@@ -1,3 +1,4 @@
+import type { ActionCoverageRow } from '../../metadata/listing-audit-builder';
 import {
   KeywordAddUncoveredEvidence,
   KeywordCoverageRow,
@@ -1124,7 +1125,10 @@ describe('keyword.add_uncovered across accent siblings', () => {
   const COVERED = { title: true, subtitle: false, keywordField: false };
   const detectFor = (
     trackedKeywords: TrackedKeywordItem[],
-    rows = [coverage(UNCOVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
+    rows: ActionCoverageRow[] = [
+      coverage(UNCOVERED, 'kw_1'),
+      coverage(UNCOVERED, 'kw_2'),
+    ],
   ) =>
     detectKeywordAddUncovered(
       context([app({ trackedKeywords, coverage: rows })]),
@@ -1153,6 +1157,15 @@ describe('keyword.add_uncovered across accent siblings', () => {
         [coverage(COVERED, 'kw_1'), coverage(UNCOVERED, 'kw_2')],
       ),
     ).toHaveLength(0);
+  });
+
+  it('advises nothing while the listing holds another spelling', () => {
+    expect(
+      detectFor(
+        [plain()],
+        [{ ...coverage(UNCOVERED, 'kw_2'), otherSpelling: true }],
+      ),
+    ).toEqual([]);
   });
 
   it('never lets the sibling stand in for a competitor brand', () => {

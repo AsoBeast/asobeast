@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
+import { historiesOf } from '../rankings/check-histories.fixture';
 import { DigestService } from './digest.service';
 import { PortfolioSignals } from './portfolio-signals.service';
 
@@ -38,6 +39,7 @@ describe('DigestService.buildDigest', () => {
             app: { findMany: appFindMany },
             keywordRanking: { findFirst: rankingFindFirst },
             trackedKeyword: { findMany: trackedFindMany },
+            $queryRaw: historiesOf(trackedFindMany),
             changeEvent: { count: changeEventCount },
             review: { count: reviewCount },
             auditScore: { findFirst: auditScoreFindFirst },
