@@ -136,7 +136,7 @@ test("keeps the print button focused and silent until the report is loaded", asy
       );
     };
   });
-  await seedCookies(context, { e2e_audit_slow: "1" });
+  await seedCookies(context, { e2e_audit_slow: "slower" });
   await page.goto(REPORT, { waitUntil: "commit" });
   const button = printButton(page);
   const printed = page.locator("html");
@@ -459,7 +459,7 @@ test("compares you with the competitors you track", async ({ page }) => {
   ).toBeVisible();
   await expect(
     competitors.getByText(
-      "Visibility counts keywords from every market you track.",
+      "Visibility counts keywords from every market you track. A keyword not checked yet for an app counts as not ranked.",
     ),
   ).toBeVisible();
 

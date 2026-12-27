@@ -105,7 +105,8 @@ function Standing({
         </TableBody>
       </Table>
       <ReportNote>
-        Visibility counts keywords from every market you track.
+        Visibility counts keywords from every market you track. A keyword not
+        checked yet for an app counts as not ranked.
       </ReportNote>
     </ReportBlock>
   );
