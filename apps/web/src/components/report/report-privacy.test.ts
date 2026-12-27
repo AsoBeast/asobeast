@@ -170,3 +170,29 @@ describe("fieldKeywords", () => {
     expect(withoutPrivate(rows, fieldKeywords(rows))).toEqual([]);
   });
 });
+
+describe("a fix that shortens a private keyword", () => {
+  const advice = fix("subtitle-coverage", {
+    label: 'Add "habit tracker" to your subtitle',
+    fix: "Work it in.",
+  });
+  const shown = [keyword("habit app"), keyword("mood tracker")];
+
+  it("never prints the words left of a private keyword without its claim", () => {
+    const hidden = fieldKeywords([...shown, inField("best habit tracker")]);
+
+    expect(JSON.stringify(printedFix(advice, factors, hidden))).not.toContain(
+      "habit tracker",
+    );
+  });
+
+  it("prints them when the report lists the shorter keyword anyway", () => {
+    const hidden = fieldKeywords([
+      ...shown,
+      keyword("habit tracker"),
+      inField("best habit tracker"),
+    ]);
+
+    expect(printedFix(advice, factors, hidden)).toEqual(advice);
+  });
+});

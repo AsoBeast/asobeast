@@ -65,8 +65,11 @@ export const uncoveredKeywords = (
   shorten(
     keywords
       .filter(
-        ({ active, uncovered, keywordClass }) =>
-          active && uncovered === true && keywordClass !== "competitorBrand",
+        ({ active, uncovered, keywordClass, possibleBrand }) =>
+          active &&
+          uncovered === true &&
+          keywordClass !== "competitorBrand" &&
+          !possibleBrand,
       )
       .sort(highestFirst("opportunity")),
     UNCOVERED_KEYWORDS,

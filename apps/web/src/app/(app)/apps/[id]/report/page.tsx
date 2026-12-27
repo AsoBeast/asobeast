@@ -31,7 +31,8 @@ export default async function AppReportPage({ params }: ReportRouteProps) {
   const queryClient = getQueryClient();
   const app = await queryClient.fetchQuery(appDetailOptions(id));
   if (app.isCompetitor) notFound();
-  const reads = reportReads(app);
+  const day = todayUtc();
+  const reads = reportReads(app, day);
   void queryClient.prefetchQuery(reads.audit);
   void queryClient.prefetchQuery(reads.summary);
   void queryClient.prefetchQuery(reads.visibility);
@@ -41,7 +42,7 @@ export default async function AppReportPage({ params }: ReportRouteProps) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <ReportPage app={{ id: app.id, country: app.country }} day={todayUtc()} />
+      <ReportPage app={{ id: app.id, country: app.country }} day={day} />
     </HydrationBoundary>
   );
 }

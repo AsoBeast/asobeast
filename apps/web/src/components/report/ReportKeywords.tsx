@@ -4,6 +4,10 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import type { KeywordMover, RankDistribution } from "@asobeast/shared";
 import { bandSegments } from "@/components/charts/rank-bands";
 import { VisibilityPlot } from "@/components/charts/VisibilityPlot";
+import {
+  failedRead,
+  InlineQueryError,
+} from "@/components/layout/InlineQueryError";
 import { firstRunRows } from "@/components/onboarding/first-run-timeline";
 import { daysPeriod } from "@/components/rankings/mover-change";
 import { MoverList } from "@/components/rankings/MoverList";
@@ -22,7 +26,16 @@ const COLLECTED = ["rankings", "scores"];
 const VISIBILITY_TITLE = `Search visibility, last ${presetDays(REPORT_RANGE)} days`;
 
 function Collecting({ reads }: { reads: ReportReads }) {
-  const { data, dataUpdatedAt } = useQuery(reads.firstRun);
+  const read = useQuery(reads.firstRun);
+  const { data, dataUpdatedAt } = read;
+  if (failedRead(read)) {
+    return (
+      <InlineQueryError
+        message="Could not check whether every keyword is collected."
+        read={read}
+      />
+    );
+  }
   if (!data || data.complete) return null;
   return firstRunRows(data, dataUpdatedAt)
     .filter(
@@ -99,6 +112,8 @@ export function ReportKeywords({
   }
 
   const { up, down } = summary.movers;
+  const climbers = withoutPrivate(up, hidden);
+  const fallers = withoutPrivate(down, hidden);
   return (
     <>
       <Collecting reads={reads} />
@@ -106,18 +121,16 @@ export function ReportKeywords({
         <VisibilityPlot points={visibility.points} label={VISIBILITY_TITLE} />
       </ReportBlock>
       <Bands distribution={summary.rankDistribution} />
-      {up.length + down.length === 0 ? (
-        <ReportNote>{`No keyword moved ${MOVER_PERIOD.span}.`}</ReportNote>
+      {climbers.length + fallers.length === 0 ? (
+        <ReportNote>
+          {up.length + down.length === 0
+            ? `No keyword moved ${MOVER_PERIOD.span}.`
+            : `The keywords that moved most ${MOVER_PERIOD.span} come from your private keyword field.`}
+        </ReportNote>
       ) : (
         <>
-          <Movers
-            title="Biggest climbers"
-            movers={withoutPrivate(up, hidden)}
-          />
-          <Movers
-            title="Biggest fallers"
-            movers={withoutPrivate(down, hidden)}
-          />
+          <Movers title="Biggest climbers" movers={climbers} />
+          <Movers title="Biggest fallers" movers={fallers} />
         </>
       )}
       {popular.total === 0 ? null : (

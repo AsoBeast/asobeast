@@ -11,13 +11,13 @@ import { presetToRange } from "@/lib/ranges";
 
 export const REPORT_RANGE = "30d";
 
-export const reportReads = ({
-  id,
-  country,
-}: Pick<AppDetail, "id" | "country">) => ({
+export const reportReads = (
+  { id, country }: Pick<AppDetail, "id" | "country">,
+  day: string,
+) => ({
   audit: auditOptions(id),
   summary: appSummaryOptions(id, country),
-  visibility: visibilityOptions(id, presetToRange(REPORT_RANGE), country),
+  visibility: visibilityOptions(id, presetToRange(REPORT_RANGE, day), country),
   keywords: keywordsOptions(id, country),
   analysis: competitorAnalysisOptions(id),
   firstRun: firstRunOptions(id),

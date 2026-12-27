@@ -18,7 +18,10 @@ export function ReportPage({
   app: Pick<AppDetail, "id" | "country">;
   day: string;
 }) {
-  const reads = useMemo(() => reportReads({ id, country }), [id, country]);
+  const reads = useMemo(
+    () => reportReads({ id, country }, day),
+    [id, country, day],
+  );
   const waitsFor = useMemo(
     () => Object.values(reads).map(({ queryKey }) => queryKey),
     [reads],

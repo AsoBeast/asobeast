@@ -2,6 +2,7 @@ import {
   isStopword,
   normalizeText,
   tokenize,
+  withoutClaims,
   type AuditFactorResult,
   type AuditRecommendation,
   type TrackedKeywordItem,
@@ -27,16 +28,21 @@ export function fieldKeywords(
   const shown = keywords.filter(
     (keyword) => keyword.active && !inKeywordField(keyword),
   );
+  const shownTexts = new Set(shown.map(({ text }) => normalizeText(text)));
   const shownWords = new Set(shown.flatMap(({ text }) => tokenize(text)));
   const hiddenWords = hidden
     .flatMap(({ text }) => tokenize(text))
     .filter((word) => !shownWords.has(word) && !isStopword(word));
+  const shortened = hidden
+    .map(({ text }) => normalizeText(withoutClaims(text)))
+    .filter((text) => text !== "" && !shownTexts.has(text));
   return {
     total: hidden.filter(({ active }) => active).length,
     ids: new Set(hidden.map(({ keywordId }) => keywordId)),
     terms: [
       ...new Set([
         ...hidden.map(({ text }) => normalizeText(text)),
+        ...shortened,
         ...hiddenWords,
       ]),
     ],
