@@ -48,6 +48,7 @@ import { KeywordsService } from './keywords.service';
 import { SpiderService } from './spider.service';
 import { StoreDeadlineInterceptor } from '../store-providers/store-deadline.interceptor';
 import { QueuesWork } from '../redis/queues-work.decorator';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('keywords')
 @Controller('apps/:id')
@@ -64,6 +65,7 @@ export class KeywordsController {
   ) {}
 
   @Get('keywords')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'List tracked keywords for an app',
     description:
@@ -90,6 +92,7 @@ export class KeywordsController {
   }
 
   @Get('keywords/compare')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Compare keyword positions against competitors',
     description:
@@ -160,6 +163,7 @@ export class KeywordsController {
   }
 
   @Post('keywords')
+  @LoadsKeywords()
   @QueuesWork()
   @ApiOperation({ summary: 'Add manual keywords' })
   add(
@@ -201,6 +205,7 @@ export class KeywordsController {
   }
 
   @Patch('keywords/:keywordId')
+  @LoadsKeywords()
   @QueuesWork()
   @ApiOperation({
     summary: 'Update a tracked keyword active flag or relevance',

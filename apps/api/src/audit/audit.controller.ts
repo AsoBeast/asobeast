@@ -20,6 +20,7 @@ import { AuditAiRunsService } from './audit-ai-runs.service';
 import { AuditService } from './audit.service';
 import { AuditHistoryQueryDto } from './dto/audit-history-query.dto';
 import { QueuesWork } from '../redis/queues-work.decorator';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('audit')
 @Controller('apps/:id/audit')
@@ -30,6 +31,7 @@ export class AuditController {
   ) {}
 
   @Get()
+  @LoadsKeywords()
   @ApiOperation({ summary: 'ASO audit score card for an app' })
   getAudit(@Param('id') id: string): Promise<AppAuditResult> {
     return this.audit.audit(id);

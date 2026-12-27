@@ -43,6 +43,7 @@ import { AddCompetitorDto } from './dto/add-competitor.dto';
 import { DiscoveryQueryDto } from './dto/discovery-query.dto';
 import { StoreDeadlineInterceptor } from '../store-providers/store-deadline.interceptor';
 import { QueuesWork } from '../redis/queues-work.decorator';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 const ANALYSIS_DESCRIPTION = `Metadata of the app and each competitor, the three keyword gap lists (theyRankYouDont, youRankTheyDont, outranked), a position map, where checked is false for an app that has no check of a tracked keyword yet, so its visibility of 0 is not a result, and four lists over the active tracked keywords of every market and the competitors that can be compared: keywordGaps (a competitor ranks within the top ${GAP_TOP} and the app is unranked or below ${GAP_YOU_BELOW}), winnable (a keyword gap where difficulty is below popularity or the best competitor ranks ${WINNABLE_COMPETITOR_FROM} or worse), threats (the app ranks within the top ${GAP_TOP} and a competitor is 1 to ${THREAT_WITHIN} positions below it and rose on its last check, or passed the app in the last ${THREAT_WINDOW_DAYS} days and is still ahead; checks older than yesterday UTC are left out) and lead (the app is ahead of every competitor that ranks). Rows are sorted by opportunity, then popularity. coverage says how many competitors could be compared in each market, so an empty list is not read as winning. Delisted competitors are left out of the four lists. Stored data only; no store request.`;
 
@@ -73,6 +74,7 @@ export class CompetitorsController {
   ) {}
 
   @Get('analysis')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Keyword gap and positioning analysis',
     description: ANALYSIS_DESCRIPTION,
@@ -91,6 +93,7 @@ export class CompetitorsController {
   }
 
   @Get('since-yesterday')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'What competitors did since yesterday',
     description: SINCE_YESTERDAY_DESCRIPTION,
@@ -100,6 +103,7 @@ export class CompetitorsController {
   }
 
   @Get('discovery')
+  @LoadsKeywords()
   @ApiOperation({ summary: 'Untracked apps recurring in your keyword results' })
   discovery(
     @Param('id') id: string,

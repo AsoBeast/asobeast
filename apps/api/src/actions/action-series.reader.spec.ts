@@ -1,4 +1,5 @@
 import { ActionItem, ActionRule, MetadataField } from '@asobeast/shared';
+import { freeTurns } from '../keyword-load/keyword-turns.fixture';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActionSeriesReader } from './action-series.reader';
 import { conversionPercent } from './action-trend';
@@ -70,10 +71,12 @@ const read = async (
   subject: ActionItem,
   prisma: ReturnType<typeof buildPrisma> = buildPrisma(),
 ) => {
+  const { during, turns } = freeTurns();
   const trend = await new ActionSeriesReader(
     prisma as unknown as PrismaService,
+    turns,
   ).read(subject, TODAY);
-  return { prisma, trend };
+  return { prisma, trend, during };
 };
 
 describe('ActionSeriesReader', () => {
@@ -176,6 +179,14 @@ describe('ActionSeriesReader', () => {
     );
     expect(trend?.metric).toBe('visibility');
     expect(calls(prisma)).toBe(1);
+  });
+
+  it('takes a turn only to read the whole list of the app', async () => {
+    const market = await read(item('market.improve_country'));
+    const keyword = await read(item('keyword.defend'));
+
+    expect(market.during.mock.calls.map(([appId]) => appId)).toEqual(['app_1']);
+    expect(keyword.during).not.toHaveBeenCalled();
   });
 
   it('reads the visibility rankings from the day before the window', async () => {
@@ -548,7 +559,10 @@ describe('ActionSeriesReader conversion', () => {
     };
     return {
       prisma,
-      reader: new ActionSeriesReader(prisma as unknown as PrismaService),
+      reader: new ActionSeriesReader(
+        prisma as unknown as PrismaService,
+        freeTurns().turns,
+      ),
     };
   };
 

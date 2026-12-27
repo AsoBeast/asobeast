@@ -4,11 +4,14 @@ import { aiCompletion } from '../ai/ai-completion.fixture';
 import { buildAi } from '../ai/ai-gateway.fixture';
 import { AiGateway } from '../ai/ai-gateway.service';
 import { AiStructuredRequest } from '../ai/openai.client';
+import { freeTurns } from '../keyword-load/keyword-turns.fixture';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MetadataAssistantService } from './metadata-assistant.service';
 import { SYSTEM_PROMPT } from './metadata-drafts';
 import { MetadataService } from './metadata.service';
+
+const { during, turns } = freeTurns();
 
 const gateway = (ai: ReturnType<typeof buildAi>) => ai as unknown as AiGateway;
 
@@ -63,6 +66,7 @@ const appStoreService = (
       ),
     } as unknown as KeywordsService,
     { audit } as unknown as MetadataService,
+    turns,
   );
 
 describe('MetadataAssistantService', () => {
@@ -70,6 +74,7 @@ describe('MetadataAssistantService', () => {
     {} as unknown as PrismaService,
     {} as unknown as KeywordsService,
     {} as unknown as MetadataService,
+    turns,
   ] as const;
 
   it('reports unconfigured and rejects generate without a client', async () => {
@@ -103,6 +108,7 @@ describe('MetadataAssistantService', () => {
       { app: { findFirst } } as unknown as PrismaService,
       { keywordCountries } as unknown as KeywordsService,
       { audit } as unknown as MetadataService,
+      turns,
     );
 
     await expect(
@@ -155,6 +161,7 @@ describe('MetadataAssistantService', () => {
       {
         audit: jest.fn().mockResolvedValue({ fields: [], coverage: [] }),
       } as unknown as MetadataService,
+      turns,
     );
 
     await expect(
@@ -184,6 +191,25 @@ describe('MetadataAssistantService', () => {
     expect(request.content.map((part) => part.type)).toEqual(['text']);
     expect(request.schema.name).toEqual(expect.any(String));
     expect(request.background).toBeUndefined();
+  });
+
+  it('gives its turn back before the model answers', async () => {
+    const steps: string[] = [];
+    during.mockImplementationOnce(async (appId, load) => {
+      const loaded = await load();
+      steps.push(`read ${appId}`);
+      return loaded;
+    });
+    const spend = jest.fn(() => {
+      steps.push('asked the model');
+      return Promise.reject(new Error('stop'));
+    });
+
+    await expect(
+      appStoreService(spend).generate('app-1', {}, 'usr_1'),
+    ).rejects.toThrow('stop');
+
+    expect(steps).toEqual(['read app-1', 'asked the model']);
   });
 
   it('drafts from the coverage of the home listing only', async () => {

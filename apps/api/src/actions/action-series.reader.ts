@@ -7,6 +7,7 @@ import {
   trackedRows,
   TrackedRow,
 } from '../analytics/analytics.support';
+import { KeywordTurns } from '../keyword-load/keyword-turns.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadOwnNames } from '../metadata/own-names';
 import { normalizeDiscriminator } from './action-fingerprint';
@@ -102,7 +103,10 @@ function judgedRubric(
 
 @Injectable()
 export class ActionSeriesReader {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly turns: KeywordTurns,
+  ) {}
 
   async read(item: ActionItem, today: Date): Promise<ActionTrend | null> {
     const subject = await this.subjectOf(item);
@@ -182,7 +186,9 @@ export class ActionSeriesReader {
     { from, to }: TrendWindow,
   ): Promise<SeriesBody> {
     const scope = { appId: item.scope.appId, country: item.scope.country };
-    const rows = await trackedRows(this.prisma, scope, addDays(from, -1), to);
+    const rows = await this.turns.during(scope.appId, () =>
+      trackedRows(this.prisma, scope, addDays(from, -1), to),
+    );
     return {
       depth: null,
       points: dailyPoints(

@@ -5,6 +5,7 @@ import { RankingHistoryQueryDto } from './dto/ranking-history-query.dto';
 import { SerpMoversQueryDto } from './dto/serp-movers-query.dto';
 import { RankingsService } from './rankings.service';
 import { SerpService } from './serp.service';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('rankings')
 @Controller('apps')
@@ -15,6 +16,7 @@ export class RankingsController {
   ) {}
 
   @Get(':id/rankings')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Ranking history series for an app',
     description:
@@ -28,6 +30,7 @@ export class RankingsController {
   }
 
   @Get(':id/serp-movers')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Apps that broke into the top 10 for tracked keywords',
   })
