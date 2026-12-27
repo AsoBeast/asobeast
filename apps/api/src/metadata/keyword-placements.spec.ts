@@ -1295,4 +1295,88 @@ describe('marketPlacements', () => {
       placements.get(weak.keywordId)?.map((placement) => placement.field),
     ).toEqual(['title', 'shortDescription']);
   });
+
+  describe('the other tracked keywords', () => {
+    const listing = texts({
+      title: 'Habit Diary',
+      subtitle: 'Daily streaks',
+      summary: 'Daily streaks',
+      description: 'Build a routine.',
+    });
+    const placementsWith = (
+      store: Store,
+      keywords: readonly string[],
+      competitorNames: readonly string[] = [],
+    ) => {
+      const audit = inputs(store, listing, {
+        active: keywords.map((text) => tracked(text)),
+        competitorNames,
+        sources: sourcesOf(
+          listing,
+          [{ localization: 'en-US', phrases: ['routine'] }],
+          ['en-US'],
+        ),
+      });
+      return marketPlacements(audit, buildListingAudit(audit), audit.active);
+    };
+
+    const readsOf = (text: string, work: () => void): number => {
+      const normalize = jest.spyOn(String.prototype, 'normalize');
+      try {
+        work();
+        return normalize.mock.contexts.filter(
+          (context) => String(context) === text,
+        ).length;
+      } finally {
+        normalize.mockRestore();
+      }
+    };
+
+    it.each([Store.APP_STORE, Store.GOOGLE_PLAY])(
+      '%s: a longer list reads each keyword no more often',
+      (store) => {
+        const readsIn = (others: number): number =>
+          readsOf('habit streaks', () =>
+            placementsWith(store, [
+              'habit streaks',
+              ...Array.from({ length: others }, (_, index) => `goal ${index}`),
+            ]),
+          );
+
+        expect(readsIn(5)).toBeGreaterThan(0);
+        expect(readsIn(50)).toBe(readsIn(5));
+      },
+    );
+
+    it('App Store: a longer list reads the description no more often', () => {
+      const readsIn = (others: number): number =>
+        readsOf('Build a routine.', () =>
+          placementsWith(
+            Store.APP_STORE,
+            Array.from({ length: others }, (_, index) => `goal ${index}`),
+          ),
+        );
+
+      expect(readsIn(5)).toBeGreaterThan(0);
+      expect(readsIn(50)).toBe(readsIn(5));
+    });
+
+    it('App Store: a tracked competitor name may go into the keyword field', () => {
+      const placements = placementsWith(
+        Store.APP_STORE,
+        ['moodnotes'],
+        ['Moodnotes'],
+      ).get('kw_moodnotes_us')!;
+
+      expect(inField(placements, 'keywordField').blockedBy).toEqual([]);
+    });
+
+    it('Play: a phrase that repeats a title word may go into the short description', () => {
+      const placements = placementsWith(Store.GOOGLE_PLAY, [
+        'habit planner',
+      ]).get('kw_habit planner_us')!;
+
+      expect(inField(placements, 'shortDescription').blockedBy).toEqual([]);
+    });
+  });
 });
