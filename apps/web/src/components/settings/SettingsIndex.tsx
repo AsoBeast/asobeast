@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { accountPlanOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { useSettingsArrival } from "./settings-arrival";
 
 export const SETTINGS_SECTIONS = {
   plan: "Plan",
@@ -122,7 +121,6 @@ export function SettingsIndex({
         (id !== "plan" || plan?.billing === true) &&
         (id !== "daily-capacity" || operator),
     );
-  useSettingsArrival(() => hashSection(ids)?.anchor);
   const inView = useSectionInView(ids) ?? ids[0];
 
   return (

@@ -202,7 +202,11 @@ export function AiAnalysisPanel({
   useRunTransitions(appId, audit);
 
   return (
-    <section id="ai-analysis" aria-labelledby="ai-analysis-heading">
+    <section
+      id="ai-analysis"
+      aria-labelledby="ai-analysis-heading"
+      className="scroll-mt-20"
+    >
       <Card className="gap-0 pb-0">
         <AnalysisHeader state={state} heading={heading} />
         <CardContent className="flex flex-col gap-3 py-4">

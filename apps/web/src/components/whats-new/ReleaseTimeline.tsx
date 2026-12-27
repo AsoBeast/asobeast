@@ -24,11 +24,6 @@ function useArrival(newest: string | null): Arrival | null {
     if (arrival !== null && newest !== null) markSeen(newest);
   }, [arrival, newest, markSeen]);
 
-  useEffect(() => {
-    if (arrival?.linked)
-      document.getElementById(arrival.linked)?.scrollIntoView();
-  }, [arrival?.linked]);
-
   return arrival;
 }
 
