@@ -321,17 +321,19 @@ describe("a fix that quotes a part of a private keyword", () => {
       label: `Add ${words} to your subtitle`,
       fix: "The subtitle is indexed right after the title.",
     });
-  const prints = (
-    words: string,
+  const printedText = (
+    from: AuditRecommendation,
     shown: string[],
     hidden: string,
-    from = advice(words),
-  ) =>
-    printedFix(
+  ) => {
+    const { label, fix: advised } = printedFix(
       from,
       factors,
       fieldKeywords([...shown.map((text) => keyword(text)), inField(hidden)]),
-    ).label === from.label;
+    );
+    return { label, fix: advised };
+  };
+  const WITHHELD = { label: "Keyword field", fix: undefined };
 
   it.each([
     ["“habit tracker”", ["habit app", "mood tracker"], "best habit tracker"],
@@ -345,7 +347,7 @@ describe("a fix that quotes a part of a private keyword", () => {
   ])(
     "never prints %s when no listed keyword holds it",
     (words, shown, hidden) => {
-      expect(prints(words, shown, hidden)).toBe(false);
+      expect(printedText(advice(words), shown, hidden)).toEqual(WITHHELD);
     },
   );
 
@@ -355,7 +357,11 @@ describe("a fix that quotes a part of a private keyword", () => {
     ["“editor”", ["video editor"], "photo editor app"],
     ["“sleep sounds”", ["habit tracker"], "photo editor app"],
   ])("prints %s when it gives nothing away", (words, shown, hidden) => {
-    expect(prints(words, shown, hidden)).toBe(true);
+    const { label, fix: advised } = advice(words);
+    expect(printedText(advice(words), shown, hidden)).toEqual({
+      label,
+      fix: advised,
+    });
   });
 
   it("reads the words of the advice too", () => {
@@ -365,12 +371,11 @@ describe("a fix that quotes a part of a private keyword", () => {
     });
 
     expect(
-      prints(
-        "",
+      printedText(
+        quotedBelow,
         ["photo filters", "video editor"],
         "photo editor app",
-        quotedBelow,
       ),
-    ).toBe(false);
+    ).toEqual(WITHHELD);
   });
 });
