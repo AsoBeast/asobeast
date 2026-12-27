@@ -3624,14 +3624,6 @@ const routes: Route[] = [
     "POST",
     /^\/admin\/ai\/test$/,
     (req) => {
-      if (hasCookie(req, "e2e_ai_test_fail", "1")) {
-        return {
-          ok: false,
-          provider: "openai",
-          model: "gpt-4o-mini",
-          error: "OpenAI rejected the API key. Check OPENAI_API_KEY.",
-        };
-      }
       const state = hasCookie(req, "e2e_ai_env_locked", "1")
         ? { provider: "openai" as const, model: "gpt-4o", configured: true }
         : adminAiStateFor(req);
