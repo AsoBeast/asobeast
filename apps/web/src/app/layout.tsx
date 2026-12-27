@@ -7,8 +7,10 @@ import { Providers } from "./providers";
 import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import { CheckoutReturn } from "@/components/billing/CheckoutReturn";
+import { SectionArrival } from "@/components/layout/SectionArrival";
 import { ViewerZoneCookie } from "@/components/layout/ViewerZoneCookie";
 import { MessageErrorReporter } from "@/components/i18n/MessageErrorReporter";
+import { EARLY_SCROLL_RECORD } from "@/lib/early-scroll";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
@@ -59,6 +61,7 @@ export default async function RootLayout({
     <html lang={locale} suppressHydrationWarning className="h-full antialiased">
       <head>
         <script dangerouslySetInnerHTML={{ __html: STREAMING_SEGMENT_GUARD }} />
+        <script dangerouslySetInnerHTML={{ __html: EARLY_SCROLL_RECORD }} />
       </head>
       <body className="min-h-full font-sans">
         <a
@@ -78,6 +81,7 @@ export default async function RootLayout({
                 <StoredTimeProvider>
                   <CheckoutReturn />
                   <ViewerZoneCookie />
+                  <SectionArrival />
                   {children}
                   <Toaster />
                 </StoredTimeProvider>

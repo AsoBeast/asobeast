@@ -35,7 +35,9 @@ export function AuditFactors({
               className={cn(PANEL_HEADER, "border-b border-border pb-3")}
             >
               <CardTitle asChild>
-                <h2 id={`factors-${section.id}`}>{section.label}</h2>
+                <h2 id={`factors-${section.id}`} className="scroll-mt-20">
+                  {section.label}
+                </h2>
               </CardTitle>
               <CardAction className={cn(PANEL_COUNT, "numeric")}>
                 {scoredCount(section)}

@@ -7,7 +7,10 @@ const WEBKIT_SPECS = [
   "**/share-card-engine.spec.ts",
   "**/viewer-time-zone.spec.ts",
 ];
-const ANY_ENGINE_SPECS = ["**/report-print.spec.ts"];
+const ANY_ENGINE_SPECS = [
+  "**/report-print.spec.ts",
+  "**/section-links.spec.ts",
+];
 const ACTION_STATE_SPECS = [
   "actions",
   "actions-queue",
