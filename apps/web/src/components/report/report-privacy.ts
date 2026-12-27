@@ -2,7 +2,6 @@ import {
   isStopword,
   normalizeText,
   tokenize,
-  withoutClaims,
   type AuditFactorResult,
   type AuditRecommendation,
   type TrackedKeywordItem,
@@ -19,7 +18,18 @@ export interface FieldKeywords {
   total: number;
   ids: ReadonlySet<string>;
   terms: readonly string[];
+  givesAway: (words: readonly string[]) => boolean;
 }
+
+const wordSets = (
+  keywords: readonly TrackedKeywordItem[],
+): ReadonlySet<string>[] => keywords.map(({ text }) => new Set(tokenize(text)));
+
+const heldByOne = (
+  words: readonly string[],
+  keywords: readonly ReadonlySet<string>[],
+): boolean =>
+  keywords.some((keyword) => words.every((word) => keyword.has(word)));
 
 export function fieldKeywords(
   keywords: readonly TrackedKeywordItem[],
@@ -28,24 +38,25 @@ export function fieldKeywords(
   const shown = keywords.filter(
     (keyword) => keyword.active && !inKeywordField(keyword),
   );
-  const shownTexts = new Set(shown.map(({ text }) => normalizeText(text)));
   const shownWords = new Set(shown.flatMap(({ text }) => tokenize(text)));
   const hiddenWords = hidden
     .flatMap(({ text }) => tokenize(text))
     .filter((word) => !shownWords.has(word) && !isStopword(word));
-  const shortened = hidden
-    .map(({ text }) => normalizeText(withoutClaims(text)))
-    .filter((text) => text !== "" && !shownTexts.has(text));
+  const hiddenSets = wordSets(hidden);
+  const shownSets = wordSets(shown);
   return {
     total: hidden.filter(({ active }) => active).length,
     ids: new Set(hidden.map(({ keywordId }) => keywordId)),
     terms: [
       ...new Set([
         ...hidden.map(({ text }) => normalizeText(text)),
-        ...shortened,
         ...hiddenWords,
       ]),
     ],
+    givesAway: (words) =>
+      words.length > 0 &&
+      heldByOne(words, hiddenSets) &&
+      !heldByOne(words, shownSets),
   };
 }
 
@@ -54,12 +65,22 @@ export const withoutPrivate = <T extends { keywordId: string }>(
   { ids }: FieldKeywords,
 ): T[] => rows.filter(({ keywordId }) => !ids.has(keywordId));
 
+const QUOTED = /[\u201c"]([^\u201c\u201d"]+)[\u201d"]/g;
+
+const quotedIn = (text: string): string[][] =>
+  [...text.matchAll(QUOTED)].map(([, quoted]) => tokenize(quoted));
+
 function quotesPrivate(
   { label, fix = "" }: PrintedFix,
-  { terms }: FieldKeywords,
+  { terms, givesAway }: FieldKeywords,
 ): boolean {
   const words = ` ${normalizeText(`${label} ${fix}`)} `;
-  return terms.some((term) => words.includes(` ${term} `));
+  return (
+    terms.some((term) => words.includes(` ${term} `)) ||
+    [label, fix]
+      .map(quotedIn)
+      .some((quotes) => [...quotes, quotes.flat()].some(givesAway))
+  );
 }
 
 export type PrintedFix = Pick<
