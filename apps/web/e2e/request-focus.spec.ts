@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
 import type {
   ActionListResult,
@@ -3538,4 +3539,35 @@ test.describe("the time settings keep focus", () => {
 
     await expectFocusKeptWhileHeld(clock, held);
   });
+});
+
+test.describe("admin AI settings keep focus", () => {
+  test.beforeEach(({ context }) =>
+    seedCookie(context, "e2e_ai_session", randomUUID()),
+  );
+
+  for (const [label, name, path, method] of [
+    [
+      "Save settings",
+      /^(Save settings|Saving\.\.\.)$/,
+      /\/api\/backend\/admin\/ai$/,
+      "PUT",
+    ],
+    [
+      "Test connection",
+      /^(Test connection|Testing\.\.\.)$/,
+      /\/api\/backend\/admin\/ai\/test$/,
+      "POST",
+    ],
+  ] as const) {
+    test(`${label} keeps focus while its request runs`, async ({ page }) => {
+      const held = await holdRequest(page, path, method);
+      await page.goto("/admin/ai");
+      const control = page.getByRole("button", { name });
+
+      await pressFromKeyboard(control);
+
+      await expectFocusKeptWhileHeld(control, held);
+    });
+  }
 });
