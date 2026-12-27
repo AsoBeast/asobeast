@@ -413,18 +413,25 @@ export function AdminAiSettings() {
       void queryClient.invalidateQueries({
         queryKey: aiStatusOptions.queryKey,
       });
+      const nextBaseUrl = saved.baseUrl ?? "";
+      const baseUrlChangedOnServer =
+        !sent.baseUrlDirty && nextBaseUrl !== sent.baseUrl;
+      const hadKeyDraft = (apiKeyRef.current?.value ?? "").length > 0;
       setBaseUrl((current) =>
-        !sent.baseUrlDirty && current === sent.baseUrl
-          ? (saved.baseUrl ?? "")
-          : current,
+        !sent.baseUrlDirty && current === sent.baseUrl ? nextBaseUrl : current,
       );
+      if (baseUrlChangedOnServer) setApiKey("");
       setModel((current) =>
         !sent.modelDirty && current === sent.model
           ? (saved.model ?? "")
           : current,
       );
       setSaveError(null);
-      setSaveNotice("Stored API key cleared.");
+      setSaveNotice(
+        baseUrlChangedOnServer && hadKeyDraft
+          ? "Stored API key cleared. The base URL changed on the server, so the API key draft was cleared."
+          : "Stored API key cleared.",
+      );
       invalidateTest();
       if (shouldRestoreFocus) apiKeyRef.current?.focus();
     },
