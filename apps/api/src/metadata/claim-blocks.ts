@@ -56,9 +56,9 @@ const writesPrice = ({
 
 const writesUnprovableClaim = (subject: ClaimSubject): boolean =>
   RANK_CLAIM_FREE_FIELDS.has(subject.field) &&
-  unprovableClaims(subject.keyword, subject.ownNames).some((term) =>
-    completesTerm(subject, term),
-  );
+  [subject.keyword, subject.words]
+    .flatMap((text) => unprovableClaims(text, subject.ownNames))
+    .some((term) => completesTerm(subject, term));
 
 const writesUnconfirmedNoAds = ({
   field,

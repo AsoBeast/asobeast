@@ -314,10 +314,14 @@ describe('keywordPlacements', () => {
       expect(titled('Daily number')).toEqual(['policy-term']);
     });
 
-    it('never blocks the word of a fixed phrase', () => {
-      const quiz = texts({ title: 'Friend Quiz', subtitle: 'Fun for groups' });
+    it('blocks the word of a fixed phrase only where it would stand alone', () => {
+      const apart = texts({ title: 'Friend Quiz', subtitle: 'Fun for groups' });
+      const whole = texts({ title: 'Quiz', subtitle: 'Fun for groups' });
 
-      expect(blocksFor('best friend quiz', 'subtitle', quiz)).toEqual([]);
+      expect(blocksFor('best friend quiz', 'subtitle', apart)).toEqual([
+        'policy-term',
+      ]);
+      expect(blocksFor('best friend quiz', 'subtitle', whole)).toEqual([]);
     });
 
     it('never blocks the other words of a claim the listing already makes', () => {
@@ -327,7 +331,7 @@ describe('keywordPlacements', () => {
     });
   });
 
-  it.each(['no 1 vpn', 'number 1 vpn', 'vpn no. 1'])(
+  it.each(['no 1 vpn', 'number 1 vpn', 'vpn no. 1', 'no1 vpn'])(
     'Play: the rank claim in %s goes into the full description only',
     (keyword) => {
       const placements = placementsOf(
