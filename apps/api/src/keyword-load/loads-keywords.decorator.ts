@@ -2,4 +2,7 @@ import { SetMetadata } from '@nestjs/common';
 
 export const LOADS_KEYWORDS_KEY = 'keywords:load';
 
-export const LoadsKeywords = () => SetMetadata(LOADS_KEYWORDS_KEY, true);
+export type AppNamedIn = 'path' | 'query';
+
+export const LoadsKeywords = (appNamedIn: AppNamedIn = 'path') =>
+  SetMetadata(LOADS_KEYWORDS_KEY, appNamedIn);

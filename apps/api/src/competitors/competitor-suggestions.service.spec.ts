@@ -35,14 +35,46 @@ describe('CompetitorSuggestionsService', () => {
         discovery: jest.fn().mockResolvedValue({ windowDays: 30, items: [] }),
       } as unknown as CompetitorsService,
       {} as unknown as StoreProviderRegistry,
-      {
-        whenFree: jest.fn((_reach: unknown, work: () => unknown) => work()),
-      } as unknown as ProxyEgress,
+      {} as unknown as ProxyEgress,
       turns,
     );
 
     await expect(service.suggest('app-1', spend)).rejects.toThrow('stop');
 
     expect(steps).toEqual(['read app-1', 'asked the store']);
+  });
+
+  it('reads everything it needs of its own before it spends a lookup', async () => {
+    const { turns } = freeTurns();
+    const spend = jest.fn().mockResolvedValue(undefined);
+    const app = {
+      id: 'app-1',
+      store: 'GOOGLE_PLAY',
+      storeAppId: 'com.acme.notes',
+      country: 'us',
+      defaultLocalization: null,
+      competitors: [],
+    };
+    const service = new CompetitorSuggestionsService(
+      {
+        app: { findFirst: jest.fn().mockResolvedValue(app) },
+        appSnapshot: {
+          findFirst: jest.fn().mockRejectedValue(new Error('database gone')),
+          findMany: jest.fn().mockRejectedValue(new Error('database gone')),
+        },
+      } as unknown as PrismaService,
+      {
+        discovery: jest.fn().mockResolvedValue({ windowDays: 30, items: [] }),
+      } as unknown as CompetitorsService,
+      {} as unknown as StoreProviderRegistry,
+      { through: jest.fn().mockResolvedValue([]) } as unknown as ProxyEgress,
+      turns,
+    );
+
+    await expect(service.suggest('app-1', spend)).rejects.toThrow(
+      'database gone',
+    );
+
+    expect(spend).not.toHaveBeenCalled();
   });
 });

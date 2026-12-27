@@ -41,7 +41,7 @@ export class PortfolioController {
   }
 
   @Get('history')
-  @LoadsKeywords()
+  @LoadsKeywords('query')
   @ApiOperation({
     summary: 'Daily workspace figures for the dashboard charts',
     description:

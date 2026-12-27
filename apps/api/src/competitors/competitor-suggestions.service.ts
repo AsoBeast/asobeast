@@ -51,6 +51,7 @@ export class CompetitorSuggestionsService {
     const serp = await this.turns.during(appId, () =>
       this.competitors.discovery(appId, { days: DISCOVERY_WINDOW_DAYS }),
     );
+    const topic = await this.topicOf(app);
     const similar = await this.similarApps(app, spend);
     const shown = new Set([
       ...exclude,
@@ -65,7 +66,7 @@ export class CompetitorSuggestionsService {
       similar: similar ? 'ok' : 'unavailable',
       items: mergeSuggestions(
         withSimilarIcons(serp.items, similar ?? []),
-        await this.onTopic(app, unshown),
+        topic ? closestSimilar(topic, unshown) : unshown,
         exclude,
       ),
     };
@@ -89,13 +90,10 @@ export class CompetitorSuggestionsService {
     return app;
   }
 
-  private async onTopic(
-    app: PrimaryApp,
-    similar: SearchItem[],
-  ): Promise<SearchItem[]> {
-    if (app.store !== Store.GOOGLE_PLAY) return similar;
+  private async topicOf(app: PrimaryApp) {
+    if (app.store !== Store.GOOGLE_PLAY) return null;
     const home = (await listingTexts(this.prisma, app)).at(-1);
-    return closestSimilar(home ? listingTerms(home) : [], similar);
+    return home ? listingTerms(home) : [];
   }
 
   private async similarApps(

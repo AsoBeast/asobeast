@@ -81,6 +81,12 @@ describe('KeywordLoadInterceptor', () => {
       return load('workspace');
     }
 
+    @Get('history')
+    @LoadsKeywords('query')
+    history() {
+      return load('workspace');
+    }
+
     @Get('apps/:id/missing')
     @LoadsKeywords()
     missing() {
@@ -180,16 +186,28 @@ describe('KeywordLoadInterceptor', () => {
   ])('weighs a route narrowed by %s', async (query, appId) => {
     letGo();
 
-    expect(await statusOf(`/portfolio${query}`)).toBe(200);
+    expect(await statusOf(`/history${query}`)).toBe(200);
     expect(count).toHaveBeenCalledWith({ where: { appId } });
   });
 
   it('leaves an app of the query no database can store to its handler', async () => {
     letGo();
 
-    expect(await statusOf('/portfolio?appId=a%00b')).toBe(200);
+    expect(await statusOf('/history?appId=a%00b')).toBe(200);
     expect(count).not.toHaveBeenCalled();
   });
+
+  it.each(['/portfolio?appId=small', '/apps/large/list?appId=small'])(
+    'counts the whole list of a route that ignores the query: %s',
+    async (path) => {
+      letGo();
+
+      expect(await statusOf(path)).toBe(200);
+      expect(count).toHaveBeenCalledWith({
+        where: { appId: path.startsWith('/apps') ? 'large' : undefined },
+      });
+    },
+  );
 
   it('gives the turn back when the handler fails', async () => {
     letGo();
