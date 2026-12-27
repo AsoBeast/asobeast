@@ -74,10 +74,10 @@ const NO_ADS_TERMS: readonly string[] = [
 const UNSPACED_NO_ADS =
   /広告(?:なし|無し|ナシ)|[无免]广告|[無免]廣告|没有广告|沒有廣告|광고\s?없|ไม่มีโฆษณา/u;
 
-const AD_TOOLS = /\bno ads? (?:block|track)\p{L}*/gu;
+const AD_TOOLS = /\bno ads? (?:blockers?|blocking|trackers?|tracking)\b/g;
 const ADS_FREE = /\bads ?free\b/;
 const ABOUT_ADS =
-  /\b(?:block|blocks|blocker|blocking|remove|removes|remover|skip|stop|hide|google|facebook|instagram|tiktok)\b/;
+  /\b(?:blocks? ads|blocker|blocking|remove|removes|remover|skip|stop|hide|google|facebook|instagram|tiktok|youtube)\b/;
 
 export function promisesNoAds(text: string): boolean {
   const written = ` ${searchKey(text).replace(ARABIC_DECORATION, '').replace(AD_TOOLS, '')} `;

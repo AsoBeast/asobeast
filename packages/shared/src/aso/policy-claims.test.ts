@@ -302,6 +302,8 @@ describe('unprovableClaims', () => {
     'new recipes',
     'bestiary',
     'number 1 to 10 for kids',
+    'number 1 10 kids',
+    'number 1-10 kids',
     'number 10 puzzle',
     'casino 1',
   ])('finds none in "%s"', (keyword) => {

@@ -269,7 +269,7 @@ const UNPROVABLE_TERMS: ReadonlySet<string> = new Set([
 ]);
 
 const RANKED_FIRST =
-  /(?<![\p{L}\p{N}])(?:number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d)/iu;
+  /(?<![\p{L}\p{N}])(?:number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013|\s)\s*\d)/iu;
 
 const firstPlaceClaims = (keyword: string): string[] => {
   const claim = RANKED_FIRST.exec(keyword)?.[0];
