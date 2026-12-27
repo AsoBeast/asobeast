@@ -10,6 +10,7 @@ export type ScoredPoint = AuditScorePoint & { overall: number };
 export interface CurrentScore {
   overall: number | null;
   generatedAt: string;
+  rubricVersion?: string;
 }
 
 export function scoredPoints(points: AuditScorePoint[]): ScoredPoint[] {
@@ -27,7 +28,9 @@ export function weekChange(
   const newest = utcDay(current.generatedAt) - CHANGE_WINDOW_DAYS * DAY_MS;
   const oldest = newest - BASELINE_SLACK_DAYS * DAY_MS;
   const baseline = scoredPoints(points).findLast(
-    (point) => Date.parse(point.date) <= newest,
+    (point) =>
+      point.rubricVersion === current.rubricVersion &&
+      Date.parse(point.date) <= newest,
   );
   if (!baseline || Date.parse(baseline.date) < oldest) return null;
   return Math.round(current.overall) - Math.round(baseline.overall);

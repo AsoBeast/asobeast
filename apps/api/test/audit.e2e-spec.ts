@@ -380,7 +380,7 @@ describe('AuditController (e2e)', () => {
     const response = await api.get(`/apps/${id}/audit`).expect(200);
     const result = response.body as AppAuditResult;
 
-    expect(result.rubricVersion).toBe('v3');
+    expect(result.rubricVersion).toBe('v4');
     expect(result.grade).not.toBeNull();
     expect(result.confidence).toBeGreaterThan(0);
     expect(result.confidence).toBeLessThanOrEqual(1);
@@ -995,7 +995,7 @@ describe('AuditController (e2e)', () => {
 
     const rows = await prisma.auditScore.findMany({ where: { appId: id } });
     expect(rows).toHaveLength(1);
-    expect(rows[0].rubricVersion).toBe('v3');
+    expect(rows[0].rubricVersion).toBe('v4');
   });
 
   it('returns 404 when running the AI audit for an unknown app', async () => {
@@ -1086,7 +1086,7 @@ describe('AuditController (e2e)', () => {
     expect(rows[0].coveredWeight).toBeGreaterThan(0);
     expect(rows[0].totalWeight).toBe(110);
     expect(Array.isArray(rows[0].factors)).toBe(true);
-    expect(rows[0].rubricVersion).toBe('v3');
+    expect(rows[0].rubricVersion).toBe('v4');
     expect(rows[0].confidence).toBeGreaterThan(0);
   });
 

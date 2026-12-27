@@ -41,6 +41,7 @@ import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 import { momentPart, type MomentPart } from "@/lib/moment-phrase";
 import {
   ACTION_RULE_LABEL,
+  measuredDays,
   percent,
   searchedDepth,
   reportedSince,
@@ -107,7 +108,7 @@ const dayFact = (label: string, value: string): EvidenceFact => ({
 });
 
 const optionalDays = (value: number | null): string =>
-  value === null ? "—" : `${formatMeasure(value)} days`;
+  value === null ? "—" : measuredDays(value);
 
 const capitalized = (text: string): string =>
   text.charAt(0).toUpperCase() + text.slice(1);

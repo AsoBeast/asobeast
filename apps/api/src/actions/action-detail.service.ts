@@ -1,11 +1,24 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { ActionDetail } from '@asobeast/shared';
+import {
+  ActionDetail,
+  ActionItem,
+  ActionOutcome,
+  ActionTrend,
+} from '@asobeast/shared';
 import { utcToday } from '../analytics/analytics.support';
 import { PrismaService } from '../prisma/prisma.service';
 import { EVENT_SELECT, toActionEventItem } from './action-events';
-import { measureOutcome } from './action-outcome';
+import { losesItsBaseline, measureOutcome } from './action-outcome';
 import { ActionSeriesReader } from './action-series.reader';
 import { ROW_SELECT, toActionItem } from './actions.mapper';
+
+function outcomeOf(item: ActionItem, trend: ActionTrend): ActionOutcome | null {
+  if (item.status !== 'DONE' || !item.closedAt) return null;
+  const closedAt = new Date(item.closedAt);
+  return losesItsBaseline(trend, closedAt)
+    ? null
+    : measureOutcome(trend, closedAt);
+}
 
 @Injectable()
 export class ActionDetailService {
@@ -42,10 +55,7 @@ export class ActionDetailService {
         return [item];
       }),
       trend,
-      outcome:
-        trend && item.status === 'DONE' && item.closedAt
-          ? measureOutcome(trend, new Date(item.closedAt))
-          : null,
+      outcome: trend && outcomeOf(item, trend),
     };
   }
 }

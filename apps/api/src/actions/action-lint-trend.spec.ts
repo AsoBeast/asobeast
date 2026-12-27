@@ -195,7 +195,7 @@ describe('lintErrorCount against the audit', () => {
 describe('lintErrorPoints', () => {
   it('draws one point per captured day from the last capture of that day', () => {
     const points = lintErrorPoints(
-      { store: 'APP_STORE', field: 'title', ownNames: [] },
+      { store: 'APP_STORE', field: 'title', ownNames: [], languages: [] },
       [
         snapshot({
           capturedAt: day(2),
@@ -220,7 +220,7 @@ describe('lintErrorPoints', () => {
 
   it('draws nothing checked for a field the store does not have', () => {
     const points = lintErrorPoints(
-      { store: 'GOOGLE_PLAY', field: 'subtitle', ownNames: [] },
+      { store: 'GOOGLE_PLAY', field: 'subtitle', ownNames: [], languages: [] },
       [snapshot()],
       {
         from: day(1),
@@ -229,5 +229,27 @@ describe('lintErrorPoints', () => {
     );
 
     expect(points.every((point) => !point.checked)).toBe(true);
+  });
+});
+
+describe('lintErrorPoints in another language', () => {
+  it('counts the errors the audit of that market counts', () => {
+    const points = lintErrorPoints(
+      {
+        store: 'APP_STORE',
+        field: 'subtitle',
+        ownNames: [],
+        languages: ['pt'],
+      },
+      [
+        snapshot({
+          title: 'Treino em Casa',
+          subtitle: 'Fique em forma na sua casa',
+        }),
+      ],
+      { from: TODAY, to: TODAY },
+    );
+
+    expect(points).toEqual([{ date: '2026-07-30', checked: true, value: 1 }]);
   });
 });

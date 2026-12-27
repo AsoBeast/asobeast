@@ -38,7 +38,7 @@ export const TREND_METRIC_LABEL: Record<ActionTrendMetric, string> = {
   rating: "Average review score",
   updateAge: "Days since update",
   conversion: "Conversion",
-  lintErrors: "Store rule problems",
+  lintErrors: "Listing text problems",
 };
 
 function domainFor(

@@ -2,8 +2,10 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { QuotaService } from '../auth/quota.service';
+import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
+import { SECRET_BOX } from '../store-connect/secret-box.provider';
 import { stubAiClient } from './ai-client.fixture';
 import { AiGateway } from './ai-gateway.service';
 import { AiModule } from './ai.module';
@@ -20,11 +22,33 @@ const buildModule = (
         provide: ConfigService,
         useValue: { get: (key: string) => config[key] },
       },
-      { provide: PrismaService, useValue: {} },
+      {
+        provide: PrismaService,
+        useValue: {
+          aiSettings: { findUnique: jest.fn().mockResolvedValue(null) },
+        },
+      },
+      {
+        provide: CrossTenantAccess,
+        useValue: {
+          becauseThisWorkIsNotOwnedByOneWorkspace: (
+            _justification: string,
+            work: () => Promise<unknown>,
+          ) => work(),
+        },
+      },
+      { provide: SECRET_BOX, useValue: null },
       { provide: WorkspaceContext, useValue: {} },
       { provide: QuotaService, useValue: {} },
     ],
-    exports: [ConfigService, PrismaService, WorkspaceContext, QuotaService],
+    exports: [
+      ConfigService,
+      PrismaService,
+      CrossTenantAccess,
+      SECRET_BOX,
+      WorkspaceContext,
+      QuotaService,
+    ],
   })
   class StubGlobalsModule {}
 

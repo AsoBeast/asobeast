@@ -1,3 +1,4 @@
+import { SLOT_WAIT_MS } from '../auth/rate-limit/request-rate.limiter';
 import { DISPATCH_TIMEOUT_MS } from '../mcp/in-process.gateway';
 import {
   ON_DEMAND_STORE_DEADLINE_MS,
@@ -61,8 +62,10 @@ describe('storeDeadline', () => {
     expect(signal?.reason).toMatchObject({ name: 'TimeoutError' });
   });
 
-  it('gives up before the mcp gateway and the web proxy do', () => {
-    expect(ON_DEMAND_STORE_DEADLINE_MS).toBeLessThan(DISPATCH_TIMEOUT_MS);
+  it('gives up before the mcp gateway and the web proxy do, also after a wait for a parallel slot', () => {
+    expect(SLOT_WAIT_MS + ON_DEMAND_STORE_DEADLINE_MS).toBeLessThan(
+      DISPATCH_TIMEOUT_MS,
+    );
     expect(DISPATCH_TIMEOUT_MS).toBeLessThan(WEB_PROXY_TIMEOUT_MS);
   });
 });

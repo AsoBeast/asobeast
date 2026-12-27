@@ -1,5 +1,5 @@
 import { Store } from '@prisma/client';
-import { LATEST_HOME_LISTING } from '../apps/listing';
+import { newestHomeRaws } from '../apps/newest-home-snapshots';
 import { PrismaService } from '../prisma/prisma.service';
 import { extractRawFacts } from '../store-providers/raw-facts';
 import { contentWords } from './brand-words';
@@ -15,22 +15,24 @@ export async function loadBrandProfile(
   prisma: PrismaService,
   app: { id: string; store: Store },
 ): Promise<BrandProfile> {
-  const row = await prisma.app.findFirst({
-    where: { id: app.id },
-    select: {
-      name: true,
-      storeAppId: true,
-      snapshots: { ...LATEST_HOME_LISTING, select: { raw: true } },
-      competitors: {
-        where: { isCompetitor: true },
-        orderBy: { createdAt: 'asc' },
-        select: { name: true },
+  const [row, raws] = await Promise.all([
+    prisma.app.findFirst({
+      where: { id: app.id },
+      select: {
+        name: true,
+        storeAppId: true,
+        competitors: {
+          where: { isCompetitor: true },
+          orderBy: { createdAt: 'asc' },
+          select: { name: true },
+        },
       },
-    },
-  });
+    }),
+    newestHomeRaws(prisma, [app.id]),
+  ]);
   return brandProfileOf({
     title: row?.name ?? null,
-    developer: extractRawFacts(app.store, row?.snapshots[0]?.raw ?? null)
+    developer: extractRawFacts(app.store, raws.get(app.id) ?? null)
       .developerName,
     storeAppId: row?.storeAppId ?? null,
     competitorTitles: row?.competitors.map((rival) => rival.name) ?? [],
