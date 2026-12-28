@@ -662,6 +662,18 @@ describe('KeywordsService.compare', () => {
     ).toEqual(METRICS);
   });
 
+  it('reads nothing of a score but its two numbers', async () => {
+    const prisma = buildPrisma();
+
+    await buildService(prisma).compare('app1', false);
+
+    const [scoreRead] = prisma.$queryRaw.mock.calls
+      .map((sent) => sentSql(sent).sql)
+      .filter((sql) => sql.includes('"KeywordMetric"'));
+    expect(scoreRead).toContain('traffic, difficulty');
+    expect(scoreRead).not.toContain('stats');
+  });
+
   it("asks for the keyword's country", async () => {
     const prisma = buildPrisma();
     const service = buildService(prisma);
