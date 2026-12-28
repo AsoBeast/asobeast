@@ -15,9 +15,15 @@ interface AskedDays {
   keywordIds: string[];
 }
 
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
+
 const askedOf = (sent: readonly unknown[]): AskedDays => {
   const [days, appIds, keywordIds] = sentSql(sent).values;
-  return { days, appIds, keywordIds } as AskedDays;
+  if (!isTextList(days) || !isTextList(appIds) || !isTextList(keywordIds)) {
+    throw new Error('the call asked for no named days');
+  }
+  return { days, appIds, keywordIds };
 };
 
 export const readsDays = (sent: readonly unknown[]): boolean =>
