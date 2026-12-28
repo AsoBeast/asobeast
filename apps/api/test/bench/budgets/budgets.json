@@ -314,7 +314,7 @@
     },
     "GET /apps/{id}/summary": {
       "p50Ms": 350,
-      "statements": 41
+      "statements": 42
     },
     "GET /apps/{id}/visibility-history": {
       "p50Ms": 150,
@@ -760,7 +760,7 @@
     },
     "GET /apps/{id}/summary": {
       "p50Ms": 4000,
-      "statements": 41
+      "statements": 42
     },
     "GET /apps/{id}/visibility-history": {
       "p50Ms": 5200,

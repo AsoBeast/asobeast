@@ -1,8 +1,5 @@
-import type { Prisma } from '@prisma/client';
 import { toDateKey } from '../analytics/days';
 import type { PrismaService } from '../prisma/prisma.service';
-
-type Client = Prisma.TransactionClient | PrismaService;
 
 interface CheckColumns {
   keywordIds: string[];
@@ -27,11 +24,13 @@ interface DayRow {
 }
 
 export async function dayChecks(
-  client: Client,
+  prisma: PrismaService,
   { appIds, keywordIds, days }: AskedChecks,
 ): Promise<DayChecks[]> {
   if (!appIds.length || !keywordIds.length || !days.length) return [];
-  const rows = await client.$queryRaw<DayRow[]>`
+  const rows = await prisma.withTransaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL jit = off`;
+    return tx.$queryRaw<DayRow[]>`
     SELECT asked.date, checked."appId", checked.checks
     FROM unnest(${days.map(toDateKey)}::date[]) AS asked(date)
     CROSS JOIN LATERAL (
@@ -46,5 +45,6 @@ export async function dayChecks(
         AND "keywordId" = ANY(${keywordIds}::text[])
       GROUP BY "appId"
     ) AS checked`;
+  });
   return rows.map(({ appId, date, checks }) => ({ appId, date, ...checks }));
 }

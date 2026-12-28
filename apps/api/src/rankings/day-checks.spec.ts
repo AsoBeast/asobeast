@@ -8,7 +8,19 @@ const build = (rows: unknown[] = []) => {
   const $queryRaw = jest
     .fn<Promise<unknown[]>, unknown[]>()
     .mockResolvedValue(rows);
-  return { $queryRaw, prisma: { $queryRaw } as unknown as PrismaService };
+  const $executeRaw = jest
+    .fn<Promise<number>, unknown[]>()
+    .mockResolvedValue(0);
+  const tx = { $queryRaw, $executeRaw };
+  const withTransaction = jest.fn((run: (client: typeof tx) => unknown) =>
+    run(tx),
+  );
+  return {
+    $queryRaw,
+    $executeRaw,
+    withTransaction,
+    prisma: { withTransaction } as unknown as PrismaService,
+  };
 };
 
 describe('dayChecks', () => {
@@ -27,6 +39,22 @@ describe('dayChecks', () => {
       ['one', 'two'],
       ['a', 'b'],
     ]);
+  });
+
+  it('compiles no query of its transaction, because compiling outlasts the read', async () => {
+    const { $executeRaw, $queryRaw, withTransaction, prisma } = build();
+
+    await dayChecks(prisma, {
+      appIds: ['one'],
+      keywordIds: ['a'],
+      days: [day('2026-11-30')],
+    });
+
+    expect(withTransaction).toHaveBeenCalledTimes(1);
+    expect(sentSql($executeRaw.mock.calls[0]).sql).toBe('SET LOCAL jit = off');
+    expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      $queryRaw.mock.invocationCallOrder[0],
+    );
   });
 
   it('answers the checks of one app and day in one row', async () => {
@@ -59,7 +87,7 @@ describe('dayChecks', () => {
     ['keyword', { keywordIds: [] }],
     ['day', { days: [] }],
   ])('asks nothing without one %s', async (_, missing) => {
-    const { $queryRaw, prisma } = build();
+    const { withTransaction, prisma } = build();
 
     expect(
       await dayChecks(prisma, {
@@ -69,6 +97,6 @@ describe('dayChecks', () => {
         ...missing,
       }),
     ).toEqual([]);
-    expect($queryRaw).not.toHaveBeenCalled();
+    expect(withTransaction).not.toHaveBeenCalled();
   });
 });

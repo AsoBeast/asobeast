@@ -52,7 +52,18 @@ const CHECKS = [
   checkOf('second', 0, 1),
 ];
 
-const fakePrisma = (checks: readonly StoredCheck[] = CHECKS) => ({
+const fakePrisma = (checks: readonly StoredCheck[] = CHECKS) => {
+  const prisma = fakeTables(checks);
+  return {
+    ...prisma,
+    withTransaction: jest.fn((run: (tx: typeof prisma) => unknown) =>
+      run(prisma),
+    ),
+  };
+};
+
+const fakeTables = (checks: readonly StoredCheck[]) => ({
+  $executeRaw: jest.fn().mockResolvedValue(0),
   app: {
     findFirst: jest.fn().mockResolvedValue({ id: 'app' }),
     findMany: jest.fn().mockResolvedValue([{ id: 'rival' }]),
