@@ -8,6 +8,7 @@ import {
   RatingsHistory,
   VisibilityHistory,
 } from '@asobeast/shared';
+import { ClientLeft } from '../common/async/client-left.decorator';
 import { AnalyticsService } from './analytics.service';
 import { PeerComparisonService } from './peer-comparison.service';
 import { RankingsComparisonService } from './rankings-comparison.service';
@@ -52,8 +53,9 @@ export class AnalyticsController {
   getVisibilityHistory(
     @Param('id') id: string,
     @Query() query: VisibilityCompareQueryDto,
+    @ClientLeft() left: AbortSignal,
   ): Promise<VisibilityHistory> {
-    return this.analytics.history(id, query);
+    return this.analytics.history(id, query, left);
   }
 
   @Get(':id/rank-distribution-history')

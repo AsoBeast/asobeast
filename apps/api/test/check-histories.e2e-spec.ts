@@ -144,6 +144,27 @@ describe('Keyword check histories (e2e)', () => {
     });
   });
 
+  it('answers the rows of two named days and none between', async () => {
+    const today = await inWorkspace(() => rowByRow(TODAY, TODAY));
+    const earlier = await inWorkspace(() =>
+      rowByRow(addDays(TODAY, -4), addDays(TODAY, -4)),
+    );
+
+    const histories = await inWorkspace(() =>
+      checkHistories(app.get(PrismaService), appId, KEYWORDS, {
+        in: [addDays(TODAY, -4), TODAY],
+      }),
+    );
+
+    expect([...histories.keys()].sort()).toEqual(['kw-daily', 'kw-gaps']);
+    for (const [keywordId, checks] of histories) {
+      expect(checks).toEqual([
+        ...(today.get(keywordId) ?? []),
+        ...(earlier.get(keywordId) ?? []),
+      ]);
+    }
+  });
+
   it('reads the days of bounds that carry a time', async () => {
     const from = new Date(addDays(TODAY, -4).getTime() + AFTERNOON_MS);
     const to = new Date(addDays(TODAY, -1).getTime() + AFTERNOON_MS);

@@ -10,6 +10,7 @@ import {
   toDateKey,
   TrackedRow,
   visibilityAt,
+  visibilityPoints,
 } from './analytics.support';
 
 export const SHARE_DELTA_DAYS = 7;
@@ -22,18 +23,43 @@ export interface VoiceShare {
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-export const rivalRows = (
+export type RivalVoice = ReadonlyMap<string, number>;
+
+export function rivalVoice(
   rows: readonly TrackedRow[],
   rankings: ReadonlyMap<string, Ranking[]>,
-): TrackedRow[] =>
-  rows.map((row) => ({
+): RivalVoice {
+  const rivalRows = rows.map((row) => ({
     ...row,
     keyword: { ...row.keyword, rankings: rankings.get(row.keywordId) ?? [] },
   }));
+  return new Map(
+    visibilityPoints(rivalRows, null).map((point) => [
+      point.date,
+      point.visibility,
+    ]),
+  );
+}
+
+function shareOf(
+  you: number,
+  rivals: readonly RivalVoice[],
+  day: string,
+): VoiceShare {
+  const checked = rivals.flatMap((rival) => rival.get(day) ?? []);
+  if (checked.length === 0) {
+    return { share: null, counted: 0, reason: 'notChecked' };
+  }
+  const total = checked.reduce((sum, voice) => sum + voice, you);
+  const counted = checked.length;
+  return total === 0
+    ? { share: null, counted, reason: 'nobodyRanks' }
+    : { share: round1((you / total) * 100), counted };
+}
 
 export function shareAt(
   rows: readonly TrackedRow[],
-  rivals: readonly (readonly TrackedRow[])[],
+  rivals: readonly RivalVoice[],
   date: Date,
 ): VoiceShare {
   if (rivals.length === 0) {
@@ -42,24 +68,12 @@ export function shareAt(
   if (rows.length === 0) {
     return { share: null, counted: 0, reason: 'nobodyRanks' };
   }
-  const checked = rivals.filter((rival) => capturedOn([...rival], date));
-  if (checked.length === 0) {
-    return { share: null, counted: 0, reason: 'notChecked' };
-  }
-  const you = visibilityAt([...rows], date);
-  const total = checked.reduce(
-    (sum, rival) => sum + visibilityAt([...rival], date),
-    you,
-  );
-  const counted = checked.length;
-  return total === 0
-    ? { share: null, counted, reason: 'nobodyRanks' }
-    : { share: round1((you / total) * 100), counted };
+  return shareOf(visibilityAt([...rows], date), rivals, toDateKey(date));
 }
 
 export function shareOfVoiceSummary(
   rows: readonly TrackedRow[],
-  rivals: readonly (readonly TrackedRow[])[],
+  rivals: readonly RivalVoice[],
   referenceDate: Date | null,
 ): ShareOfVoice {
   if (referenceDate === null) {
@@ -84,25 +98,12 @@ export function shareOfVoiceSummary(
   };
 }
 
-const rankingDates = (rows: readonly TrackedRow[]): Date[] =>
-  [
-    ...new Set(
-      rows.flatMap((row) =>
-        row.keyword.rankings.map((ranking) => ranking.date.getTime()),
-      ),
-    ),
-  ]
-    .sort((a, b) => a - b)
-    .map((time) => new Date(time));
-
 export function shareOfVoicePoints(
   rows: readonly TrackedRow[],
-  rivals: readonly (readonly TrackedRow[])[],
+  rivals: readonly RivalVoice[],
 ): ShareOfVoicePoint[] {
-  return rankingDates(rows).flatMap((date) => {
-    const { share, counted } = shareAt(rows, rivals, date);
-    return share === null
-      ? []
-      : [{ date: toDateKey(date), share, competitors: counted }];
+  return visibilityPoints([...rows], null).flatMap(({ date, visibility }) => {
+    const { share, counted } = shareOf(visibility, rivals, date);
+    return share === null ? [] : [{ date, share, competitors: counted }];
   });
 }

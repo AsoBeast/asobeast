@@ -16,9 +16,14 @@ interface TrackedQuery {
 interface AskedHistories {
   appId: string;
   keywordIds: string[];
-  from: string;
+  from: string | string[];
   to?: string;
 }
+
+const isAsked = (day: string, { from, to }: AskedHistories): boolean =>
+  Array.isArray(from)
+    ? from.includes(day)
+    : day >= from && (to === undefined || day <= to);
 
 const askedOf = (sent: readonly unknown[]): AskedHistories => {
   const [appId, keywordIds, from, to] = sentSql(sent).values;
@@ -27,12 +32,11 @@ const askedOf = (sent: readonly unknown[]): AskedHistories => {
 
 const historyRow = (
   { keywordId, keyword }: NestedRow,
-  { from, to }: AskedHistories,
+  asked: AskedHistories,
 ) => {
-  const checks = (keyword?.rankings ?? []).filter(({ date }) => {
-    const day = toDateKey(date);
-    return day >= from && (to === undefined || day <= to);
-  });
+  const checks = (keyword?.rankings ?? []).filter(({ date }) =>
+    isAsked(toDateKey(date), asked),
+  );
   return {
     keywordId,
     checks: {

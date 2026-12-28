@@ -1,7 +1,8 @@
 import { RANK_DEPTH, UNSCORED_TRAFFIC } from '@asobeast/shared';
 import { Ranking, TrackedRow, visibilityAt } from './analytics.support';
 import {
-  rivalRows,
+  RivalVoice,
+  rivalVoice,
   shareAt,
   shareOfVoicePoints,
   shareOfVoiceSummary,
@@ -52,13 +53,13 @@ const rowsAt = (
 const rivalAt = (
   rows: TrackedRow[],
   checks: Record<string, Ranking[]>,
-): TrackedRow[] => rivalRows(rows, new Map(Object.entries(checks)));
+): RivalVoice => rivalVoice(rows, new Map(Object.entries(checks)));
 
 const rivalOf = (
   rows: TrackedRow[],
   positions: (number | null)[],
   date = D0,
-): TrackedRow[] =>
+): RivalVoice =>
   rivalAt(
     rows,
     Object.fromEntries(
@@ -76,8 +77,8 @@ describe('shareAt', () => {
 
   it('measures the worked example against two competitors', () => {
     expect(visibilityAt(you, D0)).toBe(33.4);
-    expect(visibilityAt(rivalA, D0)).toBe(34.4);
-    expect(visibilityAt(rivalB, D0)).toBe(11.8);
+    expect(rivalA.get('2026-11-03')).toBe(34.4);
+    expect(rivalB.get('2026-11-03')).toBe(11.8);
     expect(shareAt(you, [rivalA, rivalB], D0)).toEqual({
       share: 42,
       counted: 2,
@@ -113,7 +114,7 @@ describe('shareAt', () => {
       counted: 1,
       reason: 'nobodyRanks',
     });
-    expect(shareAt([], [[]], D0)).toEqual({
+    expect(shareAt([], [new Map()], D0)).toEqual({
       share: null,
       counted: 0,
       reason: 'nobodyRanks',
@@ -169,24 +170,55 @@ describe('shareAt', () => {
   });
 });
 
-describe('rivalRows', () => {
-  it('swaps in the competitor rankings and leaves the app rows alone', () => {
+describe('rivalVoice', () => {
+  it('keeps one visibility per day the competitor was checked', () => {
     const rows = rowsAt([1, 2, 3]);
-    const rival = rivalAt(rows, {
-      k1: [check(D0, 5)],
-      k2: [check(D0, 6)],
-    });
 
-    expect(rival.map((entry) => entry.keyword.rankings)).toEqual([
-      [check(D0, 5)],
-      [check(D0, 6)],
-      [],
-    ]);
-    expect(rows.map((entry) => entry.keyword.rankings)).toEqual([
-      [check(D0, 1)],
-      [check(D0, 2)],
-      [check(D0, 3)],
-    ]);
+    expect(
+      rivalAt(rows, {
+        k1: [check(D0, 1), check(D1, null)],
+        k2: [check(D0, 1)],
+      }),
+    ).toEqual(
+      new Map([
+        ['2026-11-02', 0],
+        ['2026-11-03', 81.3],
+      ]),
+    );
+  });
+
+  it('counts only the keywords it is given', () => {
+    const [, second, third] = rowsAt([1, 2, 3]);
+
+    expect(
+      rivalAt([second, third], {
+        k1: [check(D1, 1)],
+        k2: [check(D0, 1)],
+      }),
+    ).toEqual(new Map([['2026-11-03', 62.5]]));
+  });
+
+  it('weighs each day with the popularity known on it', () => {
+    const [first, second] = rowsAt([1, 2, 3]);
+    const rescored: TrackedRow = {
+      ...first,
+      keyword: {
+        ...first.keyword,
+        metrics: [
+          { traffic: 15, difficulty: 3, date: D0 },
+          { traffic: 5, difficulty: 3, date: D7 },
+        ],
+      },
+    };
+
+    expect(
+      rivalAt([rescored, second], { k1: [check(D0, 1), check(D1, 1)] }),
+    ).toEqual(
+      new Map([
+        ['2026-11-02', 50],
+        ['2026-11-03', 75],
+      ]),
+    );
   });
 });
 
@@ -258,7 +290,7 @@ describe('shareOfVoiceSummary', () => {
 
   it.each([
     ['no competitors', [], D0, 'noCompetitors'],
-    ['no check of the app', [[]], null, 'notChecked'],
+    ['no check of the app', [new Map()], null, 'notChecked'],
     ['no competitors and no check', [], null, 'noCompetitors'],
   ] as const)('names %s', (_, rivals, date, reason) => {
     expect(shareOfVoiceSummary(rowsAt([3, 12, null]), rivals, date)).toEqual({
@@ -307,6 +339,39 @@ describe('shareOfVoicePoints', () => {
     expect(shareOfVoicePoints(threeDays, [rival])).toEqual([
       { date: '2026-11-02', share: 50, competitors: 1 },
       { date: '2026-11-03', share: 50, competitors: 1 },
+    ]);
+  });
+
+  it('counts a keyword last checked the day before as not found', () => {
+    const rows = [
+      row('k1', 5, [check(D0, 1), check(D1, 1)]),
+      row('k2', 5, [check(D1, 1)]),
+    ];
+    const rival = rivalAt(rows, {
+      k1: [check(D1, 1)],
+      k2: [check(D0, 1), check(D1, 1)],
+    });
+    const wholeRival = rivalAt(rows, {
+      k1: [check(D0, 1), check(D1, 1)],
+      k2: [check(D0, 1), check(D1, 1)],
+    });
+
+    expect(shareOfVoicePoints(rows, [rival])).toEqual([
+      { date: '2026-11-02', share: 50, competitors: 1 },
+      { date: '2026-11-03', share: 50, competitors: 1 },
+    ]);
+    expect(shareOfVoicePoints(rows, [wholeRival])).toEqual([
+      { date: '2026-11-02', share: 50, competitors: 1 },
+      { date: '2026-11-03', share: 33.3, competitors: 1 },
+    ]);
+  });
+
+  it('leaves out a day only the competitor was checked', () => {
+    const rows = rowsAt([3, 3, 3]);
+    const rival = rivalAt(rows, { k1: [check(D0, 3), check(D1, 3)] });
+
+    expect(shareOfVoicePoints(rows, [rival]).map(({ date }) => date)).toEqual([
+      '2026-11-03',
     ]);
   });
 
