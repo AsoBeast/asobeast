@@ -259,6 +259,19 @@ describe('newestChecks', () => {
     expect(gapsOf(prisma)).toEqual([]);
   });
 
+  it('leaves out a competitor last checked before the window', async () => {
+    const prisma = fakePrisma([
+      ...series('you', 4),
+      check('rival', '2026-09-01'),
+    ]);
+
+    const checks = await loadNewest(prisma, ['rival'], ['k1']);
+
+    expect(daysOf(checks, 'you')).toHaveLength(4);
+    expect(daysOf(checks, 'rival')).toBeUndefined();
+    expect(gapsOf(prisma)).toEqual([]);
+  });
+
   it('asks nothing without a keyword or a competitor', async () => {
     const prisma = fakePrisma();
 

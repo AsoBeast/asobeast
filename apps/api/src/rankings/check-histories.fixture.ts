@@ -56,10 +56,10 @@ export const historyRowsOf = (
         (check) => check.appId === asked.appId && check.keywordId === keywordId,
       ),
     }))
-    .filter(({ rankings }) => rankings.length > 0)
     .map(({ keywordId, rankings }) =>
       historyRow({ keywordId, keyword: { rankings } }, asked),
-    );
+    )
+    .filter(({ checks: { days } }) => days.length > 0);
 };
 
 export const historiesOf = (
