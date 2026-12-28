@@ -1,0 +1,50 @@
+import { toDateKey } from '../analytics/days';
+import type { PrismaService } from '../prisma/prisma.service';
+
+interface CheckColumns {
+  keywordIds: string[];
+  positions: (number | null)[];
+}
+
+export interface DayChecks extends CheckColumns {
+  appId: string;
+  date: Date;
+}
+
+interface AskedChecks {
+  appIds: readonly string[];
+  keywordIds: readonly string[];
+  days: readonly Date[];
+}
+
+interface DayRow {
+  appId: string;
+  date: Date;
+  checks: CheckColumns;
+}
+
+export async function dayChecks(
+  prisma: PrismaService,
+  { appIds, keywordIds, days }: AskedChecks,
+): Promise<DayChecks[]> {
+  if (!appIds.length || !keywordIds.length || !days.length) return [];
+  const rows = await prisma.withTransaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL jit = off`;
+    return tx.$queryRaw<DayRow[]>`
+    SELECT asked.date, checked."appId", checked.checks
+    FROM unnest(${days.map(toDateKey)}::date[]) AS asked(date)
+    CROSS JOIN LATERAL (
+      SELECT "appId",
+        json_build_object(
+          'keywordIds', array_agg("keywordId"),
+          'positions', array_agg(position)
+        ) AS checks
+      FROM "KeywordRanking"
+      WHERE "KeywordRanking".date = asked.date
+        AND "appId" = ANY(${appIds}::text[])
+        AND "keywordId" = ANY(${keywordIds}::text[])
+      GROUP BY "appId"
+    ) AS checked`;
+  });
+  return rows.map(({ appId, date, checks }) => ({ appId, date, ...checks }));
+}
