@@ -93,6 +93,11 @@ test("lists each product page in the order the API answers", async ({
   await expect(
     pagesSection(page).getByText("last 28 complete days"),
   ).toBeVisible();
+  await expect(
+    pagesSection(page).getByText(
+      "Apple names a page for only part of the traffic, so the pages do not add up to the figures in this card",
+    ),
+  ).toBeVisible();
 });
 
 test("shows a dash with a reason when Apple reports no conversion", async ({

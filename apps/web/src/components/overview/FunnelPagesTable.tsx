@@ -63,7 +63,8 @@ export function FunnelPagesTable({
       </Table>
       <p className={NOTE}>
         vs default reads each page against the default product page, which shows
-        100%.
+        100%. Apple names a page for only part of the traffic, so the pages do
+        not add up to the figures in this card.
       </p>
     </section>
   );
