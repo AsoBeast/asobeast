@@ -2,8 +2,10 @@ import {
   type ClockFormat,
   CURRENCY_PATTERN,
   formatRankPosition,
+  formatWallClock,
   type PlanLimit,
   type Store,
+  utcOffsetLabel,
 } from "@asobeast/shared";
 import { tzOffset } from "@date-fns/tz";
 import { cachedIn } from "./bounded-cache";
@@ -263,15 +265,6 @@ export function formatMonth(value: string): string {
 export const TWELVE_HOUR: ClockFormat = "12h";
 export const TWENTY_FOUR_HOUR: ClockFormat = "24h";
 
-function formatClock(instant: Date, clock: ClockFormat): string {
-  const hours = instant.getUTCHours();
-  const minutes = String(instant.getUTCMinutes()).padStart(2, "0");
-  if (clock === TWENTY_FOUR_HOUR) {
-    return `${String(hours).padStart(2, "0")}:${minutes}`;
-  }
-  return `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
-}
-
 const MINUTE_MS = 60_000;
 const ZONE_SPELLING_LIMIT = 256;
 const engineZones = new Map<string, string>();
@@ -311,17 +304,9 @@ function formatMomentWith(
   return format(wall, offset);
 }
 
-function offsetLabel(minutes: number): string {
-  if (minutes === 0) return "UTC";
-  const size = Math.abs(minutes);
-  const rest = size % 60;
-  const hours = Math.floor(size / 60);
-  return `UTC${minutes < 0 ? "-" : "+"}${hours}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
-}
-
 export function formatZoneOffset(zone: string, at: Date): string {
   const offset = tzOffset(zone, at);
-  return Number.isFinite(offset) ? offsetLabel(Math.round(offset)) : "";
+  return Number.isFinite(offset) ? utcOffsetLabel(Math.round(offset)) : "";
 }
 
 export function formatMoment(
@@ -333,7 +318,7 @@ export function formatMoment(
     value,
     zone,
     (wall, offset) =>
-      `${dateFormatter.format(wall)}, ${formatClock(wall, clock)} ${offsetLabel(offset)}`,
+      `${dateFormatter.format(wall)}, ${formatWallClock(wall, clock)} ${utcOffsetLabel(offset)}`,
   );
 }
 
@@ -355,7 +340,7 @@ export function formatMomentClock(
   zone: string,
   clock: ClockFormat,
 ): string {
-  return formatMomentWith(value, zone, (wall) => formatClock(wall, clock));
+  return formatMomentWith(value, zone, (wall) => formatWallClock(wall, clock));
 }
 
 export function momentDay(value: string | number, zone: string): string {
@@ -388,7 +373,7 @@ export function formatUtcClock(value: string): string {
   return formatMomentWith(
     value,
     "UTC",
-    (wall) => `${formatClock(wall, TWELVE_HOUR)} UTC`,
+    (wall) => `${formatWallClock(wall, TWELVE_HOUR)} UTC`,
   );
 }
 

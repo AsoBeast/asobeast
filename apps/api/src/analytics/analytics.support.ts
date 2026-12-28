@@ -5,6 +5,7 @@ import {
   VisibilityPoint,
 } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { checkHistories } from '../rankings/check-histories';
 import {
   CheckLookup,
   currentCheckIn,
@@ -296,7 +297,7 @@ export async function trackedRows(
   window: Date | null,
   metricRows?: number,
 ): Promise<TrackedRow[]> {
-  return prisma.trackedKeyword.findMany({
+  const tracked = await prisma.trackedKeyword.findMany({
     where: { appId, active: true, ...inMarket(country) },
     orderBy: { createdAt: 'asc' },
     select: {
@@ -318,25 +319,26 @@ export async function trackedRows(
               formulaVersion: true,
             },
           },
-          rankings: {
-            where: {
-              appId,
-              ...(windowStart && window
-                ? { date: { gte: windowStart, lte: window } }
-                : {}),
-            },
-            orderBy: { date: 'desc' },
-            select: {
-              position: true,
-              date: true,
-              depth: true,
-              resultCount: true,
-            },
-          },
         },
       },
     },
   });
+  const histories =
+    windowStart && window
+      ? await checkHistories(
+          prisma,
+          appId,
+          tracked.map((row) => row.keywordId),
+          { from: windowStart, to: window },
+        )
+      : new Map<string, Ranking[]>();
+  return tracked.map((row) => ({
+    ...row,
+    keyword: {
+      ...row.keyword,
+      rankings: histories.get(row.keywordId) ?? [],
+    },
+  }));
 }
 
 export const rankingsSince = (rows: TrackedRow[], from: Date): TrackedRow[] =>

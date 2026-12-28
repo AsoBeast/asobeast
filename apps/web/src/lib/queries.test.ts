@@ -138,6 +138,7 @@ import {
   webhookKeys,
   refetchFailedQueries,
 } from "./queries";
+import { busyRetry } from "./query-retry";
 
 const APP = "app-1";
 const OTHER_APP = "app-2";
@@ -576,8 +577,11 @@ describe("appKeys", () => {
     );
   });
 
-  it("never retries a coverage preview", () => {
-    expect(coveragePreviewOptions(APP, { title: "Habit" }).retry).toBe(false);
+  it.each([
+    ["a coverage preview", coveragePreviewOptions(APP, { title: "Habit" })],
+    ["competitor suggestions", competitorSuggestionsOptions(APP)],
+  ])("retries %s only when the server was busy", (_, { retry }) => {
+    expect(retry).toBe(busyRetry.retry);
   });
 
   it("keys the metadata audit and the listing of each market apart", () => {
@@ -667,7 +671,6 @@ describe("appKeys", () => {
     });
 
     expect(options.queryKey).toEqual(appKeys.competitorSuggestions(APP));
-    expect(options.retry).toBe(false);
     expect(isPrefixOf(appKeys.detail(APP), options.queryKey)).toBe(false);
 
     await client.invalidateQueries({ queryKey: appKeys.detail(APP) });

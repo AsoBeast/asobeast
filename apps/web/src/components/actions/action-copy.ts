@@ -23,6 +23,9 @@ import { METADATA_FIELD_LABELS } from "@/lib/metadata-display";
 const measure = (value: number | null): string =>
   value === null ? "—" : formatMeasure(value);
 
+export const measuredDays = (value: number): string =>
+  `${formatMeasure(value)} ${value === 1 ? "day" : "days"}`;
+
 export const percent = (ratio: number | null): string =>
   ratio === null ? "—" : `${(ratio * 100).toFixed(1)}%`;
 
@@ -176,7 +179,7 @@ export function summarizeEvidence(
     case "reviews.reply_negative":
       return `${measure(evidence.unanswered)} of ${measure(evidence.checked)} low reviews checked in the last ${evidence.windowDays} days have no reply yet.`;
     case "listing.ship_update":
-      return `The store last showed an update ${measure(evidence.daysSinceUpdate)} days ago${evidence.competitorMedianDays === null ? "" : `, against a competitor median of ${measure(evidence.competitorMedianDays)} days`}.`;
+      return `The store last showed an update ${measure(evidence.daysSinceUpdate)} days ago${evidence.competitorMedianDays === null ? "" : `, against a competitor median of ${measuredDays(evidence.competitorMedianDays)}`}.`;
     case "conversion.investigate_drop":
       if (since) {
         return `Get taps have stayed down since ${formatDay(since)}: ${measure(evidence.getsBefore)} a day before the drop, ${measure(evidence.getsAfter)} a day over the last ${evidence.windowDays} days.`;

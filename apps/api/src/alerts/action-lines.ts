@@ -76,7 +76,7 @@ const RULE_SUMMARY = (evidence: ActionEvidence): string => {
     case 'listing.ship_update':
       return evidence.competitorMedianDays === null
         ? `last store update ${evidence.daysSinceUpdate} days ago`
-        : `last store update ${evidence.daysSinceUpdate} days ago, competitor median ${evidence.competitorMedianDays} days`;
+        : `last store update ${evidence.daysSinceUpdate} days ago, competitor median ${evidence.competitorMedianDays} ${evidence.competitorMedianDays === 1 ? 'day' : 'days'}`;
     case 'conversion.investigate_drop':
       return `Get taps ${evidence.getsBefore} → ${evidence.getsAfter} while page views went ${evidence.pageViewsBefore} → ${evidence.pageViewsAfter}, daily means of the last ${evidence.windowDays} complete days against the ${evidence.baselineDays} before`;
     case 'listing.cpp_underperforms':

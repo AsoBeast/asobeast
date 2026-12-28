@@ -8,6 +8,7 @@ import {
   RatingsHistory,
   VisibilityHistory,
 } from '@asobeast/shared';
+import { ClientLeft } from '../common/async/client-left.decorator';
 import { AnalyticsService } from './analytics.service';
 import { PeerComparisonService } from './peer-comparison.service';
 import { RankingsComparisonService } from './rankings-comparison.service';
@@ -17,6 +18,7 @@ import { RankingsCompareQueryDto } from './dto/rankings-compare-query.dto';
 import { KeywordMarketQueryDto } from './dto/keyword-market-query.dto';
 import { VisibilityCompareQueryDto } from './dto/visibility-compare-query.dto';
 import { VisibilityHistoryQueryDto } from './dto/visibility-history-query.dto';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('analytics')
 @Controller('apps')
@@ -28,6 +30,7 @@ export class AnalyticsController {
   ) {}
 
   @Get(':id/summary')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Dashboard summary for an app',
     description:
@@ -41,6 +44,7 @@ export class AnalyticsController {
   }
 
   @Get(':id/visibility-history')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Visibility score history series for an app',
     description:
@@ -49,11 +53,13 @@ export class AnalyticsController {
   getVisibilityHistory(
     @Param('id') id: string,
     @Query() query: VisibilityCompareQueryDto,
+    @ClientLeft() left: AbortSignal,
   ): Promise<VisibilityHistory> {
-    return this.analytics.history(id, query);
+    return this.analytics.history(id, query, left);
   }
 
   @Get(':id/rank-distribution-history')
+  @LoadsKeywords()
   @ApiOperation({ summary: 'Rank distribution history bands for an app' })
   getRankDistributionHistory(
     @Param('id') id: string,
@@ -63,6 +69,7 @@ export class AnalyticsController {
   }
 
   @Get(':id/rankings/compare')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Compare the rankings of an app on two days',
     description:
@@ -76,6 +83,7 @@ export class AnalyticsController {
   }
 
   @Get(':id/peer-comparison')
+  @LoadsKeywords()
   @ApiOperation({
     summary: "Compare an app's top 10 share with the apps sharing its results",
     description:

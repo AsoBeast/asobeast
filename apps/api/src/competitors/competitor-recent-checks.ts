@@ -1,16 +1,12 @@
 import { addUtcDays } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  checkHistories,
+  type DayCheck,
+  type HistoryWindow,
+} from '../rankings/check-histories';
 import { toDateKey, utcDay } from '../rankings/rankings.support';
 import { Check } from './competitor-threats';
-
-export interface RankingCheckRow {
-  appId: string;
-  keywordId: string;
-  date: Date;
-  position: number | null;
-  depth: number;
-  resultCount: number | null;
-}
 
 export interface DepthCheck extends Check {
   depth: number;
@@ -22,50 +18,45 @@ export type DepthChecks = ReadonlyMap<
   ReadonlyMap<string, readonly DepthCheck[]>
 >;
 
-export function groupChecks(rows: readonly RankingCheckRow[]): DepthChecks {
-  const byKeyword = new Map<string, Map<string, DepthCheck[]>>();
-  for (const row of rows) {
-    const byApp =
-      byKeyword.get(row.keywordId) ?? new Map<string, DepthCheck[]>();
-    const checks = byApp.get(row.appId) ?? [];
-    checks.push({
-      date: toDateKey(row.date),
-      position: row.position,
-      depth: row.depth,
-      resultCount: row.resultCount,
-    });
-    byApp.set(row.appId, checks);
-    byKeyword.set(row.keywordId, byApp);
-  }
-  return byKeyword;
+type GatheredChecks = Map<string, Map<string, DepthCheck[]>>;
+
+const depthCheck = ({
+  date,
+  position,
+  depth,
+  resultCount,
+}: DayCheck): DepthCheck => ({
+  date: toDateKey(date),
+  position,
+  depth,
+  resultCount,
+});
+
+function seriesOf(
+  checks: GatheredChecks,
+  keywordId: string,
+  appId: string,
+): DepthCheck[] {
+  const byApp = checks.get(keywordId) ?? new Map<string, DepthCheck[]>();
+  const series = byApp.get(appId) ?? [];
+  checks.set(keywordId, byApp.set(appId, series));
+  return series;
 }
 
-function checksBetween(
+async function checksWithin(
   prisma: PrismaService,
   appIds: readonly string[],
   keywordIds: readonly string[],
-  since: string,
-  through?: string,
-): Promise<RankingCheckRow[]> {
-  return prisma.keywordRanking.findMany({
-    where: {
-      appId: { in: [...appIds] },
-      keywordId: { in: [...keywordIds] },
-      date: {
-        gte: utcDay(since),
-        ...(through !== undefined && { lte: utcDay(through) }),
-      },
-    },
-    orderBy: { date: 'desc' },
-    select: {
-      appId: true,
-      keywordId: true,
-      date: true,
-      position: true,
-      depth: true,
-      resultCount: true,
-    },
-  });
+  window: HistoryWindow,
+): Promise<GatheredChecks> {
+  const checks: GatheredChecks = new Map();
+  for (const appId of appIds) {
+    const histories = await checkHistories(prisma, appId, keywordIds, window);
+    for (const [keywordId, history] of histories) {
+      seriesOf(checks, keywordId, appId).push(...history.map(depthCheck));
+    }
+  }
+  return checks;
 }
 
 export async function recentChecks(
@@ -75,7 +66,7 @@ export async function recentChecks(
   since: string,
 ): Promise<DepthChecks> {
   if (keywordIds.length === 0 || appIds.length < 2) return new Map();
-  return groupChecks(await checksBetween(prisma, appIds, keywordIds, since));
+  return checksWithin(prisma, appIds, keywordIds, { from: utcDay(since) });
 }
 
 const SPARE_DAYS = 1;
@@ -96,13 +87,19 @@ export async function newestChecks(
   const { appId, rivalIds, keywordIds, since, through, earlier } = read;
   if (keywordIds.length === 0 || rivalIds.length === 0) return new Map();
   const from = addUtcDays(since, -(earlier + SPARE_DAYS));
-  const appIds = [appId, ...rivalIds];
-  const rows = [await checksBetween(prisma, appIds, keywordIds, from, through)];
-  for (const gap of seriesGaps(groupChecks(rows[0]), read)) {
-    rows.push(await newestChecksBefore(prisma, read, gap, from));
+  const checks = await checksWithin(prisma, [appId, ...rivalIds], keywordIds, {
+    from: utcDay(from),
+    to: utcDay(through),
+  });
+  for (const gap of seriesGaps(checks, read)) {
+    for (const row of await newestChecksBefore(prisma, read, gap, from)) {
+      seriesOf(checks, row.keywordId, row.appId).push(depthCheck(row));
+    }
   }
-  return groupChecks(rows.flat());
+  return checks;
 }
+
+type OlderCheck = DayCheck & { appId: string; keywordId: string };
 
 interface SeriesGap {
   appIds: string[];
@@ -141,8 +138,8 @@ function newestChecksBefore(
   { appId, earlier }: SeriesRead,
   { appIds, keywordIds }: SeriesGap,
   before: string,
-): Promise<RankingCheckRow[]> {
-  return prisma.$queryRaw<RankingCheckRow[]>`
+): Promise<OlderCheck[]> {
+  return prisma.$queryRaw<OlderCheck[]>`
     WITH numbered AS (
       SELECT "appId", "keywordId", date, position, depth, "resultCount",
         row_number() OVER (

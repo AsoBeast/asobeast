@@ -35,6 +35,7 @@ import { LocalizationPipe } from './localization.pipe';
 import { LocalizedKeywordFieldService } from './localized-keyword-field.service';
 import { MarketKeywordFieldsService } from './market-keyword-fields.service';
 import { QueuesWork } from '../redis/queues-work.decorator';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('keywords')
 @Controller('apps/:id')
@@ -84,6 +85,7 @@ export class LocalizationsController {
   }
 
   @Get('keyword-fields/market')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Read what one market search reads',
     description:
@@ -129,6 +131,7 @@ export class LocalizationsController {
   }
 
   @Get('localizations/:localization/targets')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Read the target keywords of one localization',
     description:
@@ -142,6 +145,7 @@ export class LocalizationsController {
   }
 
   @Put('localizations/:localization/targets')
+  @LoadsKeywords()
   @QueuesWork()
   @ApiOperation({
     summary: 'Save the target keywords of one localization',

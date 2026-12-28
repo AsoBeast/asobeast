@@ -1,3 +1,5 @@
+import { addUtcDays } from "@asobeast/shared";
+
 export const RANGE_PRESETS = ["7d", "30d", "90d"] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
 export const WIDEST_RANGE: RangePreset =
@@ -18,8 +20,6 @@ export type ChangeWindow = (typeof CHANGE_WINDOWS)[number];
 export const MOVER_WINDOWS = [7, 14, 30] as const;
 export type MoverWindow = (typeof MOVER_WINDOWS)[number];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export type DayPreset = `${number}d`;
 
 export function rangeLabel(preset: DayPreset): string {
@@ -38,14 +38,12 @@ export const rangeStart = (
   preset: DayPreset | null | undefined,
 ): string | undefined => (preset ? presetToRange(preset).from : undefined);
 
-export function presetToRange(preset: DayPreset): {
+export function presetToRange(
+  preset: DayPreset,
+  to = todayUtc(),
+): {
   from: string;
   to: string;
 } {
-  const days = presetDays(preset);
-  const now = Date.now();
-  return {
-    from: new Date(now - days * DAY_MS).toISOString().slice(0, 10),
-    to: new Date(now).toISOString().slice(0, 10),
-  };
+  return { from: addUtcDays(to, -presetDays(preset)), to };
 }

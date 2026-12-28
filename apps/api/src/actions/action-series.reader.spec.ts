@@ -1,5 +1,10 @@
 import { ActionItem, ActionRule, MetadataField } from '@asobeast/shared';
+import { freeTurns } from '../keyword-load/keyword-turns.fixture';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  historiesOf,
+  historyWindows,
+} from '../rankings/check-histories.fixture';
 import { ActionSeriesReader } from './action-series.reader';
 import { conversionPercent } from './action-trend';
 
@@ -39,12 +44,14 @@ const item = (
 
 const buildPrisma = () => {
   const empty = jest.fn(() => Promise.resolve([]));
+  const findTracked = jest.fn(empty);
   return {
+    $queryRaw: historiesOf(findTracked),
     keywordRanking: {
       findMany: jest.fn(empty),
       findFirst: jest.fn().mockResolvedValue(null),
     },
-    trackedKeyword: { findMany: jest.fn(empty) },
+    trackedKeyword: { findMany: findTracked },
     auditScore: { findMany: jest.fn(empty) },
     review: { findMany: jest.fn(empty) },
     appSnapshot: {
@@ -62,7 +69,8 @@ const buildPrisma = () => {
 
 const calls = (prisma: ReturnType<typeof buildPrisma>): number =>
   Object.values(prisma).reduce(
-    (total, model) => total + model.findMany.mock.calls.length,
+    (total, model) =>
+      total + ('findMany' in model ? model.findMany.mock.calls.length : 0),
     0,
   );
 
@@ -70,10 +78,12 @@ const read = async (
   subject: ActionItem,
   prisma: ReturnType<typeof buildPrisma> = buildPrisma(),
 ) => {
+  const { during, turns } = freeTurns();
   const trend = await new ActionSeriesReader(
     prisma as unknown as PrismaService,
+    turns,
   ).read(subject, TODAY);
-  return { prisma, trend };
+  return { prisma, trend, during };
 };
 
 describe('ActionSeriesReader', () => {
@@ -178,27 +188,24 @@ describe('ActionSeriesReader', () => {
     expect(calls(prisma)).toBe(1);
   });
 
-  it('reads the visibility rankings from the day before the window', async () => {
-    const { prisma, trend } = await read(item('market.improve_country'));
+  it('takes a turn only to read the whole list of the app', async () => {
+    const market = await read(item('market.improve_country'));
+    const keyword = await read(item('keyword.defend'));
 
-    expect(prisma.trackedKeyword.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: expect.objectContaining({
-          keyword: expect.objectContaining({
-            select: expect.objectContaining({
-              rankings: expect.objectContaining({
-                where: expect.objectContaining({
-                  date: {
-                    gte: new Date('2026-06-24T00:00:00.000Z'),
-                    lte: TODAY,
-                  },
-                }) as unknown,
-              }) as unknown,
-            }) as unknown,
-          }) as unknown,
-        }) as unknown,
-      }),
-    );
+    expect(market.during.mock.calls.map(([appId]) => appId)).toEqual(['app_1']);
+    expect(keyword.during).not.toHaveBeenCalled();
+  });
+
+  it('reads the visibility rankings from the day before the window', async () => {
+    const prisma = buildPrisma();
+    prisma.trackedKeyword.findMany.mockResolvedValueOnce([
+      { keywordId: 'kw_1', keyword: { metrics: [], rankings: [] } },
+    ] as never);
+    const { trend } = await read(item('market.improve_country'), prisma);
+
+    expect(historyWindows(prisma.$queryRaw)).toEqual([
+      { appId: 'app_1', from: '2026-06-24', to: '2026-07-30' },
+    ]);
     expect(trend?.points[0]?.date).toBe('2026-06-25');
   });
 
@@ -548,7 +555,10 @@ describe('ActionSeriesReader conversion', () => {
     };
     return {
       prisma,
-      reader: new ActionSeriesReader(prisma as unknown as PrismaService),
+      reader: new ActionSeriesReader(
+        prisma as unknown as PrismaService,
+        freeTurns().turns,
+      ),
     };
   };
 

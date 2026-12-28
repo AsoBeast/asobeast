@@ -27,6 +27,7 @@ import {
   metadataAuditOptions,
   screenshotsOptions,
 } from "@/lib/queries";
+import { refusedWithWait } from "@/lib/query-retry";
 import { localizationParser, marketParser } from "@/lib/search-params";
 import { viewerWhenAnswered } from "@/lib/viewer";
 
@@ -56,16 +57,17 @@ export default async function MetadataPage({
       market,
     ) ?? undefined;
 
-  const result = await queryClient
+  const readable = await queryClient
     .fetchQuery(
       metadataAuditOptions(id, queryMarket(market, app.country), localization),
     )
-    .catch((err) => {
+    .then(() => true)
+    .catch((err: unknown) => {
       if (err instanceof ApiError && err.envelope.statusCode === 404)
         notFound();
-      return null;
+      return refusedWithWait(err);
     });
-  if (!result) {
+  if (!readable) {
     return (
       <EmptyState
         title="No metadata audit yet"
@@ -74,7 +76,7 @@ export default async function MetadataPage({
       />
     );
   }
-  const isAppStore = result.store === "APP_STORE";
+  const isAppStore = app.store === "APP_STORE";
   const keywordFields = ownsKeywordFields(app);
   if (isAppStore) {
     void queryClient.prefetchQuery(

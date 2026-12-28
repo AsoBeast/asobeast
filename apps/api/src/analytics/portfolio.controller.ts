@@ -9,6 +9,7 @@ import { PortfolioHistoryQueryDto } from './dto/portfolio-history-query.dto';
 import { PortfolioHistoryService } from './portfolio-history.service';
 import { PortfolioInsightsService } from './portfolio-insights.service';
 import { PortfolioService } from './portfolio.service';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('analytics')
 @Controller('portfolio')
@@ -20,6 +21,7 @@ export class PortfolioController {
   ) {}
 
   @Get()
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Portfolio dashboard summary for the workspace',
     description:
@@ -30,6 +32,7 @@ export class PortfolioController {
   }
 
   @Get('insights')
+  @LoadsKeywords()
   @ApiOperation({
     summary: 'Per app signals and cross-app movers for the portfolio dashboard',
   })
@@ -38,6 +41,7 @@ export class PortfolioController {
   }
 
   @Get('history')
+  @LoadsKeywords('query')
   @ApiOperation({
     summary: 'Daily workspace figures for the dashboard charts',
     description:

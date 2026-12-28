@@ -187,6 +187,22 @@ describe('CompetitorsController (e2e)', () => {
     expect(you?.name).toBe('Habit Tracker');
     expect(analysis.positionMap).toHaveLength(2);
   });
+
+  it('says which competitor has no check yet', async () => {
+    const id = await seed();
+    const added = await addCompetitor(id, '999');
+
+    const response = await api
+      .get(`/apps/${id}/competitors/analysis`)
+      .expect(200);
+    const { positionMap } = response.body as CompetitorAnalysis;
+
+    expect(positionMap).toHaveLength(3);
+    expect(
+      positionMap.filter(({ checked }) => !checked).map(({ appId }) => appId),
+    ).toEqual([added.id]);
+  });
+
   interface Check {
     date: Date;
     you: number | null;

@@ -5,6 +5,7 @@ import { RateLimitClass } from '../auth/rate-limit/rate-class';
 import { ReadOnlyEndpoint } from '../auth/read-access';
 import { CoveragePreviewDto } from '../metadata/dto/coverage-preview.dto';
 import { DraftActionsService } from './draft-actions.service';
+import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('metadata')
 @Controller('apps/:id/metadata')
@@ -12,6 +13,7 @@ export class MetadataDraftController {
   constructor(private readonly drafts: DraftActionsService) {}
 
   @Post('coverage-preview')
+  @LoadsKeywords()
   @HttpCode(200)
   @ReadOnlyEndpoint()
   @RateLimitClass('read')

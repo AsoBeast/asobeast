@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
+import { settledSignal } from '../../common/async/settled-signal';
 import type { Env } from '../../config/env';
 import { AbuseMonitor } from '../abuse/abuse-monitor.service';
 import type { AccountUser, AuthenticatedRequest } from '../auth.types';
@@ -81,15 +82,6 @@ function leftWhileWaiting(
 function routeOf(req: Request): string {
   const route = (req as { route?: { path?: unknown } }).route;
   return typeof route?.path === 'string' ? route.path : req.path;
-}
-
-function settledSignal(res: Response): AbortSignal {
-  const settled = new AbortController();
-  const settle = () => settled.abort();
-  res.once('finish', settle);
-  res.once('close', settle);
-  if (res.closed) settle();
-  return settled.signal;
 }
 
 function releaseWhenSettled(settled: AbortSignal, release: RateRelease): void {

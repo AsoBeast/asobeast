@@ -22,6 +22,12 @@ export function withTick(
   return next;
 }
 
+export const withoutTexts = (
+  ticked: ReadonlySet<string>,
+  texts: readonly string[],
+): ReadonlySet<string> =>
+  new Set([...ticked].filter((text) => !texts.includes(text)));
+
 export const TRACK_SELECTED_FAILED = "Could not track the selected keywords";
 
 export interface SuggestionSelection {
@@ -54,8 +60,6 @@ export const withoutTicks = (
   selection.scope === sentScope
     ? {
         scope: selection.scope,
-        texts: new Set(
-          [...selection.texts].filter((text) => !sent.includes(text)),
-        ),
+        texts: withoutTexts(selection.texts, sent),
       }
     : selection;

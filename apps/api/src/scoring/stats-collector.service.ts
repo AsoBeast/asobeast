@@ -24,6 +24,7 @@ import {
   probeSuggestReach,
   SUGGEST_MATCH,
 } from './suggest-reach.probe';
+import { websiteHostOf } from './website-host';
 
 const SEARCH_DEPTH = 100;
 const TOP_STRENGTH = 10;
@@ -184,9 +185,10 @@ export class StatsCollectorService {
   }
 
   private searchTopTen(results: SearchItem[]): DetailCollection {
-    const items = results
-      .slice(0, TOP_STRENGTH)
-      .map((item) => this.toStrength(item));
+    const items = results.slice(0, TOP_STRENGTH).map((item) => {
+      const website = websiteHostOf(item.website);
+      return { ...this.toStrength(item), ...(website ? { website } : {}) };
+    });
     return {
       items,
       targetCount: items.length,

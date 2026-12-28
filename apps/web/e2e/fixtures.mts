@@ -2515,6 +2515,7 @@ export const RANKINGS_FAIL_COOKIE = "e2e-fail-rankings";
 
 export const BUSY_SUMMARY_COOKIE = "e2e-busy-summary";
 export const BUSY_ACTIONS_COOKIE = "e2e-busy-actions";
+export const BUSY_ONCE_COOKIE = "e2e-busy-once";
 export const SLOW_PORTFOLIO_COOKIE = "e2e-slow-portfolio";
 
 export const APP_GP_CHANGE_IMPACT: ChangeImpactReport = {
@@ -6863,6 +6864,12 @@ const recommendation = (
 
 const APP_STORE_LIMITATIONS = [
   {
+    id: "in-app-events",
+    label: "Past in-app events and their performance",
+    detail:
+      "The page shows the events that are live or upcoming. With App Store Connect connected, the readiness panel also reads when the last event ended; how each event performed stays App Store Connect only.",
+  },
+  {
     id: "review-replies",
     label: "Replies to reviews",
     detail: "The App Store review feed carries no developer replies.",
@@ -7433,6 +7440,8 @@ export const AUDIT_HISTORY_POINTS = [
 const LONG_TEXT =
   "Kiedy pomiar nie potwierdza oczekiwan, audyt nazywa dokladnie ten warunek, ktory nie zostal spelniony, zamiast powtarzac ogolne stwierdzenie o brakujacych danych w tym miejscu";
 
+export const PRIVATE_FIELD_WORD = "tomatillo";
+
 export const LONG_AUDIT: AppAuditResult = {
   ...APP_AUDIT,
   appId: "app-long",
@@ -7447,7 +7456,20 @@ export const LONG_AUDIT: AppAuditResult = {
       detail: LONG_TEXT,
       fix: LONG_TEXT,
     })),
-    highImpact: APP_AUDIT.recommendations.highImpact,
+    highImpact: [
+      ...APP_AUDIT.recommendations.highImpact,
+      {
+        ...recommendation(
+          "keywordField",
+          "keyword-field-hygiene",
+          `Remove "${PRIVATE_FIELD_WORD}" from your keyword field`,
+          3.1,
+          "minutes",
+          "keywords",
+        ),
+        fix: `Take ${PRIVATE_FIELD_WORD} out of the field.`,
+      },
+    ],
     strategic: APP_AUDIT.recommendations.strategic,
   },
 };

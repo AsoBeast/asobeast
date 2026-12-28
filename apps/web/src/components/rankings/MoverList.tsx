@@ -54,13 +54,13 @@ function MoverLine({
   children,
 }: {
   mover: MoverRow;
-  href: string;
+  href?: string;
   period: MoverPeriod;
   children: ReactNode;
 }) {
   const change = moverChange(mover);
-  return (
-    <Link href={href} className={cn(MOVER_COLUMNS, LIST_ROW)}>
+  const cells = (
+    <>
       <span
         aria-hidden
         data-slot="mover-bar"
@@ -90,6 +90,20 @@ function MoverLine({
         </span>
         <span className="sr-only">{changeLabel(change, period)}</span>
       </span>
+    </>
+  );
+  return href === undefined ? (
+    <div
+      className={cn(
+        MOVER_COLUMNS,
+        "relative min-h-9 items-center py-1 text-dense",
+      )}
+    >
+      {cells}
+    </div>
+  ) : (
+    <Link href={href} className={cn(MOVER_COLUMNS, LIST_ROW)}>
+      {cells}
     </Link>
   );
 }
@@ -106,7 +120,7 @@ export function MoverList<Mover extends MoverRow>({
   period: MoverPeriod;
   empty: string;
   changeHeading?: string;
-  hrefOf: (mover: Mover) => string;
+  hrefOf?: (mover: Mover) => string;
   lead: (mover: Mover) => ReactNode;
 }) {
   if (movers.length === 0) {
@@ -121,9 +135,9 @@ export function MoverList<Mover extends MoverRow>({
       </div>
       <ul className="flex flex-col">
         {movers.map((mover) => {
-          const href = hrefOf(mover);
+          const href = hrefOf?.(mover);
           return (
-            <li key={href}>
+            <li key={href ?? mover.keywordId}>
               <MoverLine mover={mover} href={href} period={period}>
                 {lead(mover)}
               </MoverLine>

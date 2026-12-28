@@ -67,6 +67,14 @@ import {
 import "./keyword-map.mts";
 import "./keyword-insights.mts";
 import { planMockImport } from "./keyword-import.mts";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ACTIONS_COOKIE,
+  PRIVATE_ACTIONS,
+  PRIVATE_METADATA_AUDIT,
+  PRIVATE_REPORT_COOKIE,
+  withPrivateParts,
+} from "./report-fixtures.mts";
 import { summarizeActions } from "./actions-summary.mts";
 import { echoRequest } from "./echo-request.mts";
 import {
@@ -184,6 +192,7 @@ import {
   ACTION_SUMMARY,
   APP_1_KEYWORDS,
   BUSY_ACTIONS_COOKIE,
+  BUSY_ONCE_COOKIE,
   BUSY_SUMMARY_COOKIE,
   SLOW_PORTFOLIO_COOKIE,
   APP_1_MARKET_SUMMARIES,
@@ -1367,6 +1376,16 @@ function whileBusy(cookie: string, route: Route): Route {
   };
 }
 
+const busyAnswersGiven = new Set<string>();
+
+function busyOnce(req: IncomingMessage, pathname: string): boolean {
+  const asked = cookieValue(req, BUSY_ONCE_COOKIE);
+  if (asked === undefined || !asked.endsWith(`:${pathname}`)) return false;
+  if (busyAnswersGiven.has(asked)) return false;
+  busyAnswersGiven.add(asked);
+  return true;
+}
+
 const LATE_ANSWER_MS = 500;
 
 function answeringLate(
@@ -1617,7 +1636,7 @@ type GatedReply = (
 ) => unknown;
 
 function gatedRoute(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   pattern: RegExp,
   reply: GatedReply,
   admits: (req: IncomingMessage) => boolean,
@@ -1651,6 +1670,39 @@ function operatorRoute(pattern: RegExp, reply: GatedReply): Route {
     pattern,
     reply,
     (req) => viewerOf(req).platformOperator,
+  );
+}
+
+interface MockAiSettingsState {
+  provider: "openai" | "compatible";
+  apiKeySet: boolean;
+  baseUrl: string | null;
+  model: string | null;
+  configured: boolean;
+  lockedByEnv: boolean;
+  encryptionAvailable: boolean;
+  updatedAt: string | null;
+}
+
+const adminAiStates = new Map<string, MockAiSettingsState>();
+
+function adminAiKey(req: IncomingMessage): string {
+  const match = /e2e_ai_session=([^;\s]+)/.exec(req.headers.cookie ?? "");
+  return match?.[1] ?? "default";
+}
+
+function adminAiStateFor(req: IncomingMessage): MockAiSettingsState {
+  return (
+    adminAiStates.get(adminAiKey(req)) ?? {
+      provider: "openai",
+      apiKeySet: false,
+      baseUrl: null,
+      model: "gpt-5.6-luna",
+      configured: false,
+      lockedByEnv: false,
+      encryptionAvailable: true,
+      updatedAt: null,
+    }
   );
 }
 
@@ -2631,6 +2683,9 @@ const runState = (
   error,
 });
 
+const printsPrivateReport = (req: IncomingMessage): boolean =>
+  hasCookie(req, PRIVATE_REPORT_COOKIE, "1");
+
 function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (id === "app-gp") return PLAY_AUDIT;
   if (id === "app-long") return LONG_AUDIT;
@@ -2638,10 +2693,29 @@ function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (hasCookie(req, "e2e_audit", "provisional")) {
     return { ...PROVISIONAL_AUDIT, appId: id };
   }
+  if (printsPrivateReport(req)) return withPrivateParts(APP_AUDIT);
   return { ...APP_AUDIT, appId: id };
 }
 
+function fromKeywordField(
+  keywords: TrackedKeywordItem[],
+  req: IncomingMessage,
+): TrackedKeywordItem[] {
+  const named = cookieValue(req, "e2e_field_keywords");
+  if (named === undefined) return keywords;
+  const texts = decodeURIComponent(named).split(",");
+  return keywords.map((keyword) =>
+    named === "all" || texts.includes(keyword.text)
+      ? { ...keyword, source: "KEYWORD_FIELD" }
+      : keyword,
+  );
+}
+
 const AUDIT_SLOW_MS = 1_500;
+const AUDIT_SLOWER_MS = 4_000;
+
+const hasListing = (id: string): boolean =>
+  id === IMPORTED_APP.id || apps.some((app) => app.id === id);
 
 function auditFor(id: string, req: IncomingMessage, res: ServerResponse): void {
   const base = auditBase(id, req);
@@ -2797,6 +2871,8 @@ function actionsCrowded(req: IncomingMessage): boolean {
 }
 
 function actionRows(req: IncomingMessage): ActionItem[] {
+  if (printsPrivateReport(req)) return PRIVATE_ACTIONS;
+  if (hasCookie(req, AUDIT_ACTIONS_COOKIE, "1")) return AUDIT_ACTIONS;
   if (hasCookie(req, PLACED_COOKIE, "1")) return placedActions;
   return actionsCrowded(req) ? crowdedActions : actions;
 }
@@ -2866,7 +2942,14 @@ function actionListFor(
   const items = actionsUngenerated(req)
     ? []
     : filterActions(url, appId, actionRows(req));
-  return { items, total: items.length, generatedAt: actionsGeneratedAt(req) };
+  const limit = Number(
+    url.searchParams.get("limit") ?? QUERY_BOUNDS.actionsLimit.default,
+  );
+  return {
+    items: items.slice(0, limit),
+    total: items.length,
+    generatedAt: actionsGeneratedAt(req),
+  };
 }
 
 const DELETION_COOKIE = "workspace_deletion_requested";
@@ -3496,6 +3579,106 @@ const routes: Route[] = [
   },
   operatorRoute(/^\/admin\/proxy-pool$/, (req) =>
     hasCookie(req, "e2e_proxy_pool", "1") ? PROXY_POOL_ON : PROXY_POOL_OFF,
+  ),
+  operatorRoute(/^\/admin\/ai$/, (req) => {
+    const lockedByEnv = hasCookie(req, "e2e_ai_env_locked", "1");
+    const encryptionAvailable = !hasCookie(req, "e2e_ai_no_encryption", "1");
+    if (lockedByEnv) {
+      return {
+        provider: "openai",
+        apiKeySet: true,
+        baseUrl: null,
+        model: "gpt-4o",
+        configured: true,
+        lockedByEnv: true,
+        encryptionAvailable,
+        updatedAt: null,
+      };
+    }
+    return { ...adminAiStateFor(req), encryptionAvailable };
+  }),
+  gatedRoute(
+    "PUT",
+    /^\/admin\/ai$/,
+    async (req) => {
+      if (hasCookie(req, "e2e_ai_env_locked", "1")) {
+        return new Refusal(
+          409,
+          "AI settings are locked by environment variables.",
+        );
+      }
+      if (hasCookie(req, "e2e_ai_no_encryption", "1")) {
+        return new Refusal(
+          409,
+          "AI settings require STORE_CONNECT_ENCRYPTION_KEY.",
+        );
+      }
+      const body = JSON.parse((await readBody(req)) || "{}") as {
+        provider?: "openai" | "compatible";
+        apiKey?: string | null;
+        baseUrl?: string | null;
+        model?: string | null;
+      };
+      const current = adminAiStateFor(req);
+      const nextBaseUrl =
+        body.baseUrl === undefined
+          ? current.baseUrl
+          : body.baseUrl?.trim() || null;
+      const baseUrlChanged = nextBaseUrl !== current.baseUrl;
+      const apiKeySet =
+        body.apiKey === undefined
+          ? baseUrlChanged
+            ? false
+            : current.apiKeySet
+          : Boolean(body.apiKey?.trim());
+      const parsedHost = nextBaseUrl ? URL.parse(nextBaseUrl)?.hostname : null;
+      const nextProvider =
+        parsedHost &&
+        parsedHost !== "openai.com" &&
+        !parsedHost.endsWith(".openai.com")
+          ? "compatible"
+          : "openai";
+      const next: MockAiSettingsState = {
+        provider: nextProvider,
+        apiKeySet,
+        baseUrl: nextBaseUrl,
+        model:
+          body.model === undefined
+            ? current.model
+            : body.model?.trim() || "gpt-5.6-luna",
+        configured: apiKeySet,
+        lockedByEnv: false,
+        encryptionAvailable: true,
+        updatedAt: "2026-12-20T18:00:00.000Z",
+      };
+      adminAiStates.set(adminAiKey(req), next);
+      return next;
+    },
+    (req) => viewerOf(req).platformOperator,
+  ),
+  gatedRoute(
+    "POST",
+    /^\/admin\/ai\/test$/,
+    (req) => {
+      const state = hasCookie(req, "e2e_ai_env_locked", "1")
+        ? { provider: "openai" as const, model: "gpt-4o", configured: true }
+        : adminAiStateFor(req);
+      if (!state.configured) {
+        return {
+          ok: false,
+          provider: null,
+          model: null,
+          error: "AI is not configured.",
+        };
+      }
+      return {
+        ok: true,
+        provider: state.provider,
+        model: state.model,
+        error: null,
+      };
+    },
+    (req) => viewerOf(req).platformOperator,
   ),
   supportRoute(/^\/admin\/support\/conversion$/, (req, query) =>
     adminConversion(
@@ -5058,14 +5241,15 @@ const routes: Route[] = [
       const scoped = country
         ? dataset.keywords.filter((keyword) => keyword.country === country)
         : dataset.keywords;
+      const fielded = fromKeywordField(scoped, req);
       const noAppsScoped =
         id === "app-1" && hasNoApps(req)
-          ? scoped.map((keyword) =>
+          ? fielded.map((keyword) =>
               keyword.keywordId === NO_APPS_KEYWORD_ID
                 ? { ...keyword, latestResultCount: 0 }
                 : keyword,
             )
-          : scoped;
+          : fielded;
       const polishHistory =
         id === "app-1" && country === "pl" && hasPolishHistory(req)
           ? [PL_HISTORY_KEYWORD]
@@ -5149,10 +5333,7 @@ const routes: Route[] = [
     pattern: /^\/apps\/([^/]+)\/metadata\/audit$/,
     handler: ([id], req, res) => {
       const path = req.url ?? "/";
-      if (
-        !apps.some((app) => app.id === id) &&
-        !Object.hasOwn(METADATA_AUDITS, id)
-      ) {
+      if (!hasListing(id) && !Object.hasOwn(METADATA_AUDITS, id)) {
         return json(res, 404, errorEnvelope(404, path, "App not found"));
       }
       const query = new URL(path, "http://localhost").searchParams;
@@ -5178,7 +5359,9 @@ const routes: Route[] = [
       }
       const audit = metadataAuditVariant(
         cookieValue(req, METADATA_AUDIT_COOKIE),
-        METADATA_AUDITS[id] ?? METADATA_AUDIT,
+        printsPrivateReport(req)
+          ? PRIVATE_METADATA_AUDIT
+          : (METADATA_AUDITS[id] ?? METADATA_AUDIT),
       );
       const home = DATASETS[id]?.detail.country;
       json(
@@ -5220,7 +5403,7 @@ const routes: Route[] = [
     handler: async ([id], req, res) => {
       await delayFromCookie(req, DRAFTS_LATENCY_COOKIE);
       withBody<MetadataAssistantRequest>(req, res, (body) => {
-        if (!apps.some((app) => app.id === id)) {
+        if (!hasListing(id)) {
           return json(
             res,
             404,
@@ -5329,7 +5512,7 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/audit$/,
     handler: ([id], req, res) => {
-      if (!apps.some((app) => app.id === id)) {
+      if (!hasListing(id)) {
         json(res, 404, errorEnvelope(404, req.url ?? "/", "App not found"));
         return;
       }
@@ -5341,6 +5524,10 @@ const routes: Route[] = [
         setTimeout(() => auditFor(id, req, res), AUDIT_SLOW_MS);
         return;
       }
+      if (hasCookie(req, "e2e_audit_slow", "slower")) {
+        setTimeout(() => auditFor(id, req, res), AUDIT_SLOWER_MS);
+        return;
+      }
       auditFor(id, req, res);
     },
   },
@@ -5348,7 +5535,7 @@ const routes: Route[] = [
     method: "POST",
     pattern: /^\/apps\/([^/]+)\/audit\/ai\/runs$/,
     handler: ([id], req, res) => {
-      if (!apps.some((app) => app.id === id)) {
+      if (!hasListing(id)) {
         json(res, 404, errorEnvelope(404, req.url ?? "/", "App not found"));
         return;
       }
@@ -5359,7 +5546,7 @@ const routes: Route[] = [
     method: "GET",
     pattern: /^\/apps\/([^/]+)\/audit\/history$/,
     handler: ([id], req, res) =>
-      apps.some((app) => app.id === id)
+      hasListing(id)
         ? json(res, 200, {
             points: auditHistoryFor(
               id,
@@ -6797,6 +6984,14 @@ const server = createServer(async (req, res) => {
       res,
       401,
       errorEnvelope(401, req.url ?? "/", "Not authenticated"),
+    );
+  }
+  if (busyOnce(req, pathname)) {
+    return json(
+      res,
+      503,
+      { ...errorEnvelope(503, req.url ?? "/"), retryAfterSeconds: 1 },
+      { "retry-after": "1" },
     );
   }
   for (const route of routes) {

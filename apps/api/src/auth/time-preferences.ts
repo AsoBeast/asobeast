@@ -31,6 +31,12 @@ function listedSpelling(zone: string): string {
   );
 }
 
+export function browserTimeZone(value: unknown): string | null {
+  return typeof value === 'string' && isValidTimeZone(value)
+    ? listedSpelling(value)
+    : null;
+}
+
 export function preferenceChanges(
   request: UpdatePreferencesRequest,
 ): Prisma.UserUpdateInput {

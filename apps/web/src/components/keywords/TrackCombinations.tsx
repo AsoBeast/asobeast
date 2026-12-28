@@ -11,6 +11,7 @@ import {
   type TrackOutcome,
 } from "@/lib/keyword-combinations";
 import { invalidateKeywordMutation } from "@/lib/queries";
+import { tryAgainIfBusy } from "@/lib/query-retry";
 import { useSingleFlight } from "@/lib/single-flight";
 import type { CombinationTable } from "./CombinationFilters";
 import {
@@ -50,7 +51,9 @@ export function TrackCombinations({
 
   const track = useMutation({
     mutationFn: (phrases: string[]) =>
-      trackInChunks(phrases, (chunk) => addKeywords(id, chunk, homeCountry)),
+      trackInChunks(phrases, (chunk) =>
+        tryAgainIfBusy(() => addKeywords(id, chunk, homeCountry)),
+      ),
     onSuccess: (outcome: TrackOutcome, phrases) => {
       invalidateKeywordMutation(queryClient, id);
       table.resetRowSelection();
