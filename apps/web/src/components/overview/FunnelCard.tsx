@@ -49,6 +49,7 @@ import {
 import { PANEL_ACTION, PANEL_HEADER } from "@/components/layout/panel-classes";
 import { cn } from "@/lib/utils";
 import { FunnelHelp } from "./FunnelHelp";
+import { FunnelPagesTable } from "./FunnelPagesTable";
 import { FunnelTilesSkeleton } from "./skeletons";
 
 const SHOWN_SPIKES = 2;
@@ -215,6 +216,7 @@ function FunnelTiles({ report }: { report: StoreFunnelReport }) {
             .join(" ")}
         </p>
       )}
+      <FunnelPagesTable pages={report.pages} store={report.store} />
       <CardFooter>
         {[
           `${copy.console}.`,

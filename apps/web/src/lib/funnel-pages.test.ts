@@ -1,0 +1,76 @@
+import type { StoreFunnelPage } from "@asobeast/shared";
+import { describe, expect, it } from "vitest";
+import { funnelPageRows } from "./funnel-pages";
+
+const page = (
+  title: string,
+  conversion: number | null,
+  ratio: number | null,
+  pageViews = 500,
+  gets = 40,
+): StoreFunnelPage => ({
+  title,
+  counts: {
+    impressions: null,
+    uniqueImpressions: null,
+    pageViews,
+    gets,
+    conversion,
+  },
+  defaultConversion: 0.08,
+  ratio,
+});
+
+const titles = (rows: readonly { title: string }[]) =>
+  rows.map((row) => row.title);
+
+describe("funnelPageRows", () => {
+  it("lists no rows without pages", () => {
+    expect(funnelPageRows(undefined)).toEqual([]);
+    expect(funnelPageRows([])).toEqual([]);
+  });
+
+  it("keeps the order the API answers", () => {
+    const rows = funnelPageRows([
+      page("Default Page", 0.08, 1),
+      page("Onboarding tour", 0.12, 1.5),
+      page("Welcome", 0.0437, 0.546),
+    ]);
+
+    expect(titles(rows)).toEqual([
+      "Default Page",
+      "Onboarding tour",
+      "Welcome",
+    ]);
+  });
+
+  it("turns a ratio into whole percent of the default conversion", () => {
+    const rows = funnelPageRows([
+      page("Default Page", 0.08, 1),
+      page("Welcome", 0.0437, 0.546),
+      page("Onboarding tour", 0.12, 1.5),
+    ]);
+
+    expect(rows.map((row) => row.ratioPercent)).toEqual([100, 55, 150]);
+  });
+
+  it("gives a null ratio the missing state", () => {
+    const rows = funnelPageRows([page("Welcome", 0.04, null)]);
+
+    expect(rows[0]?.ratioPercent).toBeNull();
+  });
+
+  it("gives a null conversion the missing state", () => {
+    const rows = funnelPageRows([page("Welcome", null, null)]);
+
+    expect(rows[0]?.conversion).toBeNull();
+  });
+
+  it("keeps reported zeros and a missing conversion beside them", () => {
+    const rows = funnelPageRows([page("Welcome", null, null, 0, 0)]);
+
+    expect(rows[0]?.pageViews).toBe(0);
+    expect(rows[0]?.gets).toBe(0);
+    expect(rows[0]?.conversion).toBeNull();
+  });
+});

@@ -1,0 +1,181 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
+import type { StoreFunnelPage } from "@asobeast/shared";
+import { BUSY_ONCE_COOKIE } from "./fixtures.mts";
+import { seedCookies } from "./routes.mts";
+import { expect, test } from "./session.mts";
+import { APP_1_FUNNEL, APP_1_FUNNEL_PL } from "./store-funnel.mts";
+
+const FUNNEL_ROUTE = /\/apps\/app-1\/funnel\?/;
+
+const pageRow = (
+  title: string,
+  conversion: number | null,
+  ratio: number | null,
+  pageViews = 500,
+  gets = 40,
+): StoreFunnelPage => ({
+  title,
+  counts: {
+    impressions: null,
+    uniqueImpressions: null,
+    pageViews,
+    gets,
+    conversion,
+  },
+  defaultConversion: 0.08,
+  ratio,
+});
+
+const DEFAULT_PAGES: StoreFunnelPage[] = [
+  pageRow("Default Page", 0.08, 1),
+  pageRow("Summer sale", 0.0437, 0.546),
+  pageRow("Onboarding tour", 0.12, 1.5),
+];
+
+const LOST_PAGES: StoreFunnelPage[] = [
+  pageRow("Default Page", 0.08, 1),
+  pageRow("Empty page", null, null, 0, 0),
+];
+
+const PL_PAGES: StoreFunnelPage[] = [pageRow("Default Page", 0.02, 1, 180, 4)];
+
+const withPages = (
+  page: Page,
+  pagesOf: (country: string | null) => StoreFunnelPage[] | undefined,
+) =>
+  page.route(FUNNEL_ROUTE, (route) => {
+    const { searchParams } = new URL(route.request().url());
+    const country = searchParams.get("country");
+    const report =
+      country === "pl"
+        ? { ...APP_1_FUNNEL_PL, pages: pagesOf("pl") }
+        : { ...APP_1_FUNNEL, pages: pagesOf(country) };
+    return route.fulfill({ json: report });
+  });
+
+const cellTexts = (page: Page) =>
+  page
+    .locator("section:has(#product-pages) tbody tr")
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        Array.from(
+          row.querySelectorAll("td"),
+          (cell) => cell.textContent ?? "",
+        ),
+      ),
+    );
+
+const pagesSection = (page: Page) =>
+  page.locator("section:has(#product-pages)");
+
+test("lists each product page in the order the API answers", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => DEFAULT_PAGES);
+  await page.goto("/apps/app-1");
+
+  await expect(page.locator("#product-pages")).toBeVisible();
+  expect(await cellTexts(page)).toEqual([
+    ["Default Page", "500", "40", "8.0%", "100%"],
+    ["Summer sale", "500", "40", "4.4%", "55%"],
+    ["Onboarding tour", "500", "40", "12.0%", "150%"],
+  ]);
+  await expect(
+    pagesSection(page).getByText(
+      "Conversion per page is Get taps over product page views",
+    ),
+  ).toBeVisible();
+  await expect(
+    pagesSection(page).getByText("last 28 complete days"),
+  ).toBeVisible();
+});
+
+test("shows a dash with a reason when Apple reports no conversion", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => LOST_PAGES);
+  await page.goto("/apps/app-1");
+
+  const empty = page
+    .locator("section:has(#product-pages) tbody tr")
+    .filter({ hasText: "Empty page" });
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText("No product page views");
+  await expect(empty).toContainText(
+    "No conversion to compare with the default page",
+  );
+  await expect(empty).not.toContainText("0%");
+  await expect(empty.locator("td").nth(1)).toContainText("0");
+  await expect(empty.locator("td").nth(2)).toContainText("0");
+});
+
+test("shows no product pages table without pages in the answer", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1");
+
+  await expect(
+    page.getByRole("heading", { name: /^Store funnel/ }),
+  ).toBeVisible();
+  await expect(page.locator("#product-pages")).toHaveCount(0);
+});
+
+test("a link to the pages table opens the overview at its heading", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => DEFAULT_PAGES);
+  await page.goto("/apps/app-1?market=us#product-pages");
+
+  const heading = page.locator("#product-pages");
+  await expect(heading).toBeVisible();
+  await expect
+    .poll(() =>
+      heading.evaluate((element) => {
+        const { top } = element.getBoundingClientRect();
+        const header = document.querySelector("header");
+        const { bottom } = header?.getBoundingClientRect() ?? { bottom: 0 };
+        return top >= bottom && window.scrollY > 0;
+      }),
+    )
+    .toBe(true);
+});
+
+test("the table follows the market switch", async ({ page }) => {
+  await withPages(page, (country) =>
+    country === "pl" ? PL_PAGES : DEFAULT_PAGES,
+  );
+  await page.goto("/apps/app-1");
+
+  await expect(pagesSection(page).locator("tbody tr")).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Market" }).click();
+  await page.getByRole("option", { name: "PL · Poland" }).click();
+
+  const table = pagesSection(page).locator("tbody");
+  await expect(table.locator("tr")).toHaveCount(1);
+  await expect(table.locator("tr").first()).toContainText("Default Page");
+  await expect(table.locator("tr").first()).toContainText("180");
+  await expect(table.locator("tr").first()).toContainText("2.0%");
+});
+
+test("shows no product pages table on google play", async ({ page }) => {
+  await page.goto("/apps/app-gp");
+
+  await expect(
+    page.getByRole("heading", { name: /^Store funnel/ }),
+  ).toBeVisible();
+  await expect(page.locator("#product-pages")).toHaveCount(0);
+});
