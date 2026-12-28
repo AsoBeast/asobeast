@@ -19,16 +19,27 @@ import {
   APP_STORE_LOCALIZATIONS,
   AppStoreLocalization,
   PLAY_POLICY_TERMS,
+  UNPROVABLE_TERMS,
 } from '@asobeast/shared';
+import { rankClaimIssues } from './rank-claims';
 
 const MAX_KEYWORDS = 25;
 
-const NO_POLICY_TERMS = `Never use ${PLAY_POLICY_TERMS.map((term) => `"${term}"`).join(', ')}.`;
+const RANK_CLAIM_FIELDS: ReadonlySet<MetadataField> = new Set([
+  'title',
+  'subtitle',
+]);
+
+const quoted = (terms: readonly string[]): string =>
+  terms.map((term) => `"${term}"`).join(', ');
+
+const NO_POLICY_TERMS = `Never use ${quoted(PLAY_POLICY_TERMS)}.`;
+const NO_RANK_CLAIMS = `Never claim to be first, in any language: no ${quoted(UNPROVABLE_TERMS)}, except inside the app's own name.`;
 
 const STORE_RULES: Record<Store, string[]> = {
   APP_STORE: [
-    'Title: max 30 chars, indexed, highest weight — lead with the primary keyword.',
-    'Subtitle: max 30 chars, indexed — add secondary keywords, never repeat the title.',
+    `Title: max 30 chars, indexed, highest weight — lead with the primary keyword. ${NO_RANK_CLAIMS}`,
+    `Subtitle: max 30 chars, indexed — add secondary keywords, never repeat the title. ${NO_RANK_CLAIMS}`,
     'Keyword field: max 100 chars, comma-separated with NO spaces, singular forms, no words already in title or subtitle, no brand or category words.',
     'Description: not indexed — write for conversion with a strong first line.',
   ],
@@ -169,7 +180,7 @@ export const buildAssistantContext = (
   return lines.join('\n');
 };
 
-const lintFor = (
+const fieldIssues = (
   store: Store,
   draft: { field: MetadataField; value: string },
   context: LintContext,
@@ -191,6 +202,18 @@ const lintFor = (
       return [];
   }
 };
+
+const lintFor = (
+  store: Store,
+  draft: { field: MetadataField; value: string },
+  context: LintContext,
+  limit: number,
+): LintIssue[] => [
+  ...fieldIssues(store, draft, context, limit),
+  ...(store === Store.APP_STORE && RANK_CLAIM_FIELDS.has(draft.field)
+    ? rankClaimIssues(draft.value, context.ownNames)
+    : []),
+];
 
 export const validateDrafts = (
   raw: unknown,

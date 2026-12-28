@@ -119,7 +119,8 @@ export class MetadataAssistantService {
       brandTokens: tokenize(app.name ?? ''),
       competitorNames,
       trackedKeywords: targets.map((item) => item.text),
-      ownNames,
+      ownNames:
+        app.store === Store.APP_STORE && app.name ? [app.name] : ownNames,
       languages: [
         ...judgedListingLanguages(
           app,

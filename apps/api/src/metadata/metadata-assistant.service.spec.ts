@@ -368,4 +368,40 @@ describe('MetadataAssistantService', () => {
         ?.issues.map((issue) => issue.rule),
     ).not.toContain('policy-term');
   });
+
+  it('flags a claim to be first in an App Store draft, but not the name of the app', async () => {
+    const spend = jest.fn().mockResolvedValue(
+      aiCompletion({
+        drafts: [
+          { field: 'title', value: 'Best Fiends: Puzzle', rationale: '' },
+          { field: 'subtitle', value: 'The best match game', rationale: '' },
+          { field: 'keywordField', value: 'best,match,puzzle', rationale: '' },
+        ],
+      }),
+    );
+    const flaggedFor = async (name: string) => {
+      const service = appStoreService(spend);
+      jest.spyOn(service['prisma'].app, 'findFirst').mockResolvedValue({
+        id: 'app-1',
+        store: 'APP_STORE',
+        country: 'us',
+        name,
+        storeAppId: '868013618',
+      } as never);
+      const { drafts } = await service.generate('app-1', {}, 'usr_1');
+      return drafts.flatMap(({ field, issues }) =>
+        issues.some(({ rule }) => rule === 'policy-term') ? [field] : [],
+      );
+    };
+
+    expect(await flaggedFor('Match Puzzle')).toEqual(['title', 'subtitle']);
+    expect(await flaggedFor('Best Fiends - Match 3 Games')).toEqual([
+      'subtitle',
+    ]);
+    expect(await flaggedFor('Best Fiends Match 3 Games')).toEqual(['subtitle']);
+    expect(await flaggedFor('Match Puzzle: Best Games')).toEqual([
+      'title',
+      'subtitle',
+    ]);
+  });
 });
