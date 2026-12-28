@@ -4,7 +4,6 @@ import {
   LintContext,
   MetadataField,
   PLAY_POLICY_TERMS,
-  UNPROVABLE_TERMS,
   MetadataAuditResult,
   TrackedKeywordItem,
 } from '@asobeast/shared';
@@ -345,20 +344,15 @@ describe('store rules', () => {
   });
 
   it('the App Store title and subtitle rules forbid a claim to be first', () => {
-    const rules = rulesOf(Store.APP_STORE);
-    const forbids = (line: string) =>
-      UNPROVABLE_TERMS.every((term) => line.includes(`"${term}"`));
+    const noClaim =
+      'Never claim to be first, in any language: no "best", "top", "number one", "#1", except inside the app\'s own name.';
 
-    expect(rules.filter(forbids).map((line) => line.split(':')[0])).toEqual([
-      '- Title',
-      '- Subtitle',
-    ]);
-    expect(rules).toContain(
+    expect(rulesOf(Store.APP_STORE)).toEqual([
+      `- Title: max 30 chars, indexed, highest weight — lead with the primary keyword. ${noClaim}`,
+      `- Subtitle: max 30 chars, indexed — add secondary keywords, never repeat the title. ${noClaim}`,
       '- Keyword field: max 100 chars, comma-separated with NO spaces, singular forms, no words already in title or subtitle, no brand or category words.',
-    );
-    expect(rules).toContain(
       '- Description: not indexed — write for conversion with a strong first line.',
-    );
+    ]);
   });
 
   it('a draft with a policy term is returned with its error', () => {

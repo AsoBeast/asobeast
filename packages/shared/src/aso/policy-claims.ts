@@ -113,7 +113,7 @@ const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
     'will',
   ]),
 };
-const RANK_CLAIM = /#\s?1(?!\d)/;
+const RANK_CLAIM = /#\s*1(?!\d)/;
 const DISCOUNT_CLAIM = /\p{N}+\s?%[\s-]?off(?![\p{L}\p{N}])/iu;
 const DIGIT = /\p{N}/u;
 const HYPHENATED = /\p{L}-$/u;

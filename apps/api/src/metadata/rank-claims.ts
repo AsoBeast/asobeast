@@ -12,8 +12,10 @@ const LETTER_OR_DIGIT = String.raw`[\p{L}\p{M}\p{N}]`;
 const WORD_GAP = String.raw`[^\p{L}\p{M}\p{N}]+`;
 const NAME_BREAK = ' | ';
 
-const nameWordsOf = (title: string): string[] =>
-  tokenize(title.split(NAME_END)[0]);
+const nameOf = (title: string): string => title.split(NAME_END)[0];
+
+const claimsIn = (text: string): string[] =>
+  [text, ...titleSegmentsOf(text)].flatMap((part) => unprovableClaims(part));
 
 const openingOf = ([first, second, ...rest]: readonly string[]): string => {
   const required = second === undefined ? [first] : [first, second];
@@ -25,7 +27,7 @@ const openingOf = ([first, second, ...rest]: readonly string[]): string => {
 };
 
 function withoutName(text: string, title: string): string {
-  const words = nameWordsOf(title);
+  const words = tokenize(nameOf(title));
   if (words.length === 0) return text;
   const name = new RegExp(`(?<!${LETTER_OR_DIGIT})${openingOf(words)}`, 'gu');
   return text
@@ -38,12 +40,11 @@ export function rankClaimIssues(
   text: string,
   ownTitles: readonly string[] = [],
 ): LintIssue[] {
-  const judged = ownTitles.reduce(
-    withoutName,
-    lowerCase(text.normalize('NFC')),
-  );
-  const claims = [judged, ...titleSegmentsOf(judged)].flatMap((part) =>
-    unprovableClaims(part),
+  const draft = lowerCase(text.normalize('NFC'));
+  const inNames = new Set(ownTitles.map(nameOf).flatMap(claimsIn));
+  const besideNames = new Set(claimsIn(ownTitles.reduce(withoutName, draft)));
+  const claims = claimsIn(draft).filter(
+    (claim) => !inNames.has(claim) || besideNames.has(claim),
   );
   return [...new Set(claims)].map((claim) => ({
     rule: POLICY_TERM,
