@@ -1,8 +1,15 @@
 import { RANK_DEPTH, UNSCORED_TRAFFIC } from '@asobeast/shared';
-import { Ranking, TrackedRow, visibilityAt } from './analytics.support';
+import type { DayChecks } from '../rankings/day-checks';
 import {
-  RivalVoice,
-  rivalVoice,
+  Ranking,
+  TrackedRow,
+  visibilityAt,
+  visibilityPoints,
+} from './analytics.support';
+import {
+  dailyVoices,
+  DailyVoice,
+  dayVoices,
   shareAt,
   shareOfVoicePoints,
   shareOfVoiceSummary,
@@ -50,16 +57,35 @@ const rowsAt = (
     row(keywordId, traffic[index], [check(date, positions[index])]),
   );
 
+const checksOf = (
+  appId: string,
+  checks: Record<string, Ranking[]>,
+): DayChecks[] => {
+  const all = Object.entries(checks).flatMap(([keywordId, rankings]) =>
+    rankings.map(({ date, position }) => ({ keywordId, date, position })),
+  );
+  return [...new Set(all.map(({ date }) => date))].map((date) => {
+    const checked = all.filter((one) => one.date === date);
+    return {
+      appId,
+      date,
+      keywordIds: checked.map(({ keywordId }) => keywordId),
+      positions: checked.map(({ position }) => position),
+    };
+  });
+};
+
 const rivalAt = (
   rows: TrackedRow[],
   checks: Record<string, Ranking[]>,
-): RivalVoice => rivalVoice(rows, new Map(Object.entries(checks)));
+): DailyVoice =>
+  dailyVoices(['rival'], dayVoices([rows], checksOf('rival', checks))[0])[0];
 
 const rivalOf = (
   rows: TrackedRow[],
   positions: (number | null)[],
   date = D0,
-): RivalVoice =>
+): DailyVoice =>
   rivalAt(
     rows,
     Object.fromEntries(
@@ -68,6 +94,14 @@ const rivalOf = (
         [check(date, positions[index])],
       ]),
     ),
+  );
+
+const voiceOf = (rows: TrackedRow[]): DailyVoice =>
+  new Map(
+    visibilityPoints(rows, null).map(({ date, visibility }) => [
+      date,
+      visibility,
+    ]),
   );
 
 describe('shareAt', () => {
@@ -170,7 +204,7 @@ describe('shareAt', () => {
   });
 });
 
-describe('rivalVoice', () => {
+describe('dayVoices', () => {
   it('keeps one visibility per day the competitor was checked', () => {
     const rows = rowsAt([1, 2, 3]);
 
@@ -198,6 +232,33 @@ describe('rivalVoice', () => {
     ).toEqual(new Map([['2026-11-03', 62.5]]));
   });
 
+  it('leaves out a day only a keyword outside the list was checked', () => {
+    const [, second] = rowsAt([1, 2, 3]);
+
+    expect(rivalAt([second], { k1: [check(D0, null)] })).toEqual(new Map());
+    expect(rivalAt([second], { k2: [check(D0, null)] })).toEqual(
+      new Map([['2026-11-03', 0]]),
+    );
+  });
+
+  it('adds the keywords in the order of the list, not of the checks', () => {
+    const rows = Array.from({ length: 40 }, (_, index) =>
+      row(`k${index}`, index / 7, []),
+    );
+    const checked = rows.map(({ keywordId }, index): [string, Ranking[]] => [
+      keywordId,
+      [check(D0, (index % 9) + 1)],
+    ]);
+    const own = rows.map((one, index) => ({
+      ...one,
+      keyword: { ...one.keyword, rankings: checked[index][1] },
+    }));
+
+    expect(rivalAt(rows, Object.fromEntries(checked.reverse()))).toEqual(
+      new Map([['2026-11-03', visibilityAt(own, D0)]]),
+    );
+  });
+
   it('weighs each day with the popularity known on it', () => {
     const [first, second] = rowsAt([1, 2, 3]);
     const rescored: TrackedRow = {
@@ -219,6 +280,53 @@ describe('rivalVoice', () => {
         ['2026-11-03', 75],
       ]),
     );
+  });
+});
+
+describe('dayVoices of several lists', () => {
+  it('measures each list with its own keywords, oldest day first', () => {
+    const rows = rowsAt([1, 2, 3]);
+    const checks = [
+      ...checksOf('first', { k1: [check(D0, 1)], k2: [check(D0, 1)] }),
+      ...checksOf('first', { k1: [check(D1, 1)] }),
+      ...checksOf('second', { k2: [check(D0, null)] }),
+      ...checksOf('third', { k1: [check(D0, null)] }),
+    ];
+
+    expect(dayVoices([rows, rows.slice(1)], checks)).toEqual([
+      [
+        { appId: 'first', day: '2026-11-02', voice: 50 },
+        { appId: 'first', day: '2026-11-03', voice: 81.3 },
+        { appId: 'second', day: '2026-11-03', voice: 0 },
+        { appId: 'third', day: '2026-11-03', voice: 0 },
+      ],
+      [
+        { appId: 'first', day: '2026-11-03', voice: 62.5 },
+        { appId: 'second', day: '2026-11-03', voice: 0 },
+      ],
+    ]);
+  });
+});
+
+describe('dailyVoices', () => {
+  it('keeps the voices of each competitor apart, in the order asked', () => {
+    const rows = rowsAt([1, 2, 3]);
+    const [voices] = dayVoices(
+      [rows],
+      [
+        ...checksOf('first', { k1: [check(D0, 1)], k2: [check(D1, 1)] }),
+        ...checksOf('second', { k3: [check(D0, 1)] }),
+      ],
+    );
+
+    expect(dailyVoices(['second', 'unchecked', 'first'], voices)).toEqual([
+      new Map([['2026-11-03', 18.8]]),
+      new Map(),
+      new Map([
+        ['2026-11-02', 31.3],
+        ['2026-11-03', 50],
+      ]),
+    ]);
   });
 });
 
@@ -336,7 +444,7 @@ describe('shareOfVoicePoints', () => {
       ),
     );
 
-    expect(shareOfVoicePoints(threeDays, [rival])).toEqual([
+    expect(shareOfVoicePoints(voiceOf(threeDays), [rival])).toEqual([
       { date: '2026-11-02', share: 50, competitors: 1 },
       { date: '2026-11-03', share: 50, competitors: 1 },
     ]);
@@ -356,11 +464,11 @@ describe('shareOfVoicePoints', () => {
       k2: [check(D0, 1), check(D1, 1)],
     });
 
-    expect(shareOfVoicePoints(rows, [rival])).toEqual([
+    expect(shareOfVoicePoints(voiceOf(rows), [rival])).toEqual([
       { date: '2026-11-02', share: 50, competitors: 1 },
       { date: '2026-11-03', share: 50, competitors: 1 },
     ]);
-    expect(shareOfVoicePoints(rows, [wholeRival])).toEqual([
+    expect(shareOfVoicePoints(voiceOf(rows), [wholeRival])).toEqual([
       { date: '2026-11-02', share: 50, competitors: 1 },
       { date: '2026-11-03', share: 33.3, competitors: 1 },
     ]);
@@ -370,12 +478,12 @@ describe('shareOfVoicePoints', () => {
     const rows = rowsAt([3, 3, 3]);
     const rival = rivalAt(rows, { k1: [check(D0, 3), check(D1, 3)] });
 
-    expect(shareOfVoicePoints(rows, [rival]).map(({ date }) => date)).toEqual([
-      '2026-11-03',
-    ]);
+    expect(
+      shareOfVoicePoints(voiceOf(rows), [rival]).map(({ date }) => date),
+    ).toEqual(['2026-11-03']);
   });
 
   it('charts nothing without a competitor', () => {
-    expect(shareOfVoicePoints(threeDays, [])).toEqual([]);
+    expect(shareOfVoicePoints(voiceOf(threeDays), [])).toEqual([]);
   });
 });

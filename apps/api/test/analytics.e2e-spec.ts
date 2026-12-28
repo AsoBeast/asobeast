@@ -629,11 +629,11 @@ describe('AnalyticsController (e2e)', () => {
     const left = new Promise<void>((resolve) => {
       jest
         .spyOn(app.get(ShareOfVoiceService), 'history')
-        .mockImplementationOnce(async (_scope, _rows, _range, signal) => {
+        .mockImplementationOnce(async (_scope, _range, signal) => {
           signal?.addEventListener('abort', () => resolve());
           request.abort();
           await left;
-          return { shareOfVoice: [] };
+          return { points: [] };
         });
     });
     const request = api

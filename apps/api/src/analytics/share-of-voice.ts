@@ -2,16 +2,18 @@ import {
   ShareOfVoice,
   ShareOfVoicePoint,
   ShareOfVoiceReason,
+  visibility,
+  VisibilityKeyword,
 } from '@asobeast/shared';
+import type { DayChecks } from '../rankings/day-checks';
 import {
   addDays,
   capturedOn,
-  Ranking,
   toDateKey,
   TrackedRow,
   visibilityAt,
-  visibilityPoints,
 } from './analytics.support';
+import { keywordOn } from './baseline';
 
 export const SHARE_DELTA_DAYS = 7;
 
@@ -23,27 +25,94 @@ export interface VoiceShare {
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-export type RivalVoice = ReadonlyMap<string, number>;
+export type DailyVoice = ReadonlyMap<string, number>;
 
-export function rivalVoice(
-  rows: readonly TrackedRow[],
-  rankings: ReadonlyMap<string, Ranking[]>,
-): RivalVoice {
-  const rivalRows = rows.map((row) => ({
-    ...row,
-    keyword: { ...row.keyword, rankings: rankings.get(row.keywordId) ?? [] },
-  }));
-  return new Map(
-    visibilityPoints(rivalRows, null).map((point) => [
-      point.date,
-      point.visibility,
+export interface DayVoice {
+  appId: string;
+  day: string;
+  voice: number;
+}
+
+interface CheckedKeyword extends VisibilityKeyword {
+  checked: boolean;
+}
+
+function placeChecks(
+  keywordOf: ReadonlyMap<string, CheckedKeyword>,
+  { keywordIds, positions }: DayChecks,
+): void {
+  for (const keyword of keywordOf.values()) {
+    keyword.position = null;
+    keyword.checked = false;
+  }
+  keywordIds.forEach((keywordId, index) => {
+    const keyword = keywordOf.get(keywordId);
+    if (!keyword) return;
+    keyword.position = positions[index];
+    keyword.checked = true;
+  });
+}
+
+function voicesOn(
+  lists: readonly (readonly TrackedRow[])[],
+  date: Date,
+  checks: readonly DayChecks[],
+): DayVoice[][] {
+  const [everyKeyword] = lists;
+  const keywordOf = new Map(
+    everyKeyword.map((row): [string, CheckedKeyword] => [
+      row.keywordId,
+      { ...keywordOn(row, null, date), checked: false },
     ]),
   );
+  const keywords = lists.map((rows) =>
+    rows.flatMap((row) => keywordOf.get(row.keywordId) ?? []),
+  );
+  const voices = lists.map((): DayVoice[] => []);
+  const day = toDateKey(date);
+  for (const check of checks) {
+    placeChecks(keywordOf, check);
+    keywords.forEach((list, index) => {
+      if (!list.some(({ checked }) => checked)) return;
+      voices[index].push({ appId: check.appId, day, voice: visibility(list) });
+    });
+  }
+  return voices;
 }
+
+export function dayVoices(
+  lists: readonly (readonly TrackedRow[])[],
+  checks: readonly DayChecks[],
+): DayVoice[][] {
+  const days = [...new Set(checks.map(({ date }) => date.getTime()))].sort(
+    (a, b) => a - b,
+  );
+  const parts = days.map((day) =>
+    voicesOn(
+      lists,
+      new Date(day),
+      checks.filter(({ date }) => date.getTime() === day),
+    ),
+  );
+  return lists.map((_, index) => parts.flatMap((part) => part[index]));
+}
+
+export const dailyVoices = (
+  appIds: readonly string[],
+  voices: readonly DayVoice[],
+): DailyVoice[] =>
+  appIds.map(
+    (wanted) =>
+      new Map(
+        voices
+          .filter(({ appId }) => appId === wanted)
+          .map(({ day, voice }) => [day, voice]),
+      ),
+  );
 
 function shareOf(
   you: number,
-  rivals: readonly RivalVoice[],
+  rivals: readonly DailyVoice[],
   day: string,
 ): VoiceShare {
   const checked = rivals.flatMap((rival) => rival.get(day) ?? []);
@@ -59,7 +128,7 @@ function shareOf(
 
 export function shareAt(
   rows: readonly TrackedRow[],
-  rivals: readonly RivalVoice[],
+  rivals: readonly DailyVoice[],
   date: Date,
 ): VoiceShare {
   if (rivals.length === 0) {
@@ -73,7 +142,7 @@ export function shareAt(
 
 export function shareOfVoiceSummary(
   rows: readonly TrackedRow[],
-  rivals: readonly RivalVoice[],
+  rivals: readonly DailyVoice[],
   referenceDate: Date | null,
 ): ShareOfVoice {
   if (referenceDate === null) {
@@ -99,11 +168,11 @@ export function shareOfVoiceSummary(
 }
 
 export function shareOfVoicePoints(
-  rows: readonly TrackedRow[],
-  rivals: readonly RivalVoice[],
+  you: DailyVoice,
+  rivals: readonly DailyVoice[],
 ): ShareOfVoicePoint[] {
-  return visibilityPoints([...rows], null).flatMap(({ date, visibility }) => {
-    const { share, counted } = shareOf(visibility, rivals, date);
+  return [...you].flatMap(([date, voice]) => {
+    const { share, counted } = shareOf(voice, rivals, date);
     return share === null ? [] : [{ date, share, competitors: counted }];
   });
 }

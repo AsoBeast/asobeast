@@ -12,6 +12,7 @@ const BEHIND_A_MARKED_ROUTE = [
   'analytics/portfolio-insights.service.ts',
   'analytics/portfolio.service.ts',
   'analytics/rankings-comparison.service.ts',
+  'analytics/share-of-voice.service.ts',
   'audit/audit-context.loader.ts',
   'competitors/competitor-moves.service.ts',
   'competitors/competitors.controller.ts',

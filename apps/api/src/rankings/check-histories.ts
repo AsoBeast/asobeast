@@ -11,7 +11,10 @@ export interface DayCheck {
   resultCount: number | null;
 }
 
-export type HistoryWindow = { from: Date; to?: Date } | { in: readonly Date[] };
+export interface HistoryWindow {
+  from: Date;
+  to?: Date;
+}
 
 interface CheckColumns {
   days: number[];
@@ -33,23 +36,16 @@ const checksOf = (columns: CheckColumns): DayCheck[] =>
     resultCount: columns.resultCounts[index],
   }));
 
-const daysWithin = (window: HistoryWindow): Prisma.Sql => {
-  if ('in' in window) {
-    return Prisma.sql`date = ANY(${window.in.map(toDateKey)}::date[])`;
-  }
-  const until = window.to
-    ? Prisma.sql`AND date <= ${toDateKey(window.to)}::date`
-    : Prisma.empty;
-  return Prisma.sql`date >= ${toDateKey(window.from)}::date ${until}`;
-};
-
 export async function checkHistories(
   client: Client,
   appId: string,
   keywordIds: readonly string[],
-  window: HistoryWindow,
+  { from, to }: HistoryWindow,
 ): Promise<Map<string, DayCheck[]>> {
   if (keywordIds.length === 0) return new Map();
+  const until = to
+    ? Prisma.sql`AND date <= ${toDateKey(to)}::date`
+    : Prisma.empty;
   const rows = await client.$queryRaw<HistoryRow[]>`
     SELECT "keywordId",
       json_build_object(
@@ -61,7 +57,8 @@ export async function checkHistories(
     FROM "KeywordRanking"
     WHERE "appId" = ${appId}
       AND "keywordId" = ANY(${[...new Set(keywordIds)]}::text[])
-      AND ${daysWithin(window)}
+      AND date >= ${toDateKey(from)}::date
+      ${until}
     GROUP BY "keywordId"`;
   return new Map(rows.map((row) => [row.keywordId, checksOf(row.checks)]));
 }

@@ -197,29 +197,19 @@ export class AnalyticsService {
         : HISTORY_MAX_DAYS,
     );
 
-    const [withDayBefore, reference] = await Promise.all([
-      trackedRows(
-        this.prisma,
-        { appId, country: query.country },
-        addDays(from, -1),
-        to,
-      ),
-      referenceDate(this.prisma, { appId, country: query.country }),
-    ]);
-    const rows = rankingsSince(withDayBefore, from);
-    const points = visibilityPoints(withDayBefore, reference).filter(
-      (point) => point.date >= toDateKey(from),
-    );
-    if (query.compare !== 'competitors') {
-      return { points };
+    const scope = { appId, country: query.country };
+    if (query.compare === 'competitors') {
+      return this.shares.history(scope, { from, to }, left);
     }
-    const shares = await this.shares.history(
-      { appId, country: query.country },
-      rows,
-      { from, to },
-      left,
-    );
-    return { points, ...shares };
+    const [rows, reference] = await Promise.all([
+      trackedRows(this.prisma, scope, addDays(from, -1), to),
+      referenceDate(this.prisma, scope),
+    ]);
+    return {
+      points: visibilityPoints(rows, reference).filter(
+        (point) => point.date >= toDateKey(from),
+      ),
+    };
   }
 
   async rankDistributionHistory(

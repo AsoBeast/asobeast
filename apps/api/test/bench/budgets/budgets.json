@@ -760,7 +760,7 @@
     },
     "GET /apps/{id}/summary": {
       "p50Ms": 4000,
-      "statements": 45
+      "statements": 41
     },
     "GET /apps/{id}/visibility-history": {
       "p50Ms": 5200,
