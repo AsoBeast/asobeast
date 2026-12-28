@@ -28,6 +28,7 @@ const ROW: TrackedRow = {
 const RIVAL_CHECKS = [
   { appId: 'rival', keywordId: 'k1', date: D0, position: 3 },
   { appId: 'rival', keywordId: 'k1', date: addDays(D0, -7), position: null },
+  { appId: 'rival', keywordId: 'k1', date: addDays(D0, -60), position: 3 },
   { appId: 'second', keywordId: 'k1', date: D0, position: 1 },
 ];
 
@@ -199,7 +200,7 @@ describe('ShareOfVoiceService.history', () => {
       ...ROW,
       keyword: {
         ...ROW.keyword,
-        rankings: [0, -7].map((days) => ({
+        rankings: [0, -7, -60].map((days) => ({
           date: addDays(D0, days),
           position: 3,
           depth: RANK_DEPTH,
@@ -218,6 +219,7 @@ describe('ShareOfVoiceService.history', () => {
       { appId: 'rival', from: '2026-10-31', to: '2026-11-03' },
     ]);
     expect(shareOfVoice).toEqual([
+      { date: '2026-09-04', share: 50, competitors: 1 },
       { date: '2026-10-27', share: 100, competitors: 1 },
       { date: '2026-11-03', share: 50, competitors: 1 },
     ]);
