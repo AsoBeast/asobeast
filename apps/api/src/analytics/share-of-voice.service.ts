@@ -24,7 +24,7 @@ import {
   shareOfVoiceSummary,
 } from './share-of-voice';
 
-const CHECKS_PER_READ = 600_000;
+const CHECKS_PER_KEYWORD = 31;
 
 interface ShareRange {
   from: Date;
@@ -36,6 +36,19 @@ const daysOf = ({ from, to }: ShareRange): Date[] =>
     { length: (to.getTime() - from.getTime()) / DAY_MS + 1 },
     (_, day) => addDays(from, day),
   );
+
+const readsOf = (appIds: readonly string[], days: readonly Date[]) => {
+  const daysPerRead = Math.max(
+    1,
+    Math.floor(CHECKS_PER_KEYWORD / appIds.length),
+  );
+  return chunksOf(days, daysPerRead).flatMap((part) =>
+    chunksOf(appIds, CHECKS_PER_KEYWORD).map((apps) => ({
+      appIds: apps,
+      days: part,
+    })),
+  );
+};
 
 type Lists = readonly (readonly TrackedRow[])[];
 
@@ -151,18 +164,10 @@ export class ShareOfVoiceService {
     left?: AbortSignal,
   ): Promise<DailyVoice[][]> {
     const keywordIds = lists[0].map((row) => row.keywordId);
-    const daysPerRead = Math.max(
-      1,
-      Math.floor(CHECKS_PER_READ / (appIds.length * keywordIds.length)),
-    );
     const parts: DayVoice[][][] = [];
-    for (const part of chunksOf(days, daysPerRead)) {
+    for (const read of readsOf(appIds, days)) {
       if (left?.aborted) throw new KeywordLoadBusyError();
-      const checks = await dayChecks(this.prisma, {
-        appIds,
-        keywordIds,
-        days: part,
-      });
+      const checks = await dayChecks(this.prisma, { ...read, keywordIds });
       parts.push(dayVoices(lists, checks));
     }
     return lists.map((_, index) =>

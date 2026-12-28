@@ -11,7 +11,7 @@ import {
   dayRowsOf,
   readsDays,
 } from '../rankings/day-checks.fixture';
-import { addDays, toDateKey, TrackedRow } from './analytics.support';
+import { addDays, TrackedRow } from './analytics.support';
 import { AnalyticsService } from './analytics.service';
 import { BrandKeywords } from './brand-keywords';
 import { ShareOfVoiceService } from './share-of-voice.service';
@@ -183,22 +183,21 @@ describe('ShareOfVoiceService.history', () => {
     from: addDays(D0, 1 - count),
     to: D0,
   });
-  const daysTo = (count: number) =>
-    Array.from({ length: count }, (_, index) =>
-      toDateKey(addDays(D0, index + 1 - count)),
-    );
-  const rowOf = (keywordId: string, traffic = 5): TrackedRow => ({
+  const rowOf = (keywordId: string): TrackedRow => ({
     ...ROW,
     keywordId,
     keyword: {
       ...ROW.keyword,
-      metrics: [{ traffic, difficulty: 3, date: addDays(D0, -90) }],
+      metrics: [{ traffic: 5, difficulty: 3, date: addDays(D0, -90) }],
     },
   });
-  const largeList = () => [
-    rowOf('k1'),
-    ...Array.from({ length: 199_999 }, (_, index) => rowOf(`k-${index}`, 0)),
-  ];
+  const rivalsOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ id: `rival-${index + 1}` }));
+  const readSizes = (prisma: ReturnType<typeof fakePrisma>) =>
+    askedDays(prisma.$queryRaw).map(({ appIds, days }) => [
+      appIds.length,
+      days.length,
+    ]);
 
   it('reads the app and every competitor of a day at once', async () => {
     const prisma = fakePrisma();
@@ -218,63 +217,122 @@ describe('ShareOfVoiceService.history', () => {
     });
   });
 
-  it('reads every day of a short list at once', async () => {
-    const prisma = fakePrisma([
-      checkOf('app', -7, 3),
-      checkOf('app', -60, 3),
-      ...CHECKS,
-    ]);
+  it.each([
+    [
+      1,
+      31,
+      [
+        [2, 15],
+        [2, 15],
+        [2, 1],
+      ],
+    ],
+    [
+      10,
+      5,
+      [
+        [11, 2],
+        [11, 2],
+        [11, 1],
+      ],
+    ],
+    [
+      25,
+      2,
+      [
+        [26, 1],
+        [26, 1],
+      ],
+    ],
+    [
+      40,
+      2,
+      [
+        [31, 1],
+        [10, 1],
+        [31, 1],
+        [10, 1],
+      ],
+    ],
+  ])(
+    'reads at most 31 checks of a keyword at once with %i competitors over %i days',
+    async (competitors, days, expected) => {
+      const prisma = fakePrisma();
+      prisma.app.findMany.mockResolvedValue(rivalsOf(competitors));
 
-    const { shareOfVoice } = await sharesOf(prisma).history(
+      await sharesOf(prisma).history(SCOPE, lastDays(days));
+
+      expect(readSizes(prisma)).toEqual(expected);
+    },
+  );
+
+  it('joins the days and competitors of several reads', async () => {
+    const prisma = fakePrisma([
+      checkOf('app', -20, 3),
+      checkOf('app', 0, 3),
+      checkOf('rival-1', -20, 1),
+      checkOf('rival-1', 0, 3),
+      checkOf('rival-40', 0, 1),
+    ]);
+    prisma.app.findMany.mockResolvedValue(rivalsOf(40));
+
+    const { points, shareOfVoice } = await sharesOf(prisma).history(
       SCOPE,
-      lastDays(180),
+      lastDays(30),
     );
 
-    expect(askedDays(prisma.$queryRaw)).toEqual([
-      { appIds: ['app', 'rival'], days: daysTo(180) },
+    expect(points).toEqual([
+      { date: '2026-10-14', visibility: 50 },
+      { date: '2026-11-03', visibility: 50 },
     ]);
     expect(shareOfVoice).toEqual([
-      { date: '2026-09-04', share: 50, competitors: 1 },
-      { date: '2026-10-27', share: 100, competitors: 1 },
-      { date: '2026-11-03', share: 50, competitors: 1 },
+      { date: '2026-10-14', share: 33.3, competitors: 1 },
+      { date: '2026-11-03', share: 25, competitors: 2 },
     ]);
   });
 
-  it('reads the next day of a large list only after the one before', async () => {
-    const prisma = fakePrisma([
-      checkOf('app', -1, 3),
-      checkOf('rival', -1, 1),
-      ...CHECKS,
-    ]);
-    prisma.trackedKeyword.findMany.mockResolvedValue(largeList());
+  it('reads the next days only after the ones before', async () => {
+    const prisma = fakePrisma();
     const answer = prisma.$queryRaw.getMockImplementation();
     const events: string[] = [];
     prisma.$queryRaw.mockImplementation(async (...sent) => {
       if (!readsDays(sent)) return answer?.(...sent) ?? [];
-      const [{ days }] = askedDays(prisma.$queryRaw).slice(-1);
-      events.push(`asks ${days.join()}`);
+      const day = askedDays(prisma.$queryRaw).at(-1)?.days[0];
+      events.push(`asks ${day}`);
       await new Promise(setImmediate);
-      events.push(`reads ${days.join()}`);
+      events.push(`reads ${day}`);
       return answer?.(...sent) ?? [];
     });
 
-    const { shareOfVoice } = await sharesOf(prisma).history(SCOPE, lastDays(2));
+    await sharesOf(prisma).history(SCOPE, lastDays(20));
 
     expect(events).toEqual([
-      'asks 2026-11-02',
-      'reads 2026-11-02',
-      'asks 2026-11-03',
-      'reads 2026-11-03',
+      'asks 2026-10-15',
+      'reads 2026-10-15',
+      'asks 2026-10-30',
+      'reads 2026-10-30',
     ]);
-    expect(shareOfVoice).toEqual([
-      { date: '2026-11-02', share: 33.3, competitors: 1 },
-      { date: '2026-11-03', share: 50, competitors: 1 },
-    ]);
+  });
+
+  it('answers no part of a chart when a later read fails', async () => {
+    const prisma = fakePrisma();
+    const answer = prisma.$queryRaw.getMockImplementation();
+    const failure = new Error('statement timeout');
+    prisma.$queryRaw.mockImplementation((...sent) =>
+      askedDays(prisma.$queryRaw).length > 1
+        ? Promise.reject(failure)
+        : (answer?.(...sent) ?? Promise.resolve([])),
+    );
+
+    await expect(sharesOf(prisma).history(SCOPE, lastDays(60))).rejects.toBe(
+      failure,
+    );
+
+    expect(askedDays(prisma.$queryRaw)).toHaveLength(2);
   });
 
   it('reads no further once the client left', async () => {
     const prisma = fakePrisma();
-    prisma.trackedKeyword.findMany.mockResolvedValue(largeList());
     const answer = prisma.$queryRaw.getMockImplementation();
     const client = new AbortController();
     prisma.$queryRaw.mockImplementation((...sent) => {
@@ -283,7 +341,7 @@ describe('ShareOfVoiceService.history', () => {
     });
 
     await expect(
-      sharesOf(prisma).history(SCOPE, lastDays(5), client.signal),
+      sharesOf(prisma).history(SCOPE, lastDays(60), client.signal),
     ).rejects.toThrow(KeywordLoadBusyError);
 
     expect(askedDays(prisma.$queryRaw)).toHaveLength(1);
@@ -357,7 +415,7 @@ describe('ShareOfVoiceService.history', () => {
 
     const answer = await sharesOf(prisma, fakeBrands(new Set(['k2']))).history(
       SCOPE,
-      lastDays(30),
+      lastDays(10),
     );
 
     expect(askedDays(prisma.$queryRaw)).toHaveLength(1);
