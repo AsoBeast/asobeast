@@ -44,6 +44,24 @@ const historyRow = (
   };
 };
 
+export const historyRowsOf = (
+  checks: readonly (NestedCheck & { appId: string; keywordId: string })[],
+  sent: readonly unknown[],
+) => {
+  const asked = askedOf(sent);
+  return asked.keywordIds
+    .map((keywordId) => ({
+      keywordId,
+      rankings: checks.filter(
+        (check) => check.appId === asked.appId && check.keywordId === keywordId,
+      ),
+    }))
+    .map(({ keywordId, rankings }) =>
+      historyRow({ keywordId, keyword: { rankings } }, asked),
+    )
+    .filter(({ checks: { days } }) => days.length > 0);
+};
+
 export const historiesOf = (
   findTracked: jest.Mock<unknown, [query: TrackedQuery]>,
 ) =>
