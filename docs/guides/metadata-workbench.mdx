@@ -168,6 +168,8 @@ With `OPENAI_API_KEY` set, a drafts card proposes title, subtitle and keyword fi
 
 Every draft is linted again on the server and clamped to the field limit, so a draft can never exceed a store limit. AsoBeast has no write path to the stores: a draft ends at a copy button, or at **Use in draft**, which writes it into your [listing draft](#draft-a-listing) of the same localization and opens it.
 
+The model is told never to call your app the best, the top or the number one app in an App Store title or subtitle, because App Review may reject a claim you cannot prove. A draft that makes the claim in English all the same comes with an error, and **Use in draft** stays off for it. The name of your own app may hold such a word, and so may the keyword field, which nobody reads.
+
 With no key the card is hidden entirely. See [Enable the optional AI features](/guides/ai-features).
 
 On an App Store app the drafts card has a **Localization** menu. **Primary listing** drafts the listing AsoBeast reads, as before. An additional language of one of your storefronts drafts that localization instead: its title, subtitle and keyword field, written in that language from the meaning of your tracked keywords rather than copied from them, preferring words your current listing does not use. A draft for a localization is told the keyword field you saved for it. The keyword field is held to its 100 character limit, and a Chinese, Japanese or Korean character counts once. See [How do you read and write the keyword field?](/concepts/stores#how-do-you-read-and-write-the-keyword-field)
