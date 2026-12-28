@@ -8,6 +8,7 @@ import { AppCaptureService } from '../apps/app-capture.service';
 import { QuotaService } from '../auth/quota.service';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { historyWindows } from '../rankings/check-histories.fixture';
 import { CompetitorsService } from './competitors.service';
 import { gapEntry, PRIMARY, RIVAL } from './competitor-gaps.fixture';
 
@@ -33,7 +34,7 @@ const build = (
       findFirst: jest.fn().mockResolvedValue(appRow(PRIMARY)),
       findMany: jest.fn().mockResolvedValue([appRow(RIVAL, delistedAt)]),
     },
-    keywordRanking: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
   };
   const keywords = {
     compare: jest.fn().mockResolvedValue(comparison),
@@ -55,16 +56,13 @@ describe('CompetitorsService.analysis', () => {
     await service.analysis(PRIMARY);
 
     const since = addUtcDays(utcDayOf(new Date()), -(THREAT_WINDOW_DAYS + 1));
-    const [rankings] = prisma.keywordRanking.findMany.mock.calls[0] as [
-      { where: { appId: unknown; date: unknown } },
-    ];
     const [competitors] = prisma.app.findMany.mock.calls[0] as [
       { select: { delistedAt?: boolean } },
     ];
-    expect(rankings.where.appId).toEqual({ in: [PRIMARY, RIVAL] });
-    expect(rankings.where.date).toEqual({
-      gte: new Date(`${since}T00:00:00.000Z`),
-    });
+    expect(historyWindows(prisma.$queryRaw)).toEqual([
+      { appId: PRIMARY, from: since, to: undefined },
+      { appId: RIVAL, from: since, to: undefined },
+    ]);
     expect(competitors.select.delistedAt).toBe(true);
   });
 
@@ -73,7 +71,7 @@ describe('CompetitorsService.analysis', () => {
 
     await service.analysis(PRIMARY);
 
-    expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('reads no checks of a delisted competitor', async () => {
@@ -81,7 +79,7 @@ describe('CompetitorsService.analysis', () => {
 
     await service.analysis(PRIMARY);
 
-    expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('answers the gap lists beside the older ones', async () => {

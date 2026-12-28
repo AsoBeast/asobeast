@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { KeywordComparisonRow } from '@asobeast/shared';
 import { addDays, utcToday } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,49 +11,48 @@ export function positionKey(appId: string, keywordId: string): string {
   return `${appId}:${keywordId}`;
 }
 
-interface OlderCheck {
+interface NewestCheck {
   keywordId: string;
   position: number | null;
 }
 
-async function recentPositions(
-  prisma: PrismaService,
-  appIds: string[],
-  keywordIds: string[],
-  from: Date,
-): Promise<Map<string, number | null>> {
-  const rankings = await prisma.keywordRanking.findMany({
-    where: {
-      appId: { in: appIds },
-      keywordId: { in: keywordIds },
-      date: { gte: from },
-    },
-    orderBy: { date: 'desc' },
-    select: { appId: true, keywordId: true, position: true },
-  });
-  const newest = new Map<string, number | null>();
-  for (const ranking of rankings) {
-    const key = positionKey(ranking.appId, ranking.keywordId);
-    if (!newest.has(key)) {
-      newest.set(key, ranking.position);
-    }
-  }
-  return newest;
-}
-
-function lastChecksBefore(
+function newestOf(
   prisma: PrismaService,
   appId: string,
   keywordIds: string[],
-  before: Date,
-): Promise<OlderCheck[]> {
-  return prisma.$queryRaw<OlderCheck[]>`
+  days: Prisma.Sql,
+): Promise<NewestCheck[]> {
+  return prisma.$queryRaw<NewestCheck[]>`
     SELECT DISTINCT ON ("keywordId") "keywordId", "position"
     FROM "KeywordRanking"
     WHERE "appId" = ${appId}
       AND "keywordId" = ANY(${keywordIds}::text[])
-      AND "date" < ${before}::date
+      AND ${days}
     ORDER BY "keywordId", "date" DESC`;
+}
+
+async function newestChecksOf(
+  prisma: PrismaService,
+  appId: string,
+  keywordIds: string[],
+): Promise<NewestCheck[]> {
+  const from = addDays(utcToday(), -RECENT_CHECK_DAYS);
+  const recent = await newestOf(
+    prisma,
+    appId,
+    keywordIds,
+    Prisma.sql`"date" >= ${from}::date`,
+  );
+  const checked = new Set(recent.map(({ keywordId }) => keywordId));
+  const missed = keywordIds.filter((keywordId) => !checked.has(keywordId));
+  if (missed.length === 0) return recent;
+  const older = await newestOf(
+    prisma,
+    appId,
+    missed,
+    Prisma.sql`"date" < ${from}::date`,
+  );
+  return [...recent, ...older];
 }
 
 export async function latestPositions(
@@ -60,18 +60,11 @@ export async function latestPositions(
   appIds: string[],
   keywordIds: string[],
 ): Promise<Map<string, number | null>> {
-  if (keywordIds.length === 0) {
-    return new Map();
-  }
-  const recentFrom = addDays(utcToday(), -RECENT_CHECK_DAYS);
-  const latest = await recentPositions(prisma, appIds, keywordIds, recentFrom);
+  const latest = new Map<string, number | null>();
+  if (keywordIds.length === 0) return latest;
   for (const appId of appIds) {
-    const missed = keywordIds.filter(
-      (keywordId) => !latest.has(positionKey(appId, keywordId)),
-    );
-    if (missed.length === 0) continue;
-    const older = await lastChecksBefore(prisma, appId, missed, recentFrom);
-    for (const { keywordId, position } of older) {
+    const checks = await newestChecksOf(prisma, appId, keywordIds);
+    for (const { keywordId, position } of checks) {
       latest.set(positionKey(appId, keywordId), position);
     }
   }

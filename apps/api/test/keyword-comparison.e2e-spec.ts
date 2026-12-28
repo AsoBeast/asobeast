@@ -6,7 +6,7 @@ import { PrismaClient, Store } from '@prisma/client';
 import { KeywordComparison } from '@asobeast/shared';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
-import { utcToday } from '../src/analytics/analytics.support';
+import { addDays, utcToday } from '../src/analytics/days';
 import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
 import { obliterateQueues, settleBootRegistration } from './obliterate-queues';
@@ -191,6 +191,29 @@ describe('KeywordsController compare (e2e)', () => {
       country: 'de',
       gap: true,
     });
+  });
+
+  it('answers the newest score of a keyword and none before its first', async () => {
+    const appId = await seed();
+    const { id: keywordId } = await prisma.keyword.findFirstOrThrow({
+      where: { country: 'us' },
+    });
+    await prisma.keywordMetric.createMany({
+      data: [
+        { keywordId, date: utcToday(), traffic: 6, difficulty: 2 },
+        { keywordId, date: addDays(utcToday(), -7), traffic: 9, difficulty: 8 },
+      ],
+    });
+
+    const res = await api.get(`/apps/${appId}/keywords/compare`).expect(200);
+    const { rows } = res.body as KeywordComparison;
+
+    const scoreIn = (country: string) => {
+      const row = rows.find((candidate) => candidate.country === country);
+      return [row?.traffic, row?.difficulty];
+    };
+    expect(scoreIn('us')).toEqual([6, 2]);
+    expect(scoreIn('de')).toEqual([null, null]);
   });
 
   it('lists the apps never checked and keeps the ones checked and not found out', async () => {

@@ -540,7 +540,36 @@ describe('KeywordsService.compare', () => {
       { schedule: jest.fn() } as unknown as FirstPositionChecks,
     );
 
-  const buildPrisma = () => ({
+  interface StoredPosition {
+    appId: string;
+    keywordId: string;
+    position: number | null;
+  }
+
+  const POSITIONS: StoredPosition[] = [
+    { appId: 'app1', keywordId: 'kwGap', position: null },
+    { appId: 'rival', keywordId: 'kwGap', position: 3 },
+    { appId: 'app1', keywordId: 'kwLead', position: 2 },
+    { appId: 'rival', keywordId: 'kwLead', position: 40 },
+  ];
+
+  const METRICS = [
+    { keywordId: 'kwGap', traffic: 5, difficulty: 3 },
+    { keywordId: 'kwLead', traffic: 8, difficulty: 4 },
+  ];
+
+  const newestRows =
+    (positions: StoredPosition[]) =>
+    (...sent: unknown[]): Promise<object[]> => {
+      const { sql, values } = sentSql(sent);
+      if (sql.includes('"KeywordMetric"')) return Promise.resolve(METRICS);
+      if (sql.includes('"date" <')) return Promise.resolve([]);
+      return Promise.resolve(
+        positions.filter(({ appId }) => appId === values[0]),
+      );
+    };
+
+  const buildPrisma = (positions = POSITIONS) => ({
     app: {
       findFirst: jest.fn().mockResolvedValue({ id: 'app1' }),
       findMany: jest.fn().mockResolvedValue([{ id: 'rival', name: 'Rival' }]),
@@ -552,7 +581,6 @@ describe('KeywordsService.compare', () => {
           keyword: {
             text: 'habit tracker',
             country: 'us',
-            metrics: [{ traffic: 5, difficulty: 3 }],
           },
         },
         {
@@ -560,20 +588,11 @@ describe('KeywordsService.compare', () => {
           keyword: {
             text: 'daily planner',
             country: 'de',
-            metrics: [{ traffic: 8, difficulty: 4 }],
           },
         },
       ]),
     },
-    keywordRanking: {
-      findMany: jest.fn().mockResolvedValue([
-        { appId: 'app1', keywordId: 'kwGap', position: null },
-        { appId: 'rival', keywordId: 'kwGap', position: 3 },
-        { appId: 'app1', keywordId: 'kwLead', position: 2 },
-        { appId: 'rival', keywordId: 'kwLead', position: 40 },
-      ]),
-    },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: jest.fn(newestRows(positions)),
   });
 
   it('flags a gap when a competitor leads the top 10 and lists competitors', async () => {
@@ -613,8 +632,7 @@ describe('KeywordsService.compare', () => {
     );
   });
   it('tells an app checked and not found from one that was never checked', async () => {
-    const prisma = buildPrisma();
-    prisma.keywordRanking.findMany.mockResolvedValue([
+    const prisma = buildPrisma([
       { appId: 'app1', keywordId: 'kwGap', position: null },
       { appId: 'rival', keywordId: 'kwLead', position: null },
     ]);
@@ -628,6 +646,32 @@ describe('KeywordsService.compare', () => {
     expect(gapRow?.unchecked).toEqual(['rival']);
     expect(leadRow?.you).toBeNull();
     expect(leadRow?.unchecked).toEqual(['app1']);
+  });
+
+  it('answers the newest score of each keyword', async () => {
+    const service = buildService(buildPrisma());
+
+    const { rows } = await service.compare('app1', false);
+
+    expect(
+      rows.map(({ keywordId, traffic, difficulty }) => ({
+        keywordId,
+        traffic,
+        difficulty,
+      })),
+    ).toEqual(METRICS);
+  });
+
+  it('reads nothing of a score but its two numbers', async () => {
+    const prisma = buildPrisma();
+
+    await buildService(prisma).compare('app1', false);
+
+    const [scoreRead] = prisma.$queryRaw.mock.calls
+      .map((sent) => sentSql(sent).sql)
+      .filter((sql) => sql.includes('"KeywordMetric"'));
+    expect(scoreRead).toContain('traffic, difficulty');
+    expect(scoreRead).not.toContain('stats');
   });
 
   it("asks for the keyword's country", async () => {
