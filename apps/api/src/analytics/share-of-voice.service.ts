@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { AppSummary, VisibilityHistory } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { checkHistories, HistoryWindow } from '../rankings/check-histories';
 import { addDays, KeywordWindow, TrackedRow } from './analytics.support';
 import { BrandKeywords } from './brand-keywords';
-import { RivalDates, rivalRankings } from './rival-rankings';
 import {
-  rivalRows,
+  RivalVoice,
+  rivalVoice,
   SHARE_DELTA_DAYS,
   shareOfVoicePoints,
   shareOfVoiceSummary,
@@ -16,9 +17,15 @@ export interface ShareRange {
   to: Date;
 }
 
-interface Voices {
-  rows: readonly TrackedRow[];
-  rivals: readonly (readonly TrackedRow[])[];
+const PART_DAYS = 31;
+
+function partsOf({ from, to }: ShareRange): ShareRange[] {
+  const parts: ShareRange[] = [];
+  for (let start = from; start <= to; start = addDays(start, PART_DAYS)) {
+    const end = addDays(start, PART_DAYS - 1);
+    parts.push({ from: start, to: end < to ? end : to });
+  }
+  return parts;
 }
 
 interface ShareScope {
@@ -26,31 +33,19 @@ interface ShareScope {
   country: string | undefined;
 }
 
-const withoutKeywords = (
-  voices: Voices,
-  excluded: ReadonlySet<string>,
-): Voices => {
-  const kept = (rows: readonly TrackedRow[]) =>
-    rows.filter((row) => !excluded.has(row.keywordId));
-  return { rows: kept(voices.rows), rivals: voices.rivals.map(kept) };
-};
-
 export interface ShareContext {
   competitorIds: string[];
   excluded: ReadonlySet<string> | null;
 }
 
-function measuredWith<T>(
-  voices: Voices,
-  excluded: ReadonlySet<string> | null,
-  measure: (voices: Voices) => T,
-): { shareOfVoice: T; nonBrandedShareOfVoice?: T } {
-  return {
-    shareOfVoice: measure(voices),
-    ...(excluded
-      ? { nonBrandedShareOfVoice: measure(withoutKeywords(voices, excluded)) }
-      : {}),
-  };
+type Measure<T> = (
+  rows: readonly TrackedRow[],
+  rivals: readonly RivalVoice[],
+) => T;
+
+interface Shares<T> {
+  shareOfVoice: T;
+  nonBrandedShareOfVoice?: T;
 }
 
 @Injectable()
@@ -75,20 +70,20 @@ export class ShareOfVoiceService {
   }
 
   async summary(
-    { competitorIds, excluded }: ShareContext,
+    context: ShareContext,
     { rows, referenceDate }: KeywordWindow,
   ): Promise<Pick<AppSummary, 'shareOfVoice' | 'nonBrandedShareOfVoice'>> {
-    const measure = ({ rows, rivals }: Voices) =>
-      shareOfVoiceSummary(rows, rivals, referenceDate);
+    const { competitorIds } = context;
     if (referenceDate === null || competitorIds.length === 0) {
-      return {
-        shareOfVoice: measure({ rows, rivals: competitorIds.map(() => []) }),
-      };
+      const unread = competitorIds.map((): RivalVoice => new Map());
+      return { shareOfVoice: shareOfVoiceSummary(rows, unread, referenceDate) };
     }
-    const voices = await this.voices(rows, competitorIds, {
-      in: [referenceDate, addDays(referenceDate, -SHARE_DELTA_DAYS)],
-    });
-    return measuredWith(voices, excluded, measure);
+    return this.measured(
+      context,
+      rows,
+      [{ in: [referenceDate, addDays(referenceDate, -SHARE_DELTA_DAYS)] }],
+      (rows, rivals) => shareOfVoiceSummary(rows, rivals, referenceDate),
+    );
   }
 
   async history(
@@ -98,31 +93,64 @@ export class ShareOfVoiceService {
   ): Promise<
     Pick<VisibilityHistory, 'shareOfVoice' | 'nonBrandedShareOfVoice'>
   > {
-    const { competitorIds, excluded } = await this.context(scope);
-    if (competitorIds.length === 0) {
+    const context = await this.context(scope);
+    if (context.competitorIds.length === 0) {
       return { shareOfVoice: [] };
     }
-    const voices = await this.voices(rows, competitorIds, range);
-    return measuredWith(voices, excluded, ({ rows, rivals }) =>
-      shareOfVoicePoints(rows, rivals),
+    return this.measured(context, rows, partsOf(range), shareOfVoicePoints);
+  }
+
+  private async measured<T>(
+    { competitorIds, excluded }: ShareContext,
+    rows: readonly TrackedRow[],
+    windows: readonly HistoryWindow[],
+    measure: Measure<T>,
+  ): Promise<Shares<T>> {
+    const lists = excluded
+      ? [rows, rows.filter((row) => !excluded.has(row.keywordId))]
+      : [rows];
+    const voices: RivalVoice[][] = [];
+    for (const competitorId of competitorIds) {
+      voices.push(await this.voicesOf(competitorId, lists, windows));
+    }
+    const [shareOfVoice, nonBrandedShareOfVoice] = lists.map((list, index) =>
+      measure(
+        list,
+        voices.map((voice) => voice[index]),
+      ),
+    );
+    return {
+      shareOfVoice,
+      ...(excluded ? { nonBrandedShareOfVoice } : {}),
+    };
+  }
+
+  private async voicesOf(
+    competitorId: string,
+    lists: readonly (readonly TrackedRow[])[],
+    windows: readonly HistoryWindow[],
+  ): Promise<RivalVoice[]> {
+    const parts: RivalVoice[][] = [];
+    for (const window of windows) {
+      parts.push(await this.voicesWithin(competitorId, lists, window));
+    }
+    return lists.map(
+      (_, index) => new Map(parts.flatMap((part) => [...part[index]])),
     );
   }
 
-  private async voices(
-    rows: readonly TrackedRow[],
-    competitorIds: readonly string[],
-    dates: RivalDates,
-  ): Promise<Voices> {
-    const rankings = await rivalRankings(
+  private async voicesWithin(
+    competitorId: string,
+    lists: readonly (readonly TrackedRow[])[],
+    window: HistoryWindow,
+  ): Promise<RivalVoice[]> {
+    const [everyKeyword] = lists;
+    const histories = await checkHistories(
       this.prisma,
-      { competitorIds, keywordIds: rows.map((row) => row.keywordId) },
-      dates,
+      competitorId,
+      everyKeyword.map((row) => row.keywordId),
+      window,
     );
-    return {
-      rows,
-      rivals: competitorIds.map((id) =>
-        rivalRows(rows, rankings.get(id) ?? new Map()),
-      ),
-    };
+    return lists.map((rows) => rivalVoice(rows, histories));
   }
 }

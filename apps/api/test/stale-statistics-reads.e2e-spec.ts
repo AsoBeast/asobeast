@@ -1,5 +1,6 @@
 import { Store } from '@prisma/client';
 import {
+  type AppSummary,
   CompetitorsSinceYesterday,
   type TrackedKeywordItem,
   FIRST_RUN_HISTORY_DAYS,
@@ -297,6 +298,34 @@ describe('Reads under stale statistics (e2e)', () => {
     );
 
     expect(points).toHaveLength(CHART_DAYS);
+  });
+
+  it('answers the share of voice of an app on every day of the chart', async () => {
+    const { shareOfVoice } = await read<VisibilityHistory>(
+      `/apps/${stack.appId}/visibility-history?compare=competitors`,
+    );
+
+    expect(shareOfVoice).toHaveLength(CHART_DAYS);
+    expect(shareOfVoice?.at(-1)).toMatchObject({
+      share: 14.3,
+      competitors: RIVALS + 1,
+    });
+    expect(shareOfVoice?.at(-2)).toMatchObject({
+      share: 16.7,
+      competitors: RIVALS,
+    });
+  });
+
+  it('answers the share of voice of the app summary', async () => {
+    const { shareOfVoice } = await read<AppSummary>(
+      `/apps/${stack.appId}/summary`,
+    );
+
+    expect(shareOfVoice).toEqual({
+      current: 14.3,
+      delta7d: -2.4,
+      competitors: RIVALS + 1,
+    });
   });
 
   it('answers the ranking history of an app', async () => {

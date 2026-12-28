@@ -16,9 +16,14 @@ interface TrackedQuery {
 interface AskedHistories {
   appId: string;
   keywordIds: string[];
-  from: string;
+  from: string | string[];
   to?: string;
 }
+
+const isAsked = (day: string, { from, to }: AskedHistories): boolean =>
+  Array.isArray(from)
+    ? from.includes(day)
+    : day >= from && (to === undefined || day <= to);
 
 const askedOf = (sent: readonly unknown[]): AskedHistories => {
   const [appId, keywordIds, from, to] = sentSql(sent).values;
@@ -27,12 +32,11 @@ const askedOf = (sent: readonly unknown[]): AskedHistories => {
 
 const historyRow = (
   { keywordId, keyword }: NestedRow,
-  { from, to }: AskedHistories,
+  asked: AskedHistories,
 ) => {
-  const checks = (keyword?.rankings ?? []).filter(({ date }) => {
-    const day = toDateKey(date);
-    return day >= from && (to === undefined || day <= to);
-  });
+  const checks = (keyword?.rankings ?? []).filter(({ date }) =>
+    isAsked(toDateKey(date), asked),
+  );
   return {
     keywordId,
     checks: {
@@ -42,6 +46,24 @@ const historyRow = (
       resultCounts: checks.map(({ resultCount }) => resultCount ?? null),
     },
   };
+};
+
+export const historyRowsOf = (
+  checks: readonly (NestedCheck & { appId: string; keywordId: string })[],
+  sent: readonly unknown[],
+) => {
+  const asked = askedOf(sent);
+  return asked.keywordIds
+    .map((keywordId) => ({
+      keywordId,
+      rankings: checks.filter(
+        (check) => check.appId === asked.appId && check.keywordId === keywordId,
+      ),
+    }))
+    .map(({ keywordId, rankings }) =>
+      historyRow({ keywordId, keyword: { rankings } }, asked),
+    )
+    .filter(({ checks: { days } }) => days.length > 0);
 };
 
 export const historiesOf = (

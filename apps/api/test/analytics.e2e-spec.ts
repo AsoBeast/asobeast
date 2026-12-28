@@ -590,6 +590,38 @@ describe('AnalyticsController (e2e)', () => {
     ]);
   });
 
+  it('charts each day against the competitors checked on it', async () => {
+    const id = await seed();
+    const between = addDays(D0, -3);
+    await addRival(id, [
+      ...rivalChecks(D0, [3, null, 5, 2]),
+      ...rivalChecks(between, [1, 1, 1, 1]),
+      ...rivalChecks(D7, [4, 2, null, 1]),
+    ]);
+    await addRival(id, rivalChecks(D7, [1, null, null, 9]), 'rival-2');
+    await addRival(id, [], 'rival-3');
+
+    const history = await historyOf(id, { compare: 'competitors' });
+
+    expect(history.shareOfVoice).toEqual([
+      {
+        date: '2026-06-23',
+        share: shareOf(visibilityOf([24, 6, null, 2]), [
+          visibilityOf([4, 2, null, 1]),
+          visibilityOf([1, null, null, 9]),
+        ]),
+        competitors: 2,
+      },
+      {
+        date: '2026-06-30',
+        share: shareOf(visibilityOf([11, 14, null, 1]), [
+          visibilityOf([3, null, 5, 2]),
+        ]),
+        competitors: 1,
+      },
+    ]);
+  });
+
   it('charts share of voice of one market', async () => {
     const id = await seed();
     await seedGermanMarket(id);
