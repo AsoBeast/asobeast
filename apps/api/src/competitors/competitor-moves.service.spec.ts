@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
+import { historyWindows } from '../rankings/check-histories.fixture';
 import { CompetitorMovesService } from './competitor-moves.service';
 
 const NOW = new Date('2026-12-09T08:00:00.000Z');
@@ -35,7 +36,7 @@ const fakePrisma = ({
   changeEvent: { findMany: jest.fn().mockResolvedValue(versions) },
   appSnapshot: { findMany: jest.fn().mockResolvedValue([]) },
   trackedKeyword: { findMany: jest.fn().mockResolvedValue(tracked) },
-  keywordRanking: { findMany: jest.fn().mockResolvedValue([]) },
+  $queryRaw: jest.fn().mockResolvedValue([]),
 });
 
 const serviceOf = (prisma: ReturnType<typeof fakePrisma>) =>
@@ -43,6 +44,9 @@ const serviceOf = (prisma: ReturnType<typeof fakePrisma>) =>
 
 const appIdsReadBy = (read: jest.Mock): unknown =>
   (read.mock.calls[0] as [{ where: { appId: unknown } }])[0].where.appId;
+
+const rankedAppsReadBy = (prisma: ReturnType<typeof fakePrisma>) =>
+  historyWindows(prisma.$queryRaw).map(({ appId }) => appId);
 
 const alpha = {
   id: 'alpha',
@@ -95,25 +99,17 @@ describe('CompetitorMovesService', () => {
       where: { appId: 'you', active: true },
       select: { keyword: { select: { id: true, text: true, country: true } } },
     });
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          appId: { in: ['you', 'alpha'] },
-          keywordId: { in: ['k1'] },
-          date: {
-            gte: new Date('2026-12-05T00:00:00.000Z'),
-            lte: new Date('2026-12-09T00:00:00.000Z'),
-          },
-        },
-      }),
-    );
+    expect(historyWindows(prisma.$queryRaw)).toEqual([
+      { appId: 'you', from: '2026-12-05', to: '2026-12-09' },
+      { appId: 'alpha', from: '2026-12-05', to: '2026-12-09' },
+    ]);
     const everyQuery = [
       prisma.app.findFirst,
       prisma.app.findMany,
       prisma.changeEvent.findMany,
       prisma.appSnapshot.findMany,
       prisma.trackedKeyword.findMany,
-      prisma.keywordRanking.findMany,
+      prisma.$queryRaw,
     ].flatMap((read): unknown[] => read.mock.calls);
     expect(JSON.stringify(everyQuery)).not.toContain('workspaceId');
   });
@@ -175,9 +171,7 @@ describe('CompetitorMovesService', () => {
     expect(appIdsReadBy(prisma.appSnapshot.findMany)).toEqual({
       in: ['alpha'],
     });
-    expect(appIdsReadBy(prisma.keywordRanking.findMany)).toEqual({
-      in: ['you', 'alpha'],
-    });
+    expect(rankedAppsReadBy(prisma)).toEqual(['you', 'alpha']);
   });
 
   it('counts a delisting after the reported day as still listed', async () => {
@@ -202,9 +196,7 @@ describe('CompetitorMovesService', () => {
     expect(appIdsReadBy(prisma.appSnapshot.findMany)).toEqual({
       in: ['delta'],
     });
-    expect(appIdsReadBy(prisma.keywordRanking.findMany)).toEqual({
-      in: ['you', 'delta'],
-    });
+    expect(rankedAppsReadBy(prisma)).toEqual(['you', 'delta']);
   });
 
   it('reads nothing more without competitors', async () => {
@@ -218,7 +210,7 @@ describe('CompetitorMovesService', () => {
     expect(prisma.changeEvent.findMany).not.toHaveBeenCalled();
     expect(prisma.appSnapshot.findMany).not.toHaveBeenCalled();
     expect(prisma.trackedKeyword.findMany).not.toHaveBeenCalled();
-    expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('answers 404 for an app it cannot see', async () => {

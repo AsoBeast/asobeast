@@ -1,20 +1,28 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { sentSql } from '../prisma/sent-sql.fixture';
 import {
-  groupChecks,
-  newestChecks,
-  recentChecks,
-} from './competitor-recent-checks';
+  historyRowsOf,
+  historyWindows,
+} from '../rankings/check-histories.fixture';
+import { newestChecks, recentChecks } from './competitor-recent-checks';
 
-const fakePrisma = (
-  rows: {
-    appId: string;
-    keywordId: string;
-    date: Date;
-    position: number | null;
-    depth: number;
-    resultCount: number | null;
-  }[] = [],
-) => ({ keywordRanking: { findMany: jest.fn().mockResolvedValue(rows) } });
+interface StoredCheck {
+  appId: string;
+  keywordId: string;
+  date: Date;
+  position: number | null;
+  depth: number;
+  resultCount: number | null;
+}
+
+const looksBack = (sent: readonly unknown[]): boolean =>
+  sentSql(sent).sql.includes('row_number()');
+
+const fakePrisma = (recent: StoredCheck[] = [], older: StoredCheck[] = []) => ({
+  $queryRaw: jest.fn((...sent: unknown[]) =>
+    Promise.resolve(looksBack(sent) ? older : historyRowsOf(recent, sent)),
+  ),
+});
 
 const load = (
   prisma: ReturnType<typeof fakePrisma>,
@@ -29,28 +37,15 @@ const load = (
   );
 
 describe('recentChecks', () => {
-  it('reads the checks of every app since the first day in one query', async () => {
+  it('reads the checks of one app after another since the first day', async () => {
     const prisma = fakePrisma();
 
     await load(prisma, ['you', 'rival'], ['k1', 'k2']);
 
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledWith({
-      where: {
-        appId: { in: ['you', 'rival'] },
-        keywordId: { in: ['k1', 'k2'] },
-        date: { gte: new Date('2026-10-26T00:00:00.000Z') },
-      },
-      orderBy: { date: 'desc' },
-      select: {
-        appId: true,
-        keywordId: true,
-        date: true,
-        position: true,
-        depth: true,
-        resultCount: true,
-      },
-    });
+    expect(historyWindows(prisma.$queryRaw)).toEqual([
+      { appId: 'you', from: '2026-10-26', to: undefined },
+      { appId: 'rival', from: '2026-10-26', to: undefined },
+    ]);
   });
 
   it('groups the checks by keyword and app, newest first', async () => {
@@ -148,14 +143,14 @@ describe('recentChecks', () => {
     const prisma = fakePrisma();
 
     expect(await load(prisma, ['you', 'rival'], [])).toEqual(new Map());
-    expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('asks nothing without a competitor', async () => {
     const prisma = fakePrisma();
 
     expect(await load(prisma, ['you'], ['k1'])).toEqual(new Map());
-    expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
 
@@ -174,16 +169,8 @@ describe('newestChecks', () => {
       .slice(0, days)
       .map((date) => check(appId, date, keywordId));
 
-  const build = (
-    recent: ReturnType<typeof check>[],
-    older: ReturnType<typeof check>[] = [],
-  ) => ({
-    keywordRanking: { findMany: jest.fn().mockResolvedValue(recent) },
-    $queryRaw: jest.fn().mockResolvedValue(older),
-  });
-
   const loadNewest = (
-    prisma: ReturnType<typeof build>,
+    prisma: ReturnType<typeof fakePrisma>,
     rivalIds: string[],
     keywordIds: string[],
   ) =>
@@ -196,13 +183,10 @@ describe('newestChecks', () => {
       earlier: 2,
     });
 
-  const gapsOf = (prisma: ReturnType<typeof build>) =>
-    (prisma.$queryRaw.mock.calls as unknown[][]).map(
-      ([, appIds, keywordIds]) => ({
-        appIds,
-        keywordIds,
-      }),
-    );
+  const gapsOf = (prisma: ReturnType<typeof fakePrisma>) =>
+    prisma.$queryRaw.mock.calls
+      .filter(looksBack)
+      .map(([, appIds, keywordIds]) => ({ appIds, keywordIds }));
 
   const daysOf = (
     checks: Awaited<ReturnType<typeof newestChecks>>,
@@ -214,29 +198,19 @@ describe('newestChecks', () => {
       ?.map(({ date }) => date);
 
   it('reads one bounded window when every moving series is full', async () => {
-    const prisma = build([...series('you', 4), ...series('rival', 4)]);
+    const prisma = fakePrisma([...series('you', 4), ...series('rival', 4)]);
 
     const checks = await loadNewest(prisma, ['rival'], ['k1', 'k2']);
 
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          appId: { in: ['you', 'rival'] },
-          keywordId: { in: ['k1', 'k2'] },
-          date: {
-            gte: new Date('2026-10-30T00:00:00.000Z'),
-            lte: new Date('2026-11-03T00:00:00.000Z'),
-          },
-        },
-      }),
-    );
-    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(historyWindows(prisma.$queryRaw)).toEqual([
+      { appId: 'you', from: '2026-10-30', to: '2026-11-03' },
+      { appId: 'rival', from: '2026-10-30', to: '2026-11-03' },
+    ]);
     expect(daysOf(checks, 'rival')).toHaveLength(4);
   });
 
   it('reads further back for every app when the own series is short', async () => {
-    const prisma = build(
+    const prisma = fakePrisma(
       [...series('you', 1), ...series('rival', 4)],
       [check('you', '2026-09-01'), check('rival', '2026-09-01')],
     );
@@ -251,7 +225,7 @@ describe('newestChecks', () => {
   });
 
   it('reads further back for a short rival alone when the own series is full', async () => {
-    const prisma = build([
+    const prisma = fakePrisma([
       ...series('you', 4),
       ...series('steady', 4),
       ...series('newcomer', 1),
@@ -267,7 +241,7 @@ describe('newestChecks', () => {
   });
 
   it('reads further back for a series with one check before the day', async () => {
-    const prisma = build([...series('you', 4), ...series('rival', 3)]);
+    const prisma = fakePrisma([...series('you', 4), ...series('rival', 3)]);
 
     await loadNewest(prisma, ['rival'], ['k1']);
 
@@ -275,24 +249,21 @@ describe('newestChecks', () => {
   });
 
   it('leaves a short series without a check since the day as it is', async () => {
-    const prisma = build([...series('you', 4), check('rival', '2026-11-01')]);
+    const prisma = fakePrisma([
+      ...series('you', 4),
+      check('rival', '2026-11-01'),
+    ]);
 
     await loadNewest(prisma, ['rival'], ['k1']);
 
-    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(gapsOf(prisma)).toEqual([]);
   });
 
   it('asks nothing without a keyword or a competitor', async () => {
-    const prisma = build([]);
+    const prisma = fakePrisma();
 
     expect(await loadNewest(prisma, ['rival'], [])).toEqual(new Map());
     expect(await loadNewest(prisma, [], ['k1'])).toEqual(new Map());
-    expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
-  });
-});
-
-describe('groupChecks', () => {
-  it('answers an empty map for no rows', () => {
-    expect(groupChecks([])).toEqual(new Map());
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
