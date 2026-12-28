@@ -27,6 +27,7 @@ import {
 import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
 import { addDays } from '../src/analytics/days';
+import { ShareOfVoiceService } from '../src/analytics/share-of-voice.service';
 import { DigestService } from '../src/analytics/digest.service';
 import { KeywordsService } from '../src/keywords/keywords.service';
 import { obliterateQueues, settleBootRegistration } from './obliterate-queues';
@@ -620,6 +621,27 @@ describe('AnalyticsController (e2e)', () => {
         competitors: 1,
       },
     ]);
+  });
+
+  it('tells the comparison when the client left', async () => {
+    const id = await seed();
+    await addRival(id, rivalChecks(D0, [3, null, 5, 2]));
+    const left = new Promise<void>((resolve) => {
+      jest
+        .spyOn(app.get(ShareOfVoiceService), 'history')
+        .mockImplementationOnce(async (_scope, _rows, _range, signal) => {
+          signal?.addEventListener('abort', () => resolve());
+          request.abort();
+          await left;
+          return { shareOfVoice: [] };
+        });
+    });
+    const request = api
+      .get(`/apps/${id}/visibility-history`)
+      .query({ compare: 'competitors' });
+    request.end(() => undefined);
+
+    await expect(left).resolves.toBeUndefined();
   });
 
   it('charts share of voice of one market', async () => {

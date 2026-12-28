@@ -180,6 +180,7 @@ export class AnalyticsService {
   async history(
     appId: string,
     query: VisibilityCompareQueryDto,
+    left?: AbortSignal,
   ): Promise<VisibilityHistory> {
     await this.ensureApp(appId);
 
@@ -216,6 +217,7 @@ export class AnalyticsService {
       { appId, country: query.country },
       rows,
       { from, to },
+      left,
     );
     return { points, ...shares };
   }

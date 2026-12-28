@@ -1,4 +1,5 @@
 import { RANK_DEPTH } from '@asobeast/shared';
+import { KeywordLoadBusyError } from '../keyword-load/keyword-load.errors';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -191,6 +192,25 @@ describe('ShareOfVoiceService.history', () => {
     ]);
     expect(shareOfVoice).toEqual([
       { date: '2026-11-03', share: 25, competitors: 2 },
+    ]);
+  });
+
+  it('reads no further once the client left', async () => {
+    const prisma = fakePrisma();
+    prisma.app.findMany.mockResolvedValue([{ id: 'rival' }, { id: 'second' }]);
+    const answer = prisma.$queryRaw.getMockImplementation();
+    const client = new AbortController();
+    prisma.$queryRaw.mockImplementation((...sent) => {
+      client.abort();
+      return answer?.(...sent) ?? Promise.resolve([]);
+    });
+
+    await expect(
+      sharesOf(prisma).history(SCOPE, [ROW], RANGE, client.signal),
+    ).rejects.toThrow(KeywordLoadBusyError);
+
+    expect(historyWindows(prisma.$queryRaw).map(({ appId }) => appId)).toEqual([
+      'rival',
     ]);
   });
 
