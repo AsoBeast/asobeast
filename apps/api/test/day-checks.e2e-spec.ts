@@ -18,7 +18,6 @@ const DAYS: Record<string, number[]> = {
   'kw-lost': [2, 3],
   'kw-empty': [],
 };
-const AFTERNOON_MS = 15 * 60 * 60 * 1000;
 const OTHER_WORKSPACE_ID = 'ws_day_checks';
 
 describe('Checks of named days (e2e)', () => {
