@@ -1,11 +1,9 @@
 import {
   ActionDroppedKeyword,
-  ChangeField,
   RankInvestigateDropEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import type {
-  ActionChangeEvent,
   ActionContext,
   ActionContextApp,
   ActionVisibilityPoint,
@@ -27,7 +25,13 @@ import {
   keywordsOnset,
 } from './drop-onset';
 import { droppedSince, FallChecks } from './dropped-keywords';
-import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
+import {
+  ChangeDay,
+  indexedChangeDays,
+  indexedChangesOf,
+  latestChangeBy,
+  REGRESSION_INDEXED_FIELDS,
+} from './indexed-changes';
 import { dateBefore, daysBetween, windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 27;
@@ -39,28 +43,6 @@ export const REGRESSION_MIN_OBSERVED_DAYS = 5;
 export const REGRESSION_MEAN_DAYS = 3;
 export const REGRESSION_TOTAL_SEVERITY_DROP = 20;
 export const REGRESSION_ONSET_MAX_DAYS = 7;
-
-interface ChangeDay {
-  date: string;
-  fields: ChangeField[];
-}
-
-function indexedChangeDays(
-  events: ActionChangeEvent[],
-  start: string,
-): ChangeDay[] {
-  const byDay = new Map<string, Set<ChangeField>>();
-  for (const event of events) {
-    const date = event.capturedAt.toISOString().slice(0, 10);
-    if (date < start) continue;
-    const fields = byDay.get(date) ?? new Set<ChangeField>();
-    fields.add(event.field);
-    byDay.set(date, fields);
-  }
-  return [...byDay.entries()]
-    .map(([date, fields]) => ({ date, fields: [...fields].sort() }))
-    .sort((left, right) => right.date.localeCompare(left.date));
-}
 
 export interface ChangeMarket {
   app: ActionContextApp;
@@ -267,11 +249,6 @@ function fallReading(
 const followsWithin = (changeDate: string, onset: string): boolean =>
   onset >= changeDate &&
   daysBetween(changeDate, onset) <= REGRESSION_ONSET_MAX_DAYS;
-
-const latestChangeBy = (
-  changeDays: readonly ChangeDay[],
-  onset: string,
-): string | undefined => changeDays.find((day) => day.date <= onset)?.date;
 
 interface JudgedChange {
   detection: DetectedAction;
