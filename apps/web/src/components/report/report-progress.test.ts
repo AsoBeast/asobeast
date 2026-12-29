@@ -258,10 +258,9 @@ describe("reportProgressOptions", () => {
     await vi.advanceTimersByTimeAsync(0);
     const slow = Promise.withResolvers<unknown>();
     report.summary.mockReturnValueOnce(slow.promise);
-    answerRun(run(5));
+    answerRun(run(TOTAL));
     void report.client.invalidateQueries({ queryKey: report.options.queryKey });
     await vi.advanceTimersByTimeAsync(0);
-    answerRun(run(TOTAL));
     await report.client.invalidateQueries({
       queryKey: report.options.queryKey,
     });
