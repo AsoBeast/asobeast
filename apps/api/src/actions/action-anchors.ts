@@ -91,6 +91,10 @@ export const anchorExpired = (
   maxDays: number,
 ): boolean => daysBetween(anchor.since, utcDayOf(now)) > maxDays;
 
+export const smallRankFallRanOut = (anchor: ActionAnchor, now: Date): boolean =>
+  isSmallRankFall(anchor.evidence) &&
+  anchorExpired(anchor, now, KEYWORD_ANCHOR_MAX_DAYS);
+
 export function anchorOf(
   app: ActionContextApp,
   subject: FingerprintInput,

@@ -11,6 +11,7 @@ import {
   isSmallRankFall,
   KEYWORD_ANCHOR_MAX_DAYS,
   RANK_ANCHOR_MAX_DAYS,
+  smallRankFallRanOut,
   utcDayOf,
 } from '../action-anchors';
 import { searchChangedSince } from '../search-change-window';
@@ -304,12 +305,14 @@ function anchoredJudgement(
 }
 
 function detectInCountry(market: Market): DetectedAction | null {
-  const anchor = anchorOf(
+  const stored = anchorOf(
     market.app,
     subjectOf(market),
     market.now,
     RANK_ANCHOR_MAX_DAYS,
   );
+  const anchor =
+    stored !== null && smallRankFallRanOut(stored, market.now) ? null : stored;
   if (market.active.length < UNEXPLAINED_MIN_KEYWORDS) {
     return anchor === null ? null : heldUnexplained(market);
   }

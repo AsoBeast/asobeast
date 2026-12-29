@@ -9,7 +9,11 @@ import {
   subjectRemoved,
 } from './action-scope';
 import { NO_EVENT_FACTS } from './action-event-facts';
-import { ANCHOR_MAX_DAYS, RANK_ANCHOR_MAX_DAYS } from './action-anchors';
+import {
+  ANCHOR_MAX_DAYS,
+  KEYWORD_ANCHOR_MAX_DAYS,
+  RANK_ANCHOR_MAX_DAYS,
+} from './action-anchors';
 import { LISTING_LOSS_RULES } from './listing-loss';
 import { OVERTAKE_WINDOW_DAYS } from './rules/competitor-investigate-overtake';
 import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
@@ -608,10 +612,10 @@ it('confirms a done action only when its problem is shown to be gone', () => {
 });
 
 describe('a done drop whose anchor ran out', () => {
-  const anchoredSince = (days: number) =>
+  const anchoredSince = (days: number, evidence: unknown = {}) =>
     contextOf({
       anchors: new Map([
-        ['fp_drop', { since: dateDaysAgo(NOW, days), evidence: {} }],
+        ['fp_drop', { since: dateDaysAgo(NOW, days), evidence }],
       ]),
     });
   const drop = subject('rank.investigate_unexplained_drop', {
@@ -625,6 +629,19 @@ describe('a done drop whose anchor ran out', () => {
     ).toBe(true);
     expect(cannotConfirm(anchoredSince(10), drop, NOW)).toBe(false);
   });
+
+  it.each([
+    { visibilityDelta: 4.9, days: KEYWORD_ANCHOR_MAX_DAYS, unproven: false },
+    { visibilityDelta: 4.9, days: KEYWORD_ANCHOR_MAX_DAYS + 1, unproven: true },
+    { visibilityDelta: 5, days: KEYWORD_ANCHOR_MAX_DAYS + 1, unproven: false },
+  ])(
+    'reads the limit of a $visibilityDelta point fall on day $days',
+    ({ visibilityDelta, days, unproven }) => {
+      expect(
+        cannotConfirm(anchoredSince(days, { visibilityDelta }), drop, NOW),
+      ).toBe(unproven);
+    },
+  );
 
   it('reads the limit of each anchored rule', () => {
     const conversion = {

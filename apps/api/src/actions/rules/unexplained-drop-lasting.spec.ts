@@ -401,6 +401,42 @@ describe('an unexplained drop that lasts', () => {
     });
   });
 
+  describe('once the 14 days are over', () => {
+    it('no longer waits for a market left with four keywords', () => {
+      const runs = follow({
+        positionOn: fellFor(60),
+        runs: daysFrom(2, 18),
+        onDay: removed(KEYWORDS.slice(4), 5),
+      });
+
+      expect(statesOf(runs.slice(-4))).toEqual([
+        'held',
+        'held',
+        'silent',
+        'silent',
+      ]);
+    });
+
+    it('reports a fresh fall as a new one', () => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) =>
+          dropDay >= 17 && KEYWORDS.slice(5, 9).includes(keywordId)
+            ? 20
+            : fellFor(60)(dropDay, keywordId),
+        runs: daysFrom(2, 19),
+      });
+
+      expect(
+        runs.slice(-4).map(({ state, holds, since }) => [state, holds, since]),
+      ).toEqual([
+        ['live', FALLEN, dateOf(2)],
+        ['silent', [], undefined],
+        ['live', KEYWORDS.slice(5, 9), dateOf(18)],
+        ['live', KEYWORDS.slice(5, 9), dateOf(18)],
+      ]);
+    });
+  });
+
   it('keeps a larger drop that eases under 5 points while its keywords are down', () => {
     const runs = follow({
       positionOn: (dropDay, keywordId) =>
