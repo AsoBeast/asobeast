@@ -87,6 +87,7 @@ function slidingJudgement(market: Market): DetectedAction | null {
     explainingChange(ownChangeDays(app, country), onset, now) !== null ||
     (underWay && blamedChangeDay(market) !== null) ||
     deepensEarlierDrop(market, {
+      comparedFrom: shift.baselineDates[0],
       fellOn: onset?.day ?? keywordsFellOn(market, shift, lookback),
       mayHaveStartedEarlier: onset !== null && underWay,
       dropped,

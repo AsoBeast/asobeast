@@ -141,6 +141,7 @@ function dropAfterChange(market: Market, changedOn: string): DropAfterChange {
 }
 
 export interface FreshFall {
+  comparedFrom: string;
   fellOn: string | null;
   mayHaveStartedEarlier: boolean;
   dropped: readonly ActionDroppedKeyword[];
@@ -169,9 +170,9 @@ function agedChangeDay(
 function closedBefore(
   { app, country }: Market,
   changedOn: string,
-  { fellOn, mayHaveStartedEarlier }: FreshFall,
+  { comparedFrom, fellOn, mayHaveStartedEarlier }: FreshFall,
 ): boolean {
-  if (mayHaveStartedEarlier) return false;
+  const startedNoEarlierThan = mayHaveStartedEarlier ? comparedFrom : fellOn;
   const closedOn = app.closedDrops.get(
     actionFingerprint({
       rule: 'rank.investigate_drop',
@@ -182,7 +183,10 @@ function closedBefore(
       discriminator: changedOn,
     }),
   );
-  return closedOn !== undefined && (fellOn === null || closedOn < fellOn);
+  return (
+    closedOn !== undefined &&
+    (startedNoEarlierThan === null || closedOn < startedNoEarlierThan)
+  );
 }
 
 function withoutPositions(

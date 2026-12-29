@@ -401,4 +401,25 @@ describe('a drop after your change that gets deeper', () => {
       expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
     },
   );
+
+  it.each([20, 22])(
+    'still opens the fall of day %i that went unchecked for a week when you had closed the first one long before',
+    (deeperOn) => {
+      const { opened } = replay({
+        positionOn: unchecked(
+          daysFrom(deeperOn + 1, deeperOn + 7),
+          FALLEN,
+          steps(FALLEN, [1, 9], [deeperOn, null]),
+        ),
+        changedOn: [0],
+        onDay: closedOn(6, 0),
+        runs: daysFrom(4, 33),
+      });
+
+      expect(opened).toEqual([
+        { rule: AFTER_CHANGE, day: 4 },
+        { rule: UNEXPLAINED, day: expect.any(Number) as number },
+      ]);
+    },
+  );
 });
