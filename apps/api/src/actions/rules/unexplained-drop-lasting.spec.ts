@@ -595,6 +595,25 @@ describe('an unexplained drop that lasts', () => {
       },
     );
 
+    it('holds a drop that names fewer than three after they are back', () => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) => {
+          if (dropDay >= 9 && KEYWORDS.slice(7).includes(keywordId)) return 20;
+          if (dropDay < 1 || KEYWORDS.slice(8).includes(keywordId)) return 7;
+          if (keywordId === KEYWORDS[0]) return dropDay < 10 ? 60 : 7;
+          return 11;
+        },
+        runs: daysFrom(7, 12),
+        onDay: ownChange,
+      });
+
+      expect(statesAndCounts(runs)).toEqual([
+        ['live', 1],
+        ['live', 1],
+        ...daysFrom(9, 12).map(() => ['held', 0]),
+      ]);
+    });
+
     it('is added when it began more than a week after the change', () => {
       const runs = follow({
         positionOn: (dropDay, keywordId) =>

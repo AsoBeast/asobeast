@@ -61,7 +61,10 @@ function possiblyDown(market: Market, anchor: ActionAnchor): Set<string> {
 export function namedAreBack(market: Market, anchor: ActionAnchor): boolean {
   const named = namedIds(anchor.evidence);
   const down = possiblyDown(market, anchor);
-  return named.length > 0 && !named.some((keywordId) => down.has(keywordId));
+  return (
+    named.length >= UNEXPLAINED_MIN_DROPPED_KEYWORDS &&
+    !named.some((keywordId) => down.has(keywordId))
+  );
 }
 
 export function fallenKeywords(
