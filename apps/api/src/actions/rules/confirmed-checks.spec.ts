@@ -45,6 +45,25 @@ describe('confirmedDays', () => {
     ]);
   });
 
+  it('leaves out a lower first check after a long gap until another confirms it', () => {
+    const gap = [undefined, undefined, undefined];
+
+    expect(confirmed(3, 3, ...gap, 40)).toEqual([3, 3]);
+    expect(confirmed(3, 3, ...gap, 40, 45)).toEqual([3, 3, 40, 40]);
+    expect(confirmed(3, 3, ...gap, null, 3)).toEqual([3, 3, 3, 3]);
+  });
+
+  it('reads a lower first check after a short gap at the level before it', () => {
+    expect(confirmed(3, 3, undefined, undefined, 40)).toEqual([3, 3, 3]);
+  });
+
+  it('counts a first check after a long gap at once when it is no lower', () => {
+    const gap = [undefined, undefined, undefined];
+
+    expect(confirmed(40, 40, ...gap, 3)).toEqual([40, 40, 3]);
+    expect(confirmed(40, 40, ...gap, 40)).toEqual([40, 40, 40]);
+  });
+
   it('keeps the only check of a keyword', () => {
     expect(confirmed(null)).toEqual([null]);
     expect(confirmed()).toEqual([]);

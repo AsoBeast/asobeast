@@ -232,6 +232,8 @@ function fallReading(
     rankingDays: app.rankingDaysByKeyword,
     beforeDates,
     laterDates,
+    threshold: rankDropThreshold,
+    minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
   };
   const readings: FallReading[] = [];
   if (visibilityFell(seen)) {
@@ -241,15 +243,13 @@ function fallReading(
       minDrop: REGRESSION_MIN_VISIBILITY_DROP,
       recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
     };
-    readings.push({ onset: dropOnset(input), confirmed: dropConfirmed(input) });
+    readings.push({
+      onset: dropOnset(input)?.day ?? null,
+      confirmed: dropConfirmed(input),
+    });
   }
   if (keywordsFell(seen)) {
-    const input = {
-      ...shared,
-      keywords: seen.dropped,
-      threshold: rankDropThreshold,
-      minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
-    };
+    const input = { ...shared, keywords: seen.dropped };
     readings.push({
       onset: keywordsOnset(input),
       confirmed: keywordsFallConfirmed(input),

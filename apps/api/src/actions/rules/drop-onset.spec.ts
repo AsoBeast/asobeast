@@ -1,7 +1,6 @@
 import {
   dropConfirmed,
   dropOnset,
-  dropOnsetSpan,
   keywordsFallConfirmed,
   keywordsOnset,
 } from './drop-onset';
@@ -41,13 +40,15 @@ const inputOf = (positions: RankedPositions, minDrop: number) => {
     rankingDays: series.rankingDaysByKeyword,
     beforeDates: BEFORE,
     laterDates: LATER,
+    threshold: 5,
+    minKeywords: 3,
     minDrop,
     recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
   };
 };
 
 const onsetOf = (positions: RankedPositions, minDrop = 5): string | null =>
-  dropOnset(inputOf(positions, minDrop));
+  dropOnset(inputOf(positions, minDrop))?.day ?? null;
 
 const four = (
   positions: readonly (number | null | undefined)[],
@@ -102,9 +103,11 @@ describe('dropOnset', () => {
         rankingDays: series.rankingDaysByKeyword,
         beforeDates: BEFORE,
         laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
         minDrop: 5,
         recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
-      }),
+      })?.day,
     ).toBe(dateAt(8));
   });
 
@@ -134,7 +137,7 @@ describe('dropOnset', () => {
   });
 });
 
-describe('dropOnsetSpan', () => {
+describe('dropOnset with unchecked days', () => {
   const unchecked = (
     positions: readonly (number | undefined)[],
     gap: readonly number[],
@@ -142,53 +145,86 @@ describe('dropOnsetSpan', () => {
     positions.map((position, index) =>
       gap.includes(index) ? undefined : position,
     );
-  const spanOf = (positions: RankedPositions) =>
-    dropOnsetSpan(inputOf(positions, 5));
+  const found = (positions: RankedPositions) =>
+    dropOnset(inputOf(positions, 5));
+  const steady = row([]);
+
+  it('lets no paused keyword show the fall', () => {
+    const input = inputOf(
+      {
+        kw_1: unchecked(row(fromIndex(4)), [4, 5, 6, 7]),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: steady,
+        kw_paused: ALL_DATES.map((_, index) => (index < 5 ? 2 : 60)),
+      },
+      5,
+    );
+
+    expect(
+      dropOnset({
+        ...input,
+        keywords: input.keywords.map((keyword) => ({
+          ...keyword,
+          active: keyword.keywordId !== 'kw_paused',
+        })),
+      })?.day,
+    ).toBe(dateAt(8));
+  });
 
   it('gives one day for a fall every check shows', () => {
-    expect(spanOf(four(row(fromIndex(8))))).toEqual({
-      from: dateAt(8),
-      to: dateAt(8),
+    expect(found(four(row(fromIndex(8))))).toEqual({
+      mayStart: dateAt(8),
+      day: dateAt(8),
     });
   });
 
-  it('spans the days nobody checked before the fall was found', () => {
-    expect(spanOf(four(unchecked(row(fromIndex(9)), [6, 7, 8])))).toEqual({
-      from: dateAt(6),
-      to: dateAt(9),
+  it('waits for a check to show a fall that may have started before it', () => {
+    expect(found(four(unchecked(row(fromIndex(9)), [6, 7, 8])))).toEqual({
+      mayStart: dateAt(6),
+      day: dateAt(9),
     });
+  });
+
+  it('starts no fall while the checked keywords stand where they were', () => {
+    expect(
+      found({
+        kw_1: unchecked(row(fromIndex(4)), [4, 5, 6, 7]),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: steady,
+      }),
+    ).toEqual({ mayStart: dateAt(4), day: dateAt(8) });
   });
 
   it('starts with the keywords that fell though another came back later', () => {
-    const steady = row([]);
     expect(
-      spanOf({
+      found({
         kw_1: row(fromIndex(5)),
         kw_2: steady,
         kw_3: steady,
         kw_4: unchecked(steady, [4, 5, 6, 7, 8]),
       }),
-    ).toEqual({ from: dateAt(5), to: dateAt(5) });
+    ).toEqual({ mayStart: dateAt(5), day: dateAt(5) });
   });
 
   it('reads a keyword that was never checked again at its last check', () => {
-    const steady = row([]);
     expect(
-      spanOf({
+      found({
         kw_1: row(fromIndex(5)),
         kw_2: steady,
         kw_3: steady,
         kw_4: unchecked(steady, fromIndex(3)),
       }),
-    ).toEqual({ from: dateAt(5), to: dateAt(5) });
+    ).toEqual({ mayStart: dateAt(5), day: dateAt(5) });
   });
 
   it('gives nothing for a gap that ends in a recovery', () => {
-    expect(spanOf(four(unchecked(row([4]), [5, 6, 7])))).toBeNull();
+    expect(found(four(unchecked(row([4]), [5, 6, 7])))).toBeNull();
   });
 
   it('gives nothing without a fall', () => {
-    expect(spanOf(four(unchecked(row([]), [5, 6])))).toBeNull();
+    expect(found(four(unchecked(steady, [5, 6])))).toBeNull();
   });
 });
 

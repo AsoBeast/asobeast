@@ -141,6 +141,31 @@ describe('a keyword resumed while a drop after your change is open', () => {
     expect(reportsOf(result)).toEqual(daysFrom(4, 16).map(() => LIVE));
   });
 
+  it('keeps the one action when keywords come back far down as others recover', () => {
+    const falls = new Map([
+      ['kw_1', { from: 5, to: 11 }],
+      ['kw_2', { from: 3, to: 9 }],
+      ['kw_3', { from: 12, to: 18 }],
+    ]);
+    const { opened } = replay({
+      ...resumed({
+        day: 10,
+        keywordIds: KEYWORDS.slice(8),
+        comesBack: 45,
+        positionOn: (dropDay, keywordId) => {
+          const fall = falls.get(keywordId);
+          if (fall === undefined) return 3;
+          const back = dropDay >= 10 && keywordId !== 'kw_1';
+          return dropDay >= 1 && !back ? fall.to : fall.from;
+        },
+      }),
+      changedOn: [0],
+      runs: daysFrom(4, 16),
+    });
+
+    expect(opened).toEqual([{ rule: 'rank.investigate_drop', day: 4 }]);
+  });
+
   it('opens one action when the resumed keyword first makes the fall large enough', () => {
     const small = KEYWORDS.slice(0, 2);
     const { opened } = replay({
@@ -154,7 +179,9 @@ describe('a keyword resumed while a drop after your change is open', () => {
       runs: daysFrom(4, 18),
     });
 
-    expect(opened).toEqual([{ rule: 'rank.investigate_drop', day: 11 }]);
+    expect(opened).toEqual([
+      { rule: 'rank.investigate_unexplained_drop', day: 11 },
+    ]);
   });
 
   it('keeps the one action when the resumed keyword is not checked again', () => {
@@ -217,5 +244,143 @@ describe('a fall that no change explains', () => {
     expect(opened).toEqual([
       { rule: 'rank.investigate_unexplained_drop', day: 2 },
     ]);
+  });
+});
+
+describe('a keyword resumed while a drop no change explains is open', () => {
+  const UNEXPLAINED = [
+    { rule: 'rank.investigate_unexplained_drop', reported: 'live' },
+  ];
+  const RUNS = daysFrom(-2, 24);
+
+  interface LateResume {
+    title: string;
+    changedOn: number;
+    pausedOn: number;
+    day: number;
+    keywordIds?: readonly string[];
+    onFirstCheck: number | null;
+    later: number | null;
+    badForAll?: boolean;
+    unpaused?: boolean;
+  }
+
+  const resumes: LateResume[] = [
+    {
+      title: 'its first check is a bad one',
+      changedOn: -7,
+      pausedOn: -3,
+      day: 10,
+      onFirstCheck: null,
+      later: 3,
+    },
+    {
+      title: 'its first check falls on a bad day of every keyword',
+      changedOn: -7,
+      pausedOn: -3,
+      day: 10,
+      onFirstCheck: null,
+      later: 3,
+      badForAll: true,
+    },
+    {
+      title: 'it was only unchecked and its first check is a bad one',
+      changedOn: -7,
+      pausedOn: -3,
+      day: 10,
+      onFirstCheck: null,
+      later: 3,
+      unpaused: true,
+    },
+    {
+      title: 'it was paused long before the drop',
+      changedOn: -12,
+      pausedOn: -10,
+      day: 10,
+      onFirstCheck: null,
+      later: 3,
+    },
+    {
+      title: 'it comes back early in the drop on a bad check',
+      changedOn: -9,
+      pausedOn: -5,
+      day: 3,
+      onFirstCheck: null,
+      later: 3,
+    },
+    {
+      title: 'it is not found any more',
+      changedOn: -7,
+      pausedOn: -3,
+      day: 10,
+      onFirstCheck: null,
+      later: null,
+    },
+    {
+      title: 'two keywords come back far down',
+      changedOn: -7,
+      pausedOn: -3,
+      day: 10,
+      keywordIds: KEYWORDS.slice(8),
+      onFirstCheck: 40,
+      later: 40,
+    },
+    {
+      title: 'three keywords come back far down',
+      changedOn: -7,
+      pausedOn: -3,
+      day: 10,
+      keywordIds: KEYWORDS.slice(7),
+      onFirstCheck: 40,
+      later: 40,
+    },
+  ];
+
+  it.each(resumes)(
+    'blames no older change when $title',
+    ({
+      changedOn,
+      pausedOn,
+      day,
+      keywordIds = RESUMED,
+      onFirstCheck,
+      later,
+      badForAll = false,
+      unpaused = false,
+    }) => {
+      const result = replay({
+        positionOn: (dropDay, keywordId) => {
+          if (badForAll && dropDay === day) return null;
+          if (!keywordIds.includes(keywordId) || dropDay < pausedOn) {
+            return fell(KEYWORDS.slice(0, 6), 9)(dropDay, keywordId);
+          }
+          if (dropDay < day) return undefined;
+          return dropDay === day ? onFirstCheck : later;
+        },
+        onDay: unpaused ? undefined : paused(keywordIds, pausedOn, day),
+        changedOn: [changedOn],
+        runs: RUNS,
+      });
+
+      expect(result.opened).toEqual([{ rule: UNEXPLAINED[0].rule, day: 2 }]);
+    },
+  );
+
+  it('keeps the figures on the first check of keywords that come back far down', () => {
+    const { days } = replay({
+      positionOn: (dropDay, keywordId) => {
+        if (KEYWORDS.indexOf(keywordId) < 6 || dropDay < 4) {
+          return fell(KEYWORDS.slice(0, 6), 9)(dropDay, keywordId);
+        }
+        return dropDay < 10 ? undefined : 45;
+      },
+      onDay: paused(KEYWORDS.slice(6), 4, 10),
+      runs: daysFrom(2, 12),
+    });
+    const [before, first, second] = days.slice(7, 10).map(([action]) => action);
+
+    expect(first).toEqual(before);
+    expect(second.points).toBeGreaterThan(before.points ?? 0);
+    expect(second.named).toHaveLength(10);
   });
 });

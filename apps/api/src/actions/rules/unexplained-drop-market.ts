@@ -13,10 +13,10 @@ import {
 import { confirmedRankings } from './confirmed-checks';
 import {
   dropConfirmed,
-  dropOnsetSpan,
+  dropOnset,
   keywordsFallConfirmed,
   OnsetInput,
-  OnsetSpan,
+  Onset,
 } from './drop-onset';
 import { droppedSince, FallChecks } from './dropped-keywords';
 import { indexedChangesOf } from './indexed-changes';
@@ -55,15 +55,15 @@ export function ownChangeDays(
 
 export function explainingChange(
   changeDays: readonly string[],
-  onset: OnsetSpan | null,
+  onset: Onset | null,
   now: Date,
 ): string | null {
   const explaining = changeDays.filter((date) =>
     onset === null
       ? date >= windowStart(now, UNEXPLAINED_WINDOW_DAYS)
       : date >= windowStart(now, REGRESSION_WINDOW_DAYS) &&
-        date <= onset.to &&
-        daysBetween(date, onset.from) <= REGRESSION_ONSET_MAX_DAYS,
+        date <= onset.day &&
+        daysBetween(date, onset.day) <= REGRESSION_ONSET_MAX_DAYS,
   );
   return explaining.at(-1) ?? null;
 }
@@ -210,21 +210,21 @@ export function judgedDetection(
 }
 
 const onsetInput = (
-  { app, country }: Market,
+  { app, country, rankDropThreshold }: Market,
   shift: VisibilityShift,
 ): OnsetInput => ({
   keywords: app.keywordsByCountry.get(country) ?? [],
   rankingDays: app.rankingDaysByKeyword,
   beforeDates: shift.baselineDates,
   laterDates: shift.laterDates,
+  threshold: rankDropThreshold,
+  minKeywords: UNEXPLAINED_MIN_DROPPED_KEYWORDS,
   minDrop: UNEXPLAINED_MIN_VISIBILITY_DROP,
   recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
 });
 
-export const onsetIn = (
-  market: Market,
-  shift: VisibilityShift,
-): OnsetSpan | null => dropOnsetSpan(onsetInput(market, shift));
+export const onsetIn = (market: Market, shift: VisibilityShift): Onset | null =>
+  dropOnset(onsetInput(market, shift));
 
 export function fallConfirmed(
   market: Market,
