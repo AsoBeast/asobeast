@@ -311,7 +311,7 @@ The draft replaces the listing the country reads by default, its default localiz
 
 ## AI explanations are optional
 
-With `OPENAI_API_KEY` set, an action gains an explain button that turns its typed evidence into two to four plain sentences.
+With `OPENAI_API_KEY` set, an action gains an explain button that turns its typed evidence into two to four plain sentences. For a keyword that waits, the model gets the reason instead of the evidence, so the explanation says why the listing stays as it is for now.
 
 The explanation is stored with the action. It is dropped when the action starts or stops waiting, when the reason it waits changes and when the action reopens, so the sheet never shows a summary of evidence it no longer holds. Ask for a new one when you want it.
 
