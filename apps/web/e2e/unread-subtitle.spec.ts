@@ -40,6 +40,17 @@ test("the report neither blames nor counts the subtitle", async ({ page }) => {
   await expect(summary).not.toContainText("subtitle", { ignoreCase: true });
 });
 
+test("the metadata page counts the subtitle only once text is typed", async ({
+  page,
+}) => {
+  await page.goto(`${APP}/metadata`);
+  const subtitle = page.getByRole("textbox", { name: "Subtitle", exact: true });
+
+  await expect(subtitle).toHaveAccessibleDescription("Not read");
+  await subtitle.fill("Calm");
+  await expect(subtitle).toHaveAccessibleDescription("4/30");
+});
+
 test("the overview counts no keyword against the subtitle", async ({
   page,
 }) => {
