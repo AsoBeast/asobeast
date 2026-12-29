@@ -36,6 +36,8 @@ The description weighs 15 on Google Play because Google Play indexes it. On the 
 
 Every factor is a group of checks scored 0 to 10. A check that cannot be answered yet, for example because it needs competitors or the creative analysis, is listed as unanswered with what would answer it. The share of a factor's checks that are answered is its confidence, and the overall score weights each factor by its weight times its confidence. A factor measured by one light check therefore moves the overall far less than a factor measured completely, and missing data neither inflates nor lowers the score.
 
+A subtitle AsoBeast could not read from the App Store is not treated as an empty one. The Subtitle factor then has no score and no advice, and the measured share is lower until a later refresh reads the subtitle. The score of such a day leaves the factor out, so it can move once the subtitle is read. A subtitle that was read and is empty is still scored and advised on.
+
 The overall confidence is the share of the rubric that was measured. The page shows it next to the score.
 
 | Grade | Overall | Label |

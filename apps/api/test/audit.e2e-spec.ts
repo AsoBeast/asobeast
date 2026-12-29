@@ -346,6 +346,33 @@ describe('AuditController (e2e)', () => {
     );
   });
 
+  it('judges no subtitle the store page did not give', async () => {
+    const id = await seed();
+    const audited = async () =>
+      (await api.get(`/apps/${id}/audit`).expect(200)).body as AppAuditResult;
+    const read = await audited();
+    await prisma.appSnapshot.updateMany({
+      where: { appId: id },
+      data: { subtitle: null, subtitleUnread: true },
+    });
+
+    const result = await audited();
+    const advised = [
+      ...result.recommendations.quickWins,
+      ...result.recommendations.highImpact,
+      ...result.recommendations.strategic,
+    ];
+
+    expect(advised.map((item) => item.label)).not.toContain('Add a subtitle');
+    expect(advised.map((item) => item.factorId)).not.toContain('subtitle');
+    expect(factor(result, 'subtitle')).toMatchObject({
+      score: null,
+      confidence: 0,
+      checks: [{ id: 'subtitle-read', status: 'unanswered', unlock: null }],
+    });
+    expect(result.confidence).toBeLessThan(read.confidence ?? 0);
+  });
+
   it('carries a fix, an effort, an impact, a lift and a target on every recommendation', async () => {
     const id = await seed();
 
