@@ -133,6 +133,26 @@ test("the keyboard reaches the last tag and Escape returns to the button", async
   await expect(trigger(page)).toBeFocused();
 });
 
+test("the picker keeps its side while typing shortens the list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 450 });
+  await page.goto(KEYWORDS);
+  await page.getByRole("checkbox", { name: "Select focus timer" }).check();
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  await trigger(page).click();
+  const picker = page.getByRole("dialog", { name: "Tag keywords" });
+  await expect(picker).toHaveAttribute("data-side", "bottom");
+
+  await field(page).fill("launch");
+  await expect(picker.getByRole("status")).toHaveText("No matching tags");
+  await settleAnimations(picker);
+  await expect(picker).toHaveAttribute("data-side", "bottom");
+  await expectFitsViewport(page, picker);
+});
+
 test("many skipped keywords leave the picker inside a short window", async ({
   page,
 }) => {

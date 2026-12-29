@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Tag } from "lucide-react";
 import {
   isKeywordTag,
@@ -29,6 +29,12 @@ function showTabTarget({ key, target }: KeyboardEvent<HTMLElement>) {
   }
 }
 
+function roomierSide(trigger: Element | null): "top" | "bottom" {
+  if (!trigger) return "top";
+  const { top, bottom } = trigger.getBoundingClientRect();
+  return top > window.innerHeight - bottom ? "top" : "bottom";
+}
+
 export function BulkTagPopover({
   keywords,
   marketTags,
@@ -45,7 +51,9 @@ export function BulkTagPopover({
   ) => void;
 }) {
   const inputId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [side, setSide] = useState<"top" | "bottom">("top");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const tag = normalizeKeywordTag(input);
@@ -66,11 +74,14 @@ export function BulkTagPopover({
       open={open}
       onOpenChange={(next) => {
         if (next && disabled) return;
-        if (next) setQuery("");
+        if (next) {
+          setQuery("");
+          setSide(roomierSide(triggerRef.current));
+        }
         setOpen(next);
       }}
     >
-      <PopoverTrigger asChild>
+      <PopoverTrigger ref={triggerRef} asChild>
         <Button
           variant="outline"
           size="sm"
@@ -81,7 +92,7 @@ export function BulkTagPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        side="top"
+        side={side}
         align="start"
         aria-label="Tag keywords"
         onKeyUp={showTabTarget}
