@@ -1,9 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AppActionCounts, AppAuditTrend } from '@asobeast/shared';
+import {
+  AppActionCounts,
+  AppAuditTrend,
+  auditBaseline,
+  auditBaselineDays,
+} from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { addDays } from './analytics.support';
-
-const AUDIT_TREND_DAYS = 7;
+import { toDateKey } from './analytics.support';
 
 export const EMPTY_ACTION_COUNTS: AppActionCounts = {
   open: 0,
@@ -47,30 +50,38 @@ export class PortfolioSignals {
   }
 
   async auditTrend(appId: string, to: Date): Promise<AppAuditTrend | null> {
-    const [current, baseline] = await Promise.all([
+    const day = toDateKey(to);
+    const window = auditBaselineDays(day);
+    const select = { date: true, overall: true, rubricVersion: true };
+    const [current, earlier] = await Promise.all([
       this.prisma.auditScore.findFirst({
         where: { appId, date: { lte: to } },
         orderBy: { date: 'desc' },
-        select: { date: true, overall: true },
+        select,
       }),
-      this.prisma.auditScore.findFirst({
-        where: { appId, date: { lte: addDays(to, -AUDIT_TREND_DAYS) } },
-        orderBy: { date: 'desc' },
-        select: { date: true, overall: true },
+      this.prisma.auditScore.findMany({
+        where: {
+          appId,
+          date: { gte: new Date(window.from), lte: new Date(window.to) },
+        },
+        orderBy: { date: 'asc' },
+        select,
       }),
     ]);
 
-    if (!current) {
-      return null;
+    if (!current) return null;
+    if (current.overall === null || toDateKey(current.date) <= window.to) {
+      return { current: current.overall, delta7d: null };
     }
 
-    const hasBaseline =
-      baseline !== null && baseline.date.getTime() < current.date.getTime();
-    const delta7d =
-      hasBaseline && current.overall !== null && baseline.overall !== null
-        ? current.overall - baseline.overall
-        : null;
-
-    return { current: current.overall, delta7d };
+    const baseline = auditBaseline(
+      earlier.map((score) => ({ ...score, date: toDateKey(score.date) })),
+      day,
+      current.rubricVersion,
+    );
+    return {
+      current: current.overall,
+      delta7d: baseline === null ? null : current.overall - baseline,
+    };
   }
 }
