@@ -109,10 +109,9 @@ export function standingOf(
   const you = apps.find((app) => app.isYou);
   const competitors = apps.filter((app) => !app.isYou);
   const matches = wordMatches(you?.listings ?? [], words);
+  const judged = you && couldPlaceHigher(you) ? [] : words;
   const matchedAs = (match: KeywordWordMatch) =>
-    you && couldPlaceHigher(you)
-      ? []
-      : words.filter((word) => matches.get(word) === match);
+    judged.filter((word) => matches.get(word) === match);
   return {
     checked: (you?.ranking ?? null) !== null,
     above: you ? competitors.filter((app) => ranksAbove(app, you)).length : 0,
