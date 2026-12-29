@@ -1392,6 +1392,7 @@ const SERVED_PAST_THE_DAY = new Set([
   "/auth/status",
   "/auth/me",
   "/auth/plan",
+  "/auth/logout",
   "/billing/catalog",
   "/billing/checkout",
   "/billing/portal",

@@ -19,11 +19,16 @@ import {
   SHORT_BURN_HEADROOM_SECONDS,
 } from './helpers/burn-headroom';
 import { OWNER } from './helpers/session';
-import { spendDayBudget, spendReadBudget } from './obliterate-queues';
+import {
+  spendDayBudget,
+  spendReadBudget,
+  spendWriteBudget,
+} from './obliterate-queues';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUESTS_PER_DAY = PLAN_LIMITS.indie.apiRequestsPerDay as number;
 const READS_PER_MINUTE = PLAN_LIMITS.indie.apiRequestsPerMinute as number;
+const WRITES_PER_MINUTE = PLAN_LIMITS.indie.apiWritesPerMinute as number;
 const OWNER_TOKEN = `asob_${'dayowner'.padEnd(48, '3')}`;
 const BILLING_READS = ['/auth/me', '/auth/plan', '/billing/catalog'];
 const BILLING_WRITES = [
@@ -32,7 +37,7 @@ const BILLING_WRITES = [
   '/billing/reconcile',
 ];
 
-describe('Billing past the day budget (e2e)', () => {
+describe('Billing and sign out past the day budget (e2e)', () => {
   jest.setTimeout(30_000);
 
   let harness: BillingHarness;
@@ -45,13 +50,18 @@ describe('Billing past the day budget (e2e)', () => {
   const withToken = (call: request.Test) =>
     call.set('Authorization', `Bearer ${OWNER_TOKEN}`);
 
-  const memberSession = async (): Promise<string> => {
-    const member = await harness.prisma.user.findFirstOrThrow({
-      where: { role: 'member' },
+  const sessionOf = async (role: 'owner' | 'member'): Promise<string> => {
+    const user = await harness.prisma.user.findFirstOrThrow({
+      where: { role },
     });
-    const token = await harness.app.get(AuthService).openSession(member);
+    const token = await harness.app.get(AuthService).openSession(user);
     return `${SESSION_COOKIE}=${token}`;
   };
+
+  const signOut = (cookie: string) =>
+    request(harness.app.getHttpServer())
+      .post('/auth/logout')
+      .set('Cookie', cookie);
 
   const expectDayRefusal = (response: request.Response) => {
     expect(response.status).toBe(429);
@@ -168,7 +178,7 @@ describe('Billing past the day budget (e2e)', () => {
   });
 
   it('lets a member read the plan but not change it', async () => {
-    const cookie = await memberSession();
+    const cookie = await sessionOf('member');
     await spendTheDay();
     const server = harness.app.getHttpServer();
 
@@ -178,6 +188,56 @@ describe('Billing past the day budget (e2e)', () => {
     for (const path of BILLING_WRITES) {
       await request(server).post(path).set('Cookie', cookie).expect(403);
     }
+  });
+
+  it.each(['owner', 'member'] as const)(
+    'signs the %s out and ends the session',
+    async (role) => {
+      const cookie = await sessionOf(role);
+      await spendTheDay();
+
+      const signedOut = await signOut(cookie).expect(204);
+
+      expect(signedOut.headers['set-cookie']).toEqual([
+        expect.stringContaining(`${SESSION_COOKIE}=;`),
+      ]);
+      await request(harness.app.getHttpServer())
+        .get('/auth/me')
+        .set('Cookie', cookie)
+        .expect(401);
+    },
+  );
+
+  it('never counts a sign out of a session towards the day', async () => {
+    await signOut(await sessionOf('owner')).expect(204);
+
+    expect(await spendDayBudget(harness.app, REQUESTS_PER_DAY)).toBe(0);
+  });
+
+  it('holds an api token that signs out to the day', async () => {
+    await spendTheDay();
+
+    expectDayRefusal(
+      await withToken(
+        request(harness.app.getHttpServer()).post('/auth/logout'),
+      ),
+    );
+  });
+
+  it('still holds a sign out to the minute', async () => {
+    await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+    const cookie = await sessionOf('owner');
+    await harness.owner.post('/billing/reconcile').expect(200);
+    await spendTheDay();
+    expect(await spendWriteBudget(harness.app, WRITES_PER_MINUTE)).toBe(1);
+
+    const refused = await signOut(cookie).expect(429);
+
+    expect((refused.body as ApiErrorEnvelope).rateLimit).toMatchObject({
+      window: 'minute',
+      rateClass: 'write',
+      limit: WRITES_PER_MINUTE,
+    });
   });
 
   it('keeps the minute free while a script keeps sending', async () => {
