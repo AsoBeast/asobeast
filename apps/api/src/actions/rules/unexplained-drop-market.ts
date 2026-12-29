@@ -14,9 +14,10 @@ import { confirmedRankings } from './confirmed-checks';
 import {
   daysBetween,
   dropConfirmed,
-  dropOnset,
+  dropOnsetSpan,
   keywordsFallConfirmed,
   OnsetInput,
+  OnsetSpan,
 } from './drop-onset';
 import { droppedSince, FallChecks } from './dropped-keywords';
 import { indexedChangesOf } from './indexed-changes';
@@ -55,15 +56,15 @@ export function ownChangeDays(
 
 export function explainingChange(
   changeDays: readonly string[],
-  onset: string | null,
+  onset: OnsetSpan | null,
   now: Date,
 ): string | null {
   const explaining = changeDays.filter((date) =>
     onset === null
       ? date >= windowStart(now, UNEXPLAINED_WINDOW_DAYS)
       : date >= windowStart(now, REGRESSION_WINDOW_DAYS) &&
-        date <= onset &&
-        daysBetween(date, onset) <= REGRESSION_ONSET_MAX_DAYS,
+        date <= onset.to &&
+        daysBetween(date, onset.from) <= REGRESSION_ONSET_MAX_DAYS,
   );
   return explaining.at(-1) ?? null;
 }
@@ -224,7 +225,7 @@ const onsetInput = (
 export const onsetIn = (
   market: Market,
   shift: VisibilityShift,
-): string | null => dropOnset(onsetInput(market, shift));
+): OnsetSpan | null => dropOnsetSpan(onsetInput(market, shift));
 
 export function fallConfirmed(
   market: Market,

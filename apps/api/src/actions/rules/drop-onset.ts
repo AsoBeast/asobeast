@@ -1,6 +1,7 @@
 import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionContextApp } from '../action-context';
 import { comparableVisibility } from './comparable-visibility';
+import { FilledFrom, filledRankings } from './filled-checks';
 import { listedDays } from './listed-days';
 
 type RankingDays = ActionContextApp['rankingDaysByKeyword'];
@@ -64,20 +65,15 @@ function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
   );
 }
 
-type LowNeeds = 'every keyword' | 'most keywords';
-
 const mostOf = (count: number): number => Math.floor(count / 2) + 1;
 
-function visibilityStates(
-  {
-    keywords,
-    rankingDays,
-    beforeDates,
-    minDrop,
-    recoveryTolerance,
-  }: OnsetInput,
-  lowNeeds: LowNeeds,
-): StateOf {
+function visibilityStates({
+  keywords,
+  rankingDays,
+  beforeDates,
+  minDrop,
+  recoveryTolerance,
+}: OnsetInput): StateOf {
   const active = keywords.filter((keyword) => keyword.active);
   const measured = active.filter((keyword) =>
     (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
@@ -92,9 +88,7 @@ function visibilityStates(
     const complete = comparison.keywords >= measured;
     const low = comparison.before - comparison.after >= minDrop;
     if (!complete) {
-      const enough =
-        lowNeeds === 'most keywords' && comparison.keywords >= mostOf(measured);
-      return low && enough ? 'low' : null;
+      return low && comparison.keywords >= mostOf(measured) ? 'low' : null;
     }
     if (comparison.after >= comparison.before - recoveryTolerance) {
       return 'recovered';
@@ -103,11 +97,44 @@ function visibilityStates(
   };
 }
 
+export interface OnsetSpan {
+  from: string;
+  to: string;
+}
+
+function onsetSpan<Input extends OnsetInput | KeywordsOnsetInput>(
+  input: Input,
+  statesOf: (input: Input) => StateOf,
+): OnsetSpan | null {
+  const onsetFilledFrom = (from: FilledFrom): string | null =>
+    lastRunStart(
+      input.laterDates,
+      statesOf({
+        ...input,
+        rankingDays: filledRankings(
+          input.rankingDays,
+          input.keywords,
+          input.laterDates,
+          from,
+        ),
+      }),
+    );
+  const onsets = [onsetFilledFrom('next check'), onsetFilledFrom('last check')]
+    .filter((onset) => onset !== null)
+    .sort();
+  return onsets.length === 0
+    ? null
+    : { from: onsets[0], to: onsets[onsets.length - 1] };
+}
+
+export const dropOnsetSpan = (input: OnsetInput): OnsetSpan | null =>
+  onsetSpan(input, visibilityStates);
+
 export const dropOnset = (input: OnsetInput): string | null =>
-  lastRunStart(input.laterDates, visibilityStates(input, 'every keyword'));
+  dropOnsetSpan(input)?.from ?? null;
 
 export const dropConfirmed = (input: OnsetInput): boolean =>
-  lowOnNewestDays(input.laterDates, visibilityStates(input, 'most keywords'));
+  lowOnNewestDays(input.laterDates, visibilityStates(input));
 
 function positionBefore(
   rankingDays: RankingDays,
@@ -115,38 +142,29 @@ function positionBefore(
   lastBeforeDate: string | undefined,
 ): number | null | undefined {
   if (lastBeforeDate === undefined) return undefined;
-  return listedDays(rankingDays.get(keywordId) ?? [])
+  return [...(rankingDays.get(keywordId) ?? [])]
     .filter((day) => day.date <= lastBeforeDate)
     .sort((left, right) => left.date.localeCompare(right.date))
     .at(-1)?.position;
 }
 
-function keywordStates(
-  {
-    keywords,
-    rankingDays,
-    beforeDates,
-    threshold,
-    minKeywords,
-  }: KeywordsOnsetInput,
-  lowNeeds: 'minimum keywords' | 'most keywords',
-): StateOf {
+function keywordStates({
+  keywords,
+  rankingDays,
+  beforeDates,
+  threshold,
+  minKeywords,
+}: KeywordsOnsetInput): StateOf {
   const lastBeforeDate = [...beforeDates].sort().at(-1);
   const judged = keywords.flatMap(({ keywordId }) => {
     const before = positionBefore(rankingDays, keywordId, lastBeforeDate);
     if (before === undefined || before === null) return [];
     const days = new Map(
-      listedDays(rankingDays.get(keywordId) ?? []).map((day) => [
-        day.date,
-        day,
-      ]),
+      (rankingDays.get(keywordId) ?? []).map((day) => [day.date, day]),
     );
     return [{ before, days }];
   });
-  const minChecked =
-    lowNeeds === 'most keywords'
-      ? Math.max(minKeywords, mostOf(judged.length))
-      : minKeywords;
+  const minChecked = Math.max(minKeywords, mostOf(judged.length));
   return (date) => {
     const checked = judged.flatMap(({ before, days }) => {
       const day = days.get(date);
@@ -162,8 +180,21 @@ function keywordStates(
   };
 }
 
+const listedOnly = ({
+  rankingDays,
+  ...input
+}: KeywordsOnsetInput): KeywordsOnsetInput => ({
+  ...input,
+  rankingDays: new Map(
+    input.keywords.map(({ keywordId }) => [
+      keywordId,
+      listedDays(rankingDays.get(keywordId) ?? []),
+    ]),
+  ),
+});
+
 export const keywordsOnset = (input: KeywordsOnsetInput): string | null =>
-  lastRunStart(input.laterDates, keywordStates(input, 'minimum keywords'));
+  onsetSpan(listedOnly(input), keywordStates)?.from ?? null;
 
 export const keywordsFallConfirmed = (input: KeywordsOnsetInput): boolean =>
-  lowOnNewestDays(input.laterDates, keywordStates(input, 'most keywords'));
+  lowOnNewestDays(input.laterDates, keywordStates(listedOnly(input)));

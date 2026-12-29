@@ -94,7 +94,7 @@ function slidingJudgement(market: Market): DetectedAction | null {
   if (!fellEnough(comparison, seen)) return null;
   const dropped = fallenSince(market, active, lookback, 'confirmed');
   const onset = onsetIn(market, shift);
-  const underWay = onset === null || onset === shift.laterDates[0];
+  const underWay = onset === null || onset.from === shift.laterDates[0];
   const explained =
     explainingChange(ownChangeDays(app, country), onset, now) !== null ||
     (underWay && blamedChangeDay(market) !== null);

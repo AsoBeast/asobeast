@@ -2,6 +2,7 @@ import {
   daysBetween,
   dropConfirmed,
   dropOnset,
+  dropOnsetSpan,
   keywordsFallConfirmed,
   keywordsOnset,
 } from './drop-onset';
@@ -129,6 +130,64 @@ describe('dropOnset', () => {
     const positions = row(fromIndex(8));
     positions[DAYS - 1] = 2;
     expect(onsetOf(four(positions))).toBeNull();
+  });
+});
+
+describe('dropOnsetSpan', () => {
+  const unchecked = (
+    positions: readonly (number | undefined)[],
+    gap: readonly number[],
+  ) =>
+    positions.map((position, index) =>
+      gap.includes(index) ? undefined : position,
+    );
+  const spanOf = (positions: RankedPositions) =>
+    dropOnsetSpan(inputOf(positions, 5));
+
+  it('gives one day for a fall every check shows', () => {
+    expect(spanOf(four(row(fromIndex(8))))).toEqual({
+      from: dateAt(8),
+      to: dateAt(8),
+    });
+  });
+
+  it('spans the days nobody checked before the fall was found', () => {
+    expect(spanOf(four(unchecked(row(fromIndex(9)), [6, 7, 8])))).toEqual({
+      from: dateAt(6),
+      to: dateAt(9),
+    });
+  });
+
+  it('starts with the keywords that fell though another came back later', () => {
+    const steady = row([]);
+    expect(
+      spanOf({
+        kw_1: row(fromIndex(5)),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: unchecked(steady, [4, 5, 6, 7, 8]),
+      }),
+    ).toEqual({ from: dateAt(5), to: dateAt(5) });
+  });
+
+  it('reads a keyword that was never checked again at its last check', () => {
+    const steady = row([]);
+    expect(
+      spanOf({
+        kw_1: row(fromIndex(5)),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: unchecked(steady, fromIndex(3)),
+      }),
+    ).toEqual({ from: dateAt(5), to: dateAt(5) });
+  });
+
+  it('gives nothing for a gap that ends in a recovery', () => {
+    expect(spanOf(four(unchecked(row([4]), [5, 6, 7])))).toBeNull();
+  });
+
+  it('gives nothing without a fall', () => {
+    expect(spanOf(four(unchecked(row([]), [5, 6])))).toBeNull();
   });
 });
 
