@@ -4,7 +4,7 @@ import type {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import type { ActionAnchor } from '../action-anchors';
-import type { ActionContextApp } from '../action-context';
+import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
 import { heldKeywords } from './held-keywords';
 import { detectRankInvestigateUnexplainedDrop } from './rank-investigate-unexplained-drop';
@@ -124,6 +124,12 @@ function follow(scenario: Scenario): Run[] {
     };
   });
 }
+
+const titleChangedOn = (dropDay: number): ActionChangeEvent => ({
+  field: 'title',
+  capturedAt: new Date(`${dateOf(dropDay)}T01:00:00.000Z`),
+  country: 'us',
+});
 
 const daysFrom = (first: number, last: number): number[] =>
   Array.from({ length: last - first + 1 }, (_, index) => first + index);
@@ -492,6 +498,37 @@ describe('an unexplained drop that lasts', () => {
       ]);
     },
   );
+
+  it('holds no advice once the store changed its search, however long ago', () => {
+    const runs = follow({
+      positionOn: fellFor(60, KEYWORDS.slice(0, 6), 60),
+      runs: daysFrom(2, 28),
+      searchChangedOn: 5,
+    });
+
+    expect(runs.map(({ state, holds }) => [state, holds.length])).toEqual([
+      ...daysFrom(2, 4).map(() => ['live', 6]),
+      ...daysFrom(5, 28).map(() => ['held', 0]),
+    ]);
+  });
+
+  it('holds only the keywords it named after a change of your own', () => {
+    const runs = follow({
+      positionOn: (dropDay, keywordId) =>
+        dropDay >= 9 && !FALLEN.includes(keywordId)
+          ? 60
+          : fellFor(60)(dropDay, keywordId),
+      runs: daysFrom(7, 12),
+      onDay: (app, dropDay) =>
+        dropDay < 8 ? app : { ...app, changeEvents: [titleChangedOn(8)] },
+    });
+
+    expect(runs.map(({ state, holds }) => [state, holds])).toEqual([
+      ['live', FALLEN],
+      ['live', FALLEN],
+      ...daysFrom(9, 12).map(() => ['held', FALLEN]),
+    ]);
+  });
 
   it('names the fallen keywords of a large drop after the first week', () => {
     const runs = follow({

@@ -368,7 +368,16 @@ function fallenIn(market: Market): ActionDroppedKeyword[] {
       .droppedKeywords;
   }
   const anchor = openAnchor(market);
-  return anchor === null ? [] : fallenSinceAnchor(market, anchor);
+  if (
+    anchor === null ||
+    searchChangedSince(market.searchChanges, anchor.since, market.now)
+  ) {
+    return [];
+  }
+  const named = new Set(storedDroppedIds(anchor.evidence));
+  return fallenSinceAnchor(market, anchor).filter(({ keywordId }) =>
+    named.has(keywordId),
+  );
 }
 
 export const fallenMarkets = (
