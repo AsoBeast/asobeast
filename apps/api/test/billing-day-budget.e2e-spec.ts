@@ -1,0 +1,197 @@
+import './helpers/enable-billing';
+import './helpers/enable-stripe';
+import {
+  API_TOKEN_PREFIX,
+  PLAN_LIMITS,
+  SESSION_COOKIE,
+  type ApiErrorEnvelope,
+} from '@asobeast/shared';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service';
+import { sha256 } from '../src/auth/password-hash';
+import {
+  resetBillingState,
+  startBillingHarness,
+  stopBillingHarness,
+  type BillingHarness,
+} from './helpers/billing-harness';
+import {
+  awaitBurnHeadroom,
+  SHORT_BURN_HEADROOM_SECONDS,
+} from './helpers/burn-headroom';
+import { OWNER } from './helpers/session';
+import { spendDayBudget, spendReadBudget } from './obliterate-queues';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REQUESTS_PER_DAY = PLAN_LIMITS.indie.apiRequestsPerDay as number;
+const READS_PER_MINUTE = PLAN_LIMITS.indie.apiRequestsPerMinute as number;
+const OWNER_TOKEN = `${API_TOKEN_PREFIX}${'dayowner'.padEnd(48, '3')}`;
+const BILLING_READS = ['/auth/me', '/auth/plan', '/billing/catalog'];
+const BILLING_WRITES = [
+  '/billing/checkout',
+  '/billing/portal',
+  '/billing/reconcile',
+];
+
+describe('Billing past the day budget (e2e)', () => {
+  jest.setTimeout(30_000);
+
+  let harness: BillingHarness;
+
+  const spendTheDay = async () => {
+    await harness.owner.get('/apps').expect(200);
+    expect(await spendDayBudget(harness.app, REQUESTS_PER_DAY)).toBe(1);
+  };
+
+  const withToken = (call: request.Test) =>
+    call.set('Authorization', `Bearer ${OWNER_TOKEN}`);
+
+  const memberSession = async (): Promise<string> => {
+    const member = await harness.prisma.user.findFirstOrThrow({
+      where: { role: 'member' },
+    });
+    const token = await harness.app.get(AuthService).openSession(member);
+    return `${SESSION_COOKIE}=${token}`;
+  };
+
+  const expectDayRefusal = (response: request.Response) => {
+    expect(response.status).toBe(429);
+    expect((response.body as ApiErrorEnvelope).rateLimit).toMatchObject({
+      window: 'day',
+      limit: REQUESTS_PER_DAY,
+      upgradeTo: 'ultimate',
+    });
+  };
+
+  beforeAll(async () => {
+    harness = await startBillingHarness();
+    const owner = await harness.prisma.user.findUniqueOrThrow({
+      where: { email: OWNER.email },
+      select: { id: true },
+    });
+    await harness.prisma.apiToken.create({
+      data: {
+        userId: owner.id,
+        name: 'day budget e2e',
+        scope: 'write',
+        tokenHash: sha256(OWNER_TOKEN),
+        prefix: OWNER_TOKEN.slice(0, 12),
+      },
+    });
+  }, 60_000);
+
+  beforeEach(() =>
+    resetBillingState(harness, {
+      plan: 'indie',
+      planExpiresAt: new Date(Date.now() + 30 * DAY_MS),
+      billingCustomerId: 'cus_test_stored',
+    }),
+  );
+
+  afterAll(() => stopBillingHarness(harness));
+
+  it.each(BILLING_READS)('answers the owner on %s', async (path) => {
+    await spendTheDay();
+
+    const served = await harness.owner.get(path).expect(200);
+
+    expect(served.headers['ratelimit-limit']).toBe(String(READS_PER_MINUTE));
+  });
+
+  it('opens the billing portal', async () => {
+    await spendTheDay();
+
+    await harness.owner.post('/billing/portal').expect(200);
+  });
+
+  it('starts a checkout for a workspace that never paid', async () => {
+    await resetBillingState(harness);
+    await spendTheDay();
+
+    await harness.owner
+      .post('/billing/checkout')
+      .send({ priceId: 'price_TestUltimateMonthly' })
+      .expect(200);
+  });
+
+  it('reconciles the workspace after a checkout', async () => {
+    await spendTheDay();
+
+    await harness.owner.post('/billing/reconcile').expect(200);
+  });
+
+  it('keeps refusing every other route of the same session', async () => {
+    await spendTheDay();
+
+    expectDayRefusal(await harness.owner.get('/apps'));
+  });
+
+  it('serves the app again once the plan allows more', async () => {
+    await spendTheDay();
+    await harness.prisma.workspace.updateMany({ data: { plan: 'ultimate' } });
+
+    await harness.owner.get('/apps').expect(200);
+  });
+
+  it('never counts the billing routes of a session towards the day', async () => {
+    for (const path of BILLING_READS) await harness.owner.get(path).expect(200);
+    await harness.owner.post('/billing/portal').expect(200);
+    await harness.owner.post('/billing/reconcile').expect(200);
+
+    expect(await spendDayBudget(harness.app, REQUESTS_PER_DAY)).toBe(0);
+  });
+
+  it.each(BILLING_READS)(
+    'holds an api token to the day on %s',
+    async (path) => {
+      await spendTheDay();
+
+      expectDayRefusal(
+        await withToken(request(harness.app.getHttpServer()).get(path)),
+      );
+    },
+  );
+
+  it('holds an api token that opens the portal to the day', async () => {
+    await spendTheDay();
+
+    expectDayRefusal(
+      await withToken(
+        request(harness.app.getHttpServer()).post('/billing/portal'),
+      ),
+    );
+  });
+
+  it('serves a token that comes beside a session as the session', async () => {
+    await spendTheDay();
+
+    await withToken(harness.owner.get('/auth/me')).expect(200);
+  });
+
+  it('lets a member read the plan but not change it', async () => {
+    const cookie = await memberSession();
+    await spendTheDay();
+    const server = harness.app.getHttpServer();
+
+    for (const path of BILLING_READS) {
+      await request(server).get(path).set('Cookie', cookie).expect(200);
+    }
+    for (const path of BILLING_WRITES) {
+      await request(server).post(path).set('Cookie', cookie).expect(403);
+    }
+  });
+
+  it('still holds the billing reads to the minute', async () => {
+    await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+    await spendTheDay();
+    await spendReadBudget(harness.app, READS_PER_MINUTE);
+
+    const refused = await harness.owner.get('/auth/me').expect(429);
+
+    expect((refused.body as ApiErrorEnvelope).rateLimit).toMatchObject({
+      window: 'minute',
+      rateClass: 'read',
+      limit: READS_PER_MINUTE,
+    });
+  });
+});

@@ -5,7 +5,8 @@ import { Reflector } from '@nestjs/core';
 import { PLAN_LIMITS } from '@asobeast/shared';
 import type { Env } from '../../config/env';
 import { AbuseMonitor } from '../abuse/abuse-monitor.service';
-import type { AccountUser } from '../auth.types';
+import type { AccountUser, AuthCredential } from '../auth.types';
+import { SkipDayBudget } from './rate-class';
 import { RateLimitExceededError } from './rate-limit.errors';
 import { RateLimitGuard } from './rate-limit.guard';
 import { RequestRateLimiter } from './request-rate.limiter';
@@ -43,14 +44,30 @@ class FakeResponse extends EventEmitter {
   }
 }
 
-function contextFor(res: FakeResponse): ExecutionContext {
+class Routes {
+  @SkipDayBudget()
+  billing(this: void): void {}
+
+  plain(this: void): void {}
+}
+
+function contextFor(
+  res: FakeResponse,
+  handler: () => void = Routes.prototype.plain,
+  credential: AuthCredential = 'session',
+): ExecutionContext {
   return {
     getType: () => 'http',
     switchToHttp: () => ({
-      getRequest: () => ({ user: USER, method: 'POST', path: '/apps' }),
+      getRequest: () => ({
+        user: USER,
+        credential,
+        method: 'POST',
+        path: '/apps',
+      }),
       getResponse: () => res,
     }),
-    getHandler: () => () => undefined,
+    getHandler: () => handler,
     getClass: () => class Controller {},
   } as unknown as ExecutionContext;
 }
@@ -77,6 +94,34 @@ describe('RateLimitGuard', () => {
     await expect(
       guard.canActivate(contextFor(new FakeResponse())),
     ).resolves.toBe(true);
+  });
+
+  it('leaves the day out for a session on a marked route', async () => {
+    await guard.canActivate(
+      contextFor(new FakeResponse(), Routes.prototype.billing),
+    );
+
+    const scope = {
+      workspaceId: 'ws_acme',
+      plan: 'indie',
+      limits: { ...PLAN_LIMITS.indie, apiRequestsPerDay: null },
+    };
+    expect(consume).toHaveBeenCalledWith(scope, 'write');
+    expect(acquire).toHaveBeenCalledWith(scope, expect.any(AbortSignal));
+  });
+
+  it.each([
+    ['a token on a marked route', Routes.prototype.billing, 'token'],
+    ['a session on any other route', Routes.prototype.plain, 'session'],
+  ] as const)('keeps the day for %s', async (_case, handler, credential) => {
+    await guard.canActivate(
+      contextFor(new FakeResponse(), handler, credential),
+    );
+
+    expect(consume).toHaveBeenCalledWith(
+      expect.objectContaining({ limits: PLAN_LIMITS.indie }),
+      'write',
+    );
   });
 
   it('releases the parallel slot once the response settles', async () => {

@@ -88,6 +88,8 @@ A chart category is one store, storefront, category and device, and its free, pa
 
 A request over the parallel limit waits up to 4 seconds for one of the others to finish, and is refused with a `429` only when none does. It counts against the per minute and per day budgets either way. A request that ends, or whose client disconnects, gives its place back at once. The per minute and per day budgets never wait: a request over one of them is refused straight away.
 
+A workspace that has used its requests of the day can still reach billing. For a signed in browser session, `GET /auth/me`, `GET /auth/plan`, `GET /billing/catalog`, `POST /billing/checkout`, `POST /billing/portal` and `POST /billing/reconcile` neither count towards the daily allowance nor are refused by it, so the owner can always pay for a higher limit. Their `RateLimit` headers therefore describe the minute. The per minute and parallel limits still apply to them, and a request with an API token counts towards the day on these endpoints as on every other.
+
 A trialing workspace runs at the limits of the plan it chose, and reports that plan, with the AI allowance at 25 calls until the first charge. A workspace whose plan has lapsed keeps the same read allowance, because its data stays readable and exportable while its capacity does not.
 
 ## The hosted MCP endpoint has its own budget
