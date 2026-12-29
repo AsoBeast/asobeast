@@ -245,11 +245,16 @@ describe('insightFor', () => {
       ).toBe('placement');
     });
 
-    it('still compares the placement of a competitor it read in part', () => {
-      expect(
-        insight({ placement: 'keywordField', ...unread() }, {})?.rule,
-      ).toBe('placement');
-    });
+    it.each(['keywordField', 'split', 'partial'] as const)(
+      'keeps the note on their %s, which an unread subtitle could only raise',
+      (placement) => {
+        expect(insight({ placement, ...unread() })).toEqual({
+          rule: 'placement',
+          theirs: placement,
+          yours: 'none',
+        });
+      },
+    );
 
     it('never calls the spelling yours when the subtitle could hold it', () => {
       const keyword = 'visites guidees';
