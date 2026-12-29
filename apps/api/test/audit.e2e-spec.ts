@@ -372,7 +372,7 @@ describe('AuditController (e2e)', () => {
     });
     expect(result.confidence).toBeLessThan(read.confidence ?? 0);
     expect(result.coveredWeight).toBe(
-      read.coveredWeight - factor(read, 'subtitle').weight,
+      read.coveredWeight - (factor(read, 'subtitle')?.weight ?? 0),
     );
   });
 

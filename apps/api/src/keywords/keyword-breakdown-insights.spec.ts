@@ -1,6 +1,7 @@
 import { Store } from '@prisma/client';
 import type {
   KeywordBreakdownApp,
+  KeywordBreakdownInsight,
   KeywordBreakdownListing,
   MetadataField,
 } from '@asobeast/shared';
@@ -95,6 +96,13 @@ describe('ranksAbove', () => {
   });
 });
 
+const ruleOf = (
+  found: KeywordBreakdownInsight | null,
+): KeywordBreakdownInsight['rule'] => {
+  if (found === null) throw new Error('No insight was given');
+  return found.rule;
+};
+
 describe('insightFor', () => {
   it('placement', () => {
     expect(insight({ placement: 'title' }, { placement: 'subtitle' })).toEqual({
@@ -141,12 +149,12 @@ describe('insightFor', () => {
       theirs: 300,
       yours: 100,
     });
-    expect(insight(ratedBy(299), ratedBy(100)).rule).not.toBe('ratings');
+    expect(ruleOf(insight(ratedBy(299), ratedBy(100)))).not.toBe('ratings');
   });
 
   it('ratings needs a gap of at least 100', () => {
-    expect(insight(ratedBy(100), ratedBy(10)).rule).not.toBe('ratings');
-    expect(insight(ratedBy(110), ratedBy(10)).rule).toBe('ratings');
+    expect(ruleOf(insight(ratedBy(100), ratedBy(10)))).not.toBe('ratings');
+    expect(ruleOf(insight(ratedBy(110), ratedBy(10)))).toBe('ratings');
   });
 
   it('ratings counts you as one when you have none', () => {
@@ -158,14 +166,18 @@ describe('insightFor', () => {
   });
 
   it('ratings never compares two markets', () => {
-    expect(insight(ratedBy(5000, 'gb'), ratedBy(10)).rule).not.toBe('ratings');
-    expect(insight(ratedBy(5000), ratedBy(10, 'gb')).rule).not.toBe('ratings');
+    expect(ruleOf(insight(ratedBy(5000, 'gb'), ratedBy(10)))).not.toBe(
+      'ratings',
+    );
+    expect(ruleOf(insight(ratedBy(5000), ratedBy(10, 'gb')))).not.toBe(
+      'ratings',
+    );
   });
 
   it('ratings needs both counts', () => {
-    expect(insight(ratedBy(null), ratedBy(10)).rule).not.toBe('ratings');
-    expect(insight(ratedBy(5000), ratedBy(null)).rule).not.toBe('ratings');
-    expect(insight({ rating: null }, ratedBy(10)).rule).not.toBe('ratings');
+    expect(ruleOf(insight(ratedBy(null), ratedBy(10)))).not.toBe('ratings');
+    expect(ruleOf(insight(ratedBy(5000), ratedBy(null)))).not.toBe('ratings');
+    expect(ruleOf(insight({ rating: null }, ratedBy(10)))).not.toBe('ratings');
   });
 
   it('unread', () => {
