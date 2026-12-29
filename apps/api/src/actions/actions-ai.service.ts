@@ -111,12 +111,12 @@ interface KeywordWait {
 
 const HOLD_ENDS: Record<KeywordHoldRule, string> = {
   'rank.investigate_unexplained_drop':
-    'The drop that includes this keyword is explained or over. A listing change before that would hide its cause.',
+    'The drop that includes this keyword has to be explained or over first. A listing change before that would hide its cause.',
   'serp.hold_volatile': 'The search results for this keyword settle.',
 };
 
 const OTHER_CHANGES_LIVE =
-  'The other keyword changes are live. Then AsoBeast finds a place for this one.';
+  'The other keyword changes have to go live first. Then AsoBeast finds a place for this one.';
 
 const BLOCK_WAITS: readonly (readonly [PlacementBlock, KeywordWait])[] = [
   [
@@ -153,7 +153,7 @@ const PLANNED_WORDS_WAIT: KeywordWait = {
 const REFUSED_WAIT: KeywordWait = {
   reason:
     'None of the fields AsoBeast would advise can take this keyword cleanly.',
-  ends: 'A field can take it. Until then the owner can keep tracking the keyword as it is or pause it.',
+  ends: 'Nothing yet, because no field can take it today. Until one can, the owner can keep tracking the keyword as it is or pause it.',
 };
 
 function blockWait(blocks: readonly PlacementBlock[]): KeywordWait {

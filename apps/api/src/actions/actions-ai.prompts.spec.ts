@@ -213,7 +213,7 @@ describe('the request for an action that waits', () => {
   const HOLDS: Record<KeywordHoldRule, [reason: string, ends: string]> = {
     'rank.investigate_unexplained_drop': [
       'Visibility or several tracked ranks fell in a market over the last two weeks without an indexed metadata change of this app to explain it.',
-      'The drop that includes this keyword is explained or over. A listing change before that would hide its cause.',
+      'The drop that includes this keyword has to be explained or over first. A listing change before that would hide its cause.',
     ],
     'serp.hold_volatile': [
       'This keyword’s search results are churning, so recent movement is not a reliable signal.',
@@ -259,15 +259,15 @@ describe('the request for an action that waits', () => {
   ];
   const TAKEN: [string, string] = [
     'Other keyword changes take the space in the listing first.',
-    'The other keyword changes are live. Then AsoBeast finds a place for this one.',
+    'The other keyword changes have to go live first. Then AsoBeast finds a place for this one.',
   ];
   const SHARED: [string, string] = [
     'This keyword shares words with other keyword changes that come first.',
-    'The other keyword changes are live. Then AsoBeast finds a place for this one.',
+    'The other keyword changes have to go live first. Then AsoBeast finds a place for this one.',
   ];
   const REFUSED: [string, string] = [
     'None of the fields AsoBeast would advise can take this keyword cleanly.',
-    'A field can take it. Until then the owner can keep tracking the keyword as it is or pause it.',
+    'Nothing yet, because no field can take it today. Until one can, the owner can keep tracking the keyword as it is or pause it.',
   ];
 
   it.each<[string[], [string, string]]>([
