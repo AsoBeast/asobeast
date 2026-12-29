@@ -184,7 +184,6 @@ test("a sort change scrolls the matrix back to the top", async ({ page }) => {
     )
     .toBeGreaterThan(300);
 
-  await page.getByPlaceholder("Search keywords").fill("");
   await matrix(page)
     .getByRole("columnheader", { name: /Popularity/ })
     .click();
