@@ -105,7 +105,8 @@ export function cutClaims(
       .map(({ term, start }) => cutTerm(words, start, term.length, isTied));
     const cut = cuts.find((option) => option.readsAlone) ?? cuts[0];
     if (cut === undefined) return NOTHING_LEFT;
-    ({ rest: words, readsAlone } = cut);
+    readsAlone = readsAlone && cut.readsAlone;
+    words = cut.rest;
   }
   const text = words.join(' ');
   return contentWordsOf(text).length > 0 ? { text, readsAlone } : NOTHING_LEFT;

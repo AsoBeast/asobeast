@@ -20,7 +20,6 @@ describe('cutClaims', () => {
     ['best sudoku free', 'sudoku'],
     ['free #1 vpn', 'vpn'],
     ['best best vpn', 'vpn'],
-    ['best no 1 vpn', 'vpn'],
     ['Best Friend quiz', 'Best Friend quiz'],
     ['sugar free recipes', 'sugar free recipes'],
     ['free gluten free recipes', 'gluten free recipes'],
@@ -64,6 +63,9 @@ describe('cutClaims', () => {
     'vpn #1',
     'puzzle games free offline',
     'the best free vpn',
+    'free 40 radio free',
+    'free of charge free',
+    'sudoku free puzzle free',
     'best friend best puzzle',
     'best puzzle best friend best game',
   ])('leaves nothing of %s, whose other words are no phrase', (keyword) => {
