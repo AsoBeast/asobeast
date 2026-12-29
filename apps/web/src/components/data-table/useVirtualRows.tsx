@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 const ROW_HEIGHT = 45;
@@ -11,10 +11,12 @@ export function useVirtualRows<Row>({
   rows,
   scrollRef,
   initialHeight = 0,
+  resetKey,
 }: {
   rows: readonly Row[];
   scrollRef: RefObject<HTMLDivElement | null>;
   initialHeight?: number;
+  resetKey?: string;
 }) {
   const virtualize = rows.length > VIRTUALIZE_ABOVE;
 
@@ -26,6 +28,14 @@ export function useVirtualRows<Row>({
     enabled: virtualize,
     initialRect: { width: 0, height: initialHeight },
   });
+
+  const lastResetKey = useRef(resetKey);
+
+  useLayoutEffect(() => {
+    if (lastResetKey.current === resetKey) return;
+    lastResetKey.current = resetKey;
+    virtualizer.scrollToOffset(0);
+  }, [resetKey, virtualizer]);
 
   const items = virtualizer.getVirtualItems();
   const before = virtualize && items.length > 0 ? items[0].start : 0;

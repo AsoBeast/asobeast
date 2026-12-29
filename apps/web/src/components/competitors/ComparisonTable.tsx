@@ -83,11 +83,13 @@ function MatrixSheet({
   table,
   pins,
   multiMarket,
+  resetKey,
   onClear,
 }: {
   table: TableInstance<DataTableFeatures, KeywordComparisonRow>;
   pins: ReturnType<typeof pinClasses>;
   multiMarket: boolean;
+  resetKey: string;
   onClear: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -97,6 +99,7 @@ function MatrixSheet({
       rows,
       scrollRef,
       initialHeight: INITIAL_BOX_HEIGHT,
+      resetKey,
     },
   );
   const columnCount = table.getVisibleLeafColumns().length;
@@ -256,6 +259,26 @@ export function ComparisonTable({
   });
   const rows = table.getRowModel().rows;
   const pins = pinClasses(table.getColumn("market")?.getIsVisible() ?? false);
+  const resetKey = useMemo(
+    () =>
+      JSON.stringify([
+        filters.q,
+        filters.vs,
+        filters.country,
+        knownSort ? sortParams.sort : null,
+        sortParams.dir,
+        onlyGaps,
+      ]),
+    [
+      filters.q,
+      filters.vs,
+      filters.country,
+      knownSort,
+      sortParams.sort,
+      sortParams.dir,
+      onlyGaps,
+    ],
+  );
 
   return (
     <div className={SECTION_BODY}>
@@ -281,6 +304,7 @@ export function ComparisonTable({
         table={table}
         pins={pins}
         multiMarket={multiMarket}
+        resetKey={resetKey}
         onClear={() => void setFilters(null)}
       />
     </div>

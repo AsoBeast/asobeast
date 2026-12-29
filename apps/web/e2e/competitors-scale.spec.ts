@@ -133,3 +133,70 @@ test("the totals footer stays in the viewport after scrolling to the end", async
 
   await expect(matrix(page).locator("tfoot")).toBeInViewport();
 });
+
+test("a filter change scrolls the matrix back to the top", async ({ page }) => {
+  await page.goto("/apps/app-bulk/competitors");
+  await page.waitForLoadState("networkidle");
+
+  const box = scroller(page);
+  await box.scrollIntoViewIfNeeded();
+  await box.evaluate((node) => {
+    node.scrollTop = 20000;
+  });
+
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[rows.length - 1]?.dataset.index ?? -1);
+      }),
+    )
+    .toBeGreaterThan(300);
+
+  await page.getByPlaceholder("Search keywords").fill("matrix keyword 1");
+
+  await expect.poll(async () => box.evaluate((node) => node.scrollTop)).toBe(0);
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[0]?.dataset.index ?? -1);
+      }),
+    )
+    .toBe(0);
+});
+
+test("a sort change scrolls the matrix back to the top", async ({ page }) => {
+  await page.goto("/apps/app-bulk/competitors");
+  await page.waitForLoadState("networkidle");
+
+  const box = scroller(page);
+  await box.scrollIntoViewIfNeeded();
+  await box.evaluate((node) => {
+    node.scrollTop = 20000;
+  });
+
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[rows.length - 1]?.dataset.index ?? -1);
+      }),
+    )
+    .toBeGreaterThan(300);
+
+  await page.getByPlaceholder("Search keywords").fill("");
+  await matrix(page)
+    .getByRole("columnheader", { name: /Popularity/ })
+    .click();
+
+  await expect.poll(async () => box.evaluate((node) => node.scrollTop)).toBe(0);
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[0]?.dataset.index ?? -1);
+      }),
+    )
+    .toBe(0);
+});
