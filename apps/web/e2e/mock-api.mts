@@ -1389,6 +1389,7 @@ function busyOnce(req: IncomingMessage, pathname: string): boolean {
 }
 
 const SERVED_PAST_THE_DAY = new Set([
+  "/health",
   "/auth/status",
   "/auth/me",
   "/auth/plan",

@@ -12,6 +12,7 @@ import {
   resetBillingState,
   startBillingHarness,
   stopBillingHarness,
+  WORKSPACE,
   type BillingHarness,
 } from './helpers/billing-harness';
 import {
@@ -137,7 +138,10 @@ describe('Billing and sign out past the day budget (e2e)', () => {
 
   it('serves the app again once the plan allows more', async () => {
     await spendTheDay();
-    await harness.prisma.workspace.updateMany({ data: { plan: 'ultimate' } });
+    await harness.prisma.workspace.update({
+      where: { id: WORKSPACE },
+      data: { plan: 'ultimate' },
+    });
 
     await harness.owner.get('/apps').expect(200);
   });
