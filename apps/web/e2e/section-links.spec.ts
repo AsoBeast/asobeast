@@ -95,7 +95,7 @@ const sidebarLink = (page: Page, href: string) =>
 async function openAlertsFromSettings(page: Page) {
   await page.goto("/settings#email-alerts");
   await expectOpenedAt(page, "email-alerts");
-  await sidebarLink(page, "/alerts").click();
+  await (await hydrated(sidebarLink(page, "/alerts"))).click();
   await expect(page).toHaveURL("/alerts");
 }
 
@@ -381,7 +381,8 @@ test("a section link opens after a full load at the same section", async ({
   const competitors = "/apps/app-2/competitors#competitor-search";
   await page.goto(competitors);
   await expectOpenedAt(page, "competitor-search");
-  await page.locator('a[href="/apps/app-2"]').first().click();
+  const overview = page.locator('a[href="/apps/app-2"]').first();
+  await (await hydrated(overview)).click();
 
   await followPastSkeleton(
     page,
@@ -393,16 +394,21 @@ test("a section link opens after a full load at the same section", async ({
   await expect(page).toHaveURL(competitors);
 });
 
-test("a link to the section the page was loaded at adds no history entry", async ({
+test("a link to the section in the address opens it again without a history entry", async ({
   page,
 }) => {
   await page.goto("/apps/app-1/audit#action-plan");
   await expectOpenedAt(page, "action-plan");
   const entries = await historyLength(page);
+  const link = await hydrated(planLink(page));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => scrolled(page)).toBe(0);
 
-  await (await hydrated(planLink(page))).click();
-  await settledScroll(page);
+  await link.click();
 
+  await expect
+    .poll(() => placeOf(page, "action-plan"))
+    .toBe("below the header");
   await expect(page).toHaveURL("/apps/app-1/audit#action-plan");
   expect(await historyLength(page)).toBe(entries);
 });

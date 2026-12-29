@@ -99,3 +99,10 @@ export function openSection(hash: string): () => void {
   else if (window.scrollY <= 0) leave = waitForSection(hash, open);
   return () => leave();
 }
+
+export function reopenSection({ target, defaultPrevented }: MouseEvent): void {
+  const link = target instanceof Element && target.closest("a");
+  const routerIgnoresIt =
+    defaultPrevented && link && link.href === window.location.href;
+  if (routerIgnoresIt && link.hash) shownSection(link.hash)?.scrollIntoView();
+}
