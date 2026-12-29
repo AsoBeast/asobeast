@@ -65,6 +65,35 @@ test("settings keeps the plan card and names each card the day refused", async (
   await expect(page.getByText("Settings could not be loaded")).toHaveCount(0);
 });
 
+for (const title of REFUSED_CARDS) {
+  test(`trying again after "${title}" never moves focus to another card`, async ({
+    page,
+    context,
+  }) => {
+    await seedViewer(context, "customer");
+    await page.goto("/settings");
+    const retry = refusal(page, title).getByRole("button", {
+      name: "Try again",
+    });
+    await (await hydrated(retry)).focus();
+    const refused = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/backend/") && response.status() === 429,
+    );
+
+    await page.keyboard.press("Enter");
+    await refused;
+
+    await expect(refusal(page, title)).toBeVisible();
+    for (const other of REFUSED_CARDS.filter((each) => each !== title)) {
+      await expect(
+        refusal(page, other).getByRole("button", { name: "Try again" }),
+      ).not.toBeFocused();
+    }
+    await expect(page.locator("body")).not.toBeFocused();
+  });
+}
+
 test("an operator keeps the plan card and gets the refused capacity card back", async ({
   page,
   context,

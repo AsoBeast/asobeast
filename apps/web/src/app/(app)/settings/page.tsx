@@ -89,25 +89,27 @@ export default async function SettingsPage({
             </SettingsSection>
 
             <SettingsSection id="alerts" title="Alerts">
-              <SectionBoundary title="Delivery could not be loaded">
-                <Suspense fallback={<DeliveryCardSkeleton />}>
-                  <DeliveryCard />
-                </Suspense>
-              </SectionBoundary>
-              <div id="webhooks" className="scroll-mt-20">
+              <section>
+                <SectionBoundary title="Delivery could not be loaded">
+                  <Suspense fallback={<DeliveryCardSkeleton />}>
+                    <DeliveryCard />
+                  </Suspense>
+                </SectionBoundary>
+              </section>
+              <section id="webhooks" className="scroll-mt-20">
                 <SectionBoundary title="Webhooks could not be loaded">
                   <Suspense fallback={<WebhooksCardSkeleton />}>
                     <WebhooksCard />
                   </Suspense>
                 </SectionBoundary>
-              </div>
-              <div id="email-alerts" className="scroll-mt-20">
+              </section>
+              <section id="email-alerts" className="scroll-mt-20">
                 <SectionBoundary title="Email alerts could not be loaded">
                   <Suspense fallback={<EmailAlertsCardSkeleton />}>
                     <EmailAlertsCard />
                   </Suspense>
                 </SectionBoundary>
-              </div>
+              </section>
             </SettingsSection>
 
             <SettingsSection
