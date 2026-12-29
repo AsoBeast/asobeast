@@ -193,11 +193,14 @@ describe("reportProgressOptions", () => {
     expect(report.shown()).toEqual(OLD);
   });
 
-  it("starts quiet for an app that finished its first run", async () => {
-    const report = setUp();
+  it("starts quiet only for an app that finished its first run", async () => {
+    const collected = setUp();
     answerRun(run(TOTAL));
+    expect((await collected.poll()).quietPolls).toBe(0);
 
-    expect((await report.poll()).quietPolls).toBe(FAST_POLLS);
+    const finished = setUp();
+    answerRun({ ...run(TOTAL), complete: true });
+    expect((await finished.poll()).quietPolls).toBe(FAST_POLLS);
   });
 
   it("writes every figure at once, before the status that hides a note", async () => {

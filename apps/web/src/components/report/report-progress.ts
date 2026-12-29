@@ -114,7 +114,7 @@ const progressReader =
     const previous = client.getQueryData<ReportProgress>(queryKey);
     const firstRun = await getFirstRun(id);
     if (!previous) {
-      return { firstRun, quietPolls: collectingNow(firstRun) ? 0 : FAST_POLLS };
+      return { firstRun, quietPolls: firstRun.complete ? FAST_POLLS : 0 };
     }
     const moved =
       firstRunMoved(previous.firstRun, firstRun) ||
