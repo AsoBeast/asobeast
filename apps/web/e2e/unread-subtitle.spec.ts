@@ -51,6 +51,17 @@ test("the metadata page counts the subtitle only once text is typed", async ({
   await expect(subtitle).toHaveAccessibleDescription("4/30");
 });
 
+test("the metadata page counts no keyword against the subtitle", async ({
+  page,
+}) => {
+  await page.goto(`${APP}/metadata`);
+  const byField = page.getByRole("region", { name: "Coverage by field" });
+
+  await expect(
+    byField.getByText("Subtitle", { exact: true }).locator(".."),
+  ).toHaveText("SubtitleNot read");
+});
+
 test("the overview counts no keyword against the subtitle", async ({
   page,
 }) => {
