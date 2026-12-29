@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type {
+  AuditCheckResult,
   AuditCheckSource,
   AuditCheckStatus,
   AuditEffort,
   AuditFactorAvailability,
+  AuditFactorResult,
   AuditImpact,
   AuditScreenshotMessage,
   AuditTarget,
@@ -24,6 +26,7 @@ import {
   SOURCE_LABEL,
   STATUS_LABEL,
   TARGET_LABEL,
+  unscoredNote,
 } from "./audit-copy";
 
 const SOURCES = [
@@ -99,6 +102,50 @@ describe("label maps", () => {
         availability === "not-measurable" || availability === "awaiting-input";
       expect(label === null).toBe(!needsLabel);
     }
+  });
+});
+
+describe("unscoredNote", () => {
+  const waiting = (check: Partial<AuditCheckResult>): AuditFactorResult => ({
+    id: "subtitle",
+    label: "Subtitle",
+    weight: 15,
+    score: null,
+    needsInput: true,
+    availability: "awaiting-input",
+    checks: [
+      {
+        id: "subtitle-read",
+        label: "Subtitle",
+        kind: "auto",
+        status: "unanswered",
+        score: null,
+        detail: "The subtitle could not be read.",
+        ...check,
+      },
+    ],
+  });
+
+  it("says why a factor nobody can unlock has no score", () => {
+    expect(unscoredNote(waiting({}), "APP_STORE")).toBe(
+      "The subtitle could not be read.",
+    );
+  });
+
+  it("waits for input when there is something to unlock", () => {
+    const unlock = { kind: "keywords", label: "Score keywords" } as const;
+    expect(unscoredNote(waiting({ unlock }), "APP_STORE")).toBe(
+      "Waiting for input",
+    );
+    expect(unscoredNote({ ...waiting({}), checks: [] }, "APP_STORE")).toBe(
+      "Waiting for input",
+    );
+  });
+
+  it("has nothing to say about a measured factor", () => {
+    expect(
+      unscoredNote({ ...waiting({}), availability: "measured" }, "APP_STORE"),
+    ).toBeNull();
   });
 });
 

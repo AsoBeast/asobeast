@@ -108,6 +108,7 @@ export interface AuditContext {
   country: string;
   title: string;
   subtitle: string | null;
+  subtitleUnread: boolean;
   summary: string | null;
   description: string;
   keywordField: string | null;
@@ -167,6 +168,7 @@ export type AuditCheckId =
   | 'subtitle-keyword'
   | 'subtitle-no-repetition'
   | 'subtitle-length'
+  | 'subtitle-read'
   | 'keyword-field-saved'
   | 'keyword-field-hygiene'
   | 'keyword-field-length'
@@ -217,6 +219,7 @@ export const ALL_AUDIT_CHECK_IDS = [
   'subtitle-keyword',
   'subtitle-no-repetition',
   'subtitle-length',
+  'subtitle-read',
   'keyword-field-saved',
   'keyword-field-hygiene',
   'keyword-field-length',
