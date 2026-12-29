@@ -384,6 +384,10 @@
       "p50Ms": 100,
       "statements": 7
     },
+    "GET /keywords/{keywordId}/difficulty": {
+      "p50Ms": 100,
+      "statements": 6
+    },
     "GET /keywords/{keywordId}/serp": {
       "p50Ms": 100,
       "statements": 10

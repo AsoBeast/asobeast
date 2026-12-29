@@ -116,6 +116,28 @@ The `flags` in the score signals describe the page and do not change difficulty.
 
 On Google Play the rating counts come from one detail lookup per result. A result whose lookup fails keeps its place on the page without a rating count, and when fewer than half of the lookups succeed the keyword is not scored in that run and the job retries.
 
+## How hard is each tier of the page?
+
+One number covers the whole first page. Open the difficulty of a keyword, in the table or in the keyword sheet, to read it by tier. `GET /keywords/{keywordId}/difficulty` answers the same from the results stored with the newest score, and asks the store for nothing.
+
+| Tier | Which results it reads |
+| --- | --- |
+| Top 5 | The first five results |
+| Top 10 | The first ten results, as the difficulty score does |
+| Top 20 | The first 20 results, on the App Store only and only when more than ten were stored. Google Play lists no rating counts in its search, and AsoBeast looks up only the first ten apps |
+
+Each tier uses the difficulty formula above on its own apps, and answers how many apps it held, their median rating count and its weakest app: the one with the fewest ratings. An app whose rating count is unknown is skipped, so a tier where every count is unknown names no weakest app.
+
+Three signals say what stands out. They are judged only on a page with ten results.
+
+| Signal | When it is raised |
+| --- | --- |
+| `titleGap` | Fewer than 3 of the top 10 titles carry the phrase, by the targeting rule above |
+| `weakCompetitors` | At least 3 of the top 10 have fewer than 1,000 ratings |
+| `activeMarket` | At least 2 of the top 10 were released in the 12 months before the score, when the release date is known |
+
+On a brand page, `entryDifficulty100` is the difficulty without the leader. `scoredOn` is the UTC day of the score, and `scoreOutdated` is `true` when an older formula scored those results.
+
 ## Which scale does a response use?
 
 Popularity and difficulty are stored on a 0 to 10 scale. The API returns popularity in the `traffic` field, a name kept so existing clients keep working. AsoBeast shows them on a 0 to 100 scale by multiplying by 10 and clamping the result to 0 to 100, and `volume` is popularity on that scale. A field name alone does not tell you which scale a response uses, so read it from this table.
@@ -126,6 +148,7 @@ Popularity and difficulty are stored on a 0 to 10 scale. The API returns popular
 | `GET /apps/{id}/keywords` | `volume`, `opportunity` | 0 to 100 |
 | `GET /apps/{id}/keywords/compare` | `traffic`, `difficulty` | 0 to 10, as stored |
 | `GET /apps/{id}/competitors/analysis` | `gaps` entries `volume`, `difficulty`, `opportunity` | 0 to 100 |
+| `GET /keywords/{keywordId}/difficulty` | `difficulty100`, `entryDifficulty100` | 0 to 100 |
 | `GET /keyword-inspections`, `GET /keyword-inspections/{id}` | `volume`, `difficulty100`, `opportunity` | 0 to 100 |
 | `GET /actions`, `GET /apps/{id}/actions` | `keyword.add_uncovered` evidence `traffic`, `difficulty` | 0 to 10, as stored |
 | `GET /actions`, `GET /apps/{id}/actions` | `keyword.add_uncovered` evidence `volume`, `opportunity` | 0 to 100 |

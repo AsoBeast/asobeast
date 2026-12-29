@@ -23,6 +23,7 @@ import {
 import { LocalTime } from "@/components/layout/LocalTime";
 import { grade, gradeLabel, type GradeMetric } from "@/lib/grade";
 import { cn } from "@/lib/utils";
+import { DifficultyTiers } from "./DifficultyTiers";
 
 const OUTDATED_SCORE_DETAIL =
   "Scored by an older formula. It is rescored automatically; the new number replaces this one within a day.";
@@ -158,7 +159,7 @@ function ScoreButton({
         align="end"
         collisionPadding={16}
         aria-label={`${label} scoring details`}
-        className="w-80 max-w-(--radix-popover-content-available-width) items-start gap-1.5 p-3 text-left text-body font-normal whitespace-normal text-muted-foreground"
+        className="max-h-(--radix-popover-content-available-height) w-80 max-w-(--radix-popover-content-available-width) items-start overflow-y-auto gap-1.5 p-3 text-left text-body font-normal whitespace-normal text-muted-foreground"
       >
         <p className="text-heading text-foreground">{`${label} ${valueLabel}${gradeWords}`}</p>
         {children}
@@ -195,15 +196,23 @@ export function ScoreDetails({
   provenance,
   details,
   outdated,
+  keywordId,
 }: {
   provenance: ScoreProvenance | null;
   details?: string[];
   outdated?: boolean;
+  keywordId?: string;
 }) {
   return (
     <>
       {outdated ? <span>{OUTDATED_SCORE_DETAIL}</span> : null}
       <DetailList lines={details} />
+      {keywordId ? (
+        <DifficultyTiers
+          keywordId={keywordId}
+          scoredAt={provenance?.capturedAt ?? null}
+        />
+      ) : null}
       <ScoreProvenanceDetails provenance={provenance} />
     </>
   );
@@ -227,6 +236,7 @@ export function ScoreCell({
   outdated,
   emphasize,
   floorAnswer,
+  keywordId,
 }: {
   value: number | null;
   label: string;
@@ -236,6 +246,7 @@ export function ScoreCell({
   outdated?: boolean;
   emphasize?: boolean;
   floorAnswer?: boolean;
+  keywordId?: string;
 }) {
   return (
     <ScoreButton
@@ -251,6 +262,7 @@ export function ScoreCell({
         provenance={provenance}
         details={details}
         outdated={outdated}
+        keywordId={keywordId}
       />
     </ScoreButton>
   );

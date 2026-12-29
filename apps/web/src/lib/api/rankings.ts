@@ -1,5 +1,6 @@
 import type {
   CategoryRankSeries,
+  KeywordDifficulty,
   RankingSeries,
   SerpMovers,
   SerpSnapshot,
@@ -32,6 +33,13 @@ export function getSerp(
     withQuery(`/keywords/${keywordId}/serp`, params),
   );
 }
+
+export const getKeywordDifficulty = (
+  keywordId: string,
+): Promise<KeywordDifficulty> =>
+  apiFetch<KeywordDifficulty>(
+    `/keywords/${encodeURIComponent(keywordId)}/difficulty`,
+  );
 
 export function getSerpMovers(
   appId: string,

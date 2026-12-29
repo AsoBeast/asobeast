@@ -42,6 +42,7 @@ describe("score evidence", () => {
     });
     expect(difficultyEvidence(row)).toMatchObject({
       label: "Difficulty",
+      keywordId: "kw-1",
       metric: "difficulty",
       value: 41,
     });

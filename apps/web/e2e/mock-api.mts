@@ -44,6 +44,10 @@ import {
 import { auditHistoryFor } from "./audit-fixtures.mts";
 import { BREAKDOWNS } from "./keyword-breakdowns.mts";
 import {
+  DIFFICULTY_FAILING_COOKIE,
+  difficultyOf,
+} from "./keyword-difficulties.mts";
+import {
   FAIL_CHANGES_COOKIE,
   SHELF_STATE_COOKIE,
   shelfPresenceOf,
@@ -4782,6 +4786,14 @@ const routes: Route[] = [
     method: "POST",
     pattern: /^\/keywords\/([^/]+)\/score$/,
     handler: (_p, _q, res) => json(res, 202, { enqueued: 1 }),
+  },
+  {
+    method: "GET",
+    pattern: /^\/keywords\/([^/]+)\/difficulty$/,
+    handler: ([keywordId], req, res) =>
+      hasCookie(req, DIFFICULTY_FAILING_COOKIE, "1")
+        ? json(res, 500, errorEnvelope(500, req.url ?? "/"))
+        : json(res, 200, difficultyOf(keywordId)),
   },
   {
     method: "GET",

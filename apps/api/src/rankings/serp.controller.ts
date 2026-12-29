@@ -1,13 +1,17 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { SerpSnapshot } from '@asobeast/shared';
+import { KeywordDifficulty, SerpSnapshot } from '@asobeast/shared';
 import { SerpQueryDto } from './dto/serp-query.dto';
+import { KeywordDifficultyService } from './keyword-difficulty.service';
 import { SerpService } from './serp.service';
 
 @ApiTags('rankings')
 @Controller('keywords')
 export class SerpController {
-  constructor(private readonly serpReads: SerpService) {}
+  constructor(
+    private readonly serpReads: SerpService,
+    private readonly difficultyReads: KeywordDifficultyService,
+  ) {}
 
   @Get(':keywordId/serp')
   @ApiOperation({
@@ -20,5 +24,17 @@ export class SerpController {
     @Query() query: SerpQueryDto,
   ): Promise<SerpSnapshot> {
     return this.serpReads.serp(keywordId, query);
+  }
+
+  @Get(':keywordId/difficulty')
+  @ApiOperation({
+    summary: 'Difficulty of a keyword by top 5, 10 and 20',
+    description:
+      'Answers the difficulty of the top 5, top 10 and top 20 results of the newest score, each from 0 to 100 (difficulty100), with how many apps the tier held, their median rating count and the weakest app, the one with the fewest ratings; both are null when no rating count is known. The top 20 is answered on the App Store only, when more than 10 results were stored. signals holds titleGap (fewer than 3 of the top 10 titles carry the phrase), weakCompetitors (at least 3 of the top 10 have fewer than 1,000 ratings) and activeMarket (at least 2 of the top 10 were released in the 12 months before the score), and is empty for a page with fewer than 10 results. entryDifficulty100 is present on a brand page: the difficulty without the leader, from 0 to 100. scoredOn is the UTC day of the score, null with empty tiers when no results are stored, and scoreOutdated is true when an older formula scored them.',
+  })
+  difficulty(
+    @Param('keywordId') keywordId: string,
+  ): Promise<KeywordDifficulty> {
+    return this.difficultyReads.difficulty(keywordId);
   }
 }

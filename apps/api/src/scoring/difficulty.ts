@@ -1,7 +1,7 @@
 import { searchKey, Store } from '@asobeast/shared';
 import { clamp, finiteNumbers } from './curves';
 import { KeywordStats, SerpApp } from './formulas';
-import { serpFlags } from './serp-flags';
+import { FlaggablePage, serpFlags } from './serp-flags';
 import { titleTargets } from './serp-signals';
 
 export interface DifficultyWeights {
@@ -38,7 +38,11 @@ export const pageStrength = (apps: SerpApp[]): number =>
 export const targetingShare = (apps: SerpApp[], keyword: string): number =>
   mean(apps.map((app) => (titleTargets(app.title, keyword) ? 1 : 0)));
 
-function difficulty100(apps: SerpApp[], keyword: string, store: Store): number {
+export function difficulty100(
+  apps: SerpApp[],
+  keyword: string,
+  store: Store,
+): number {
   if (apps.length === 0) {
     return 0;
   }
@@ -54,11 +58,14 @@ function difficulty100(apps: SerpApp[], keyword: string, store: Store): number {
 export const computeDifficulty = (stats: KeywordStats): number =>
   difficulty100(stats.top10, stats.keywordText, stats.store) / 10;
 
+export const entryDifficulty100 = (
+  page: FlaggablePage & Pick<KeywordStats, 'store' | 'top10'>,
+): number | null =>
+  serpFlags(page).includes('brand')
+    ? difficulty100(page.top10.slice(1), page.keywordText, page.store)
+    : null;
+
 export function entryDifficulty(stats: KeywordStats): number | null {
-  if (!serpFlags(stats).includes('brand')) {
-    return null;
-  }
-  return (
-    difficulty100(stats.top10.slice(1), stats.keywordText, stats.store) / 10
-  );
+  const entry = entryDifficulty100(stats);
+  return entry === null ? null : entry / 10;
 }

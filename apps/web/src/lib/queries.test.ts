@@ -127,6 +127,7 @@ import {
   reviewsOptions,
   serpMoversOptions,
   screenshotsOptions,
+  keywordDifficultyOptions,
   serpOptions,
   setupKey,
   setupOptions,
@@ -717,6 +718,14 @@ describe("appKeys", () => {
       expect(isPrefixOf(appKeys.serpRoot(), key)).toBe(true);
       expect(isPrefixOf(appKeys.all, key)).toBe(false);
     }
+  });
+
+  it("reads the difficulty by tier again once a newer score lands", () => {
+    const { queryKey } = keywordDifficultyOptions("kw-1", "2026-07-01");
+
+    expect(keywordDifficultyOptions("kw-1", "2026-07-02").queryKey).not.toEqual(
+      queryKey,
+    );
   });
 
   it("asks for the captured day a serp names", async () => {

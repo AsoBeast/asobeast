@@ -14,6 +14,11 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it.",
       },
       {
+        kind: "new",
+        title: "Difficulty for the top 5, 10 and 20",
+        text: "Open the difficulty of a keyword to see how hard the top 5, the top 10 and, on the App Store, the top 20 are to enter, and which app in each has the fewest ratings. It also says when few titles use the phrase, when several apps are weak and when new apps get in.",
+      },
+      {
         kind: "fixed",
         title: "No more advice to make claims you cannot keep",
         text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject.",
