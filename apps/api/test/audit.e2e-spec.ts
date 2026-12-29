@@ -371,6 +371,9 @@ describe('AuditController (e2e)', () => {
       checks: [{ id: 'subtitle-read', status: 'unanswered', unlock: null }],
     });
     expect(result.confidence).toBeLessThan(read.confidence ?? 0);
+    expect(result.coveredWeight).toBe(
+      read.coveredWeight - factor(read, 'subtitle').weight,
+    );
   });
 
   it('carries a fix, an effort, an impact, a lift and a target on every recommendation', async () => {
