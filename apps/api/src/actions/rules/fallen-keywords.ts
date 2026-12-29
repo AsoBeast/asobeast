@@ -1,11 +1,15 @@
-import type { TrackedKeywordItem } from '@asobeast/shared';
+import type {
+  ActionDroppedKeyword,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 import {
   ActionAnchor,
   anchorExpired,
   KEYWORD_ANCHOR_MAX_DAYS,
 } from '../action-anchors';
+import type { ReadChecks } from './dropped-keywords';
 import {
-  droppedSince,
+  fallenSince,
   Market,
   UNEXPLAINED_KEYWORD_LOOKBACK_DAYS,
   UNEXPLAINED_MIN_DROPPED_KEYWORDS,
@@ -13,6 +17,7 @@ import {
 import { dateBefore } from './window';
 
 export interface FallenKeywords {
+  named: ActionDroppedKeyword[];
   down: boolean;
   mayBeDown: boolean;
 }
@@ -35,17 +40,28 @@ export function namedIds(evidence: unknown): string[] {
     : [];
 }
 
+const droppedSinceAnchor = (
+  market: Market,
+  anchor: ActionAnchor,
+  keywords: TrackedKeywordItem[],
+  read: ReadChecks,
+): ActionDroppedKeyword[] =>
+  fallenSince(
+    market,
+    keywords,
+    dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
+    read,
+  );
+
 export const fallenSinceAnchor = (
-  { app, rankDropThreshold }: Market,
+  market: Market,
   anchor: ActionAnchor,
   keywords: TrackedKeywordItem[],
 ): string[] =>
-  droppedSince(
-    app,
-    keywords,
-    dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
-    rankDropThreshold,
-  ).map(({ keywordId }) => keywordId);
+  droppedSinceAnchor(market, anchor, keywords, {
+    checks: 'seen',
+    baseline: 'confirmed',
+  }).map(({ keywordId }) => keywordId);
 
 function possiblyDown(market: Market, anchor: ActionAnchor): Set<string> {
   const tracked = market.app.keywordsByCountry.get(market.country) ?? [];
@@ -71,13 +87,15 @@ export function fallenKeywords(
   market: Market,
   anchor: ActionAnchor,
 ): FallenKeywords {
+  const named = droppedSinceAnchor(market, anchor, market.active, {
+    checks: 'confirmed',
+  });
   if (anchorExpired(anchor, market.now, KEYWORD_ANCHOR_MAX_DAYS)) {
-    return { down: false, mayBeDown: false };
+    return { named, down: false, mayBeDown: false };
   }
   return {
-    down:
-      fallenSinceAnchor(market, anchor, market.active).length >=
-      UNEXPLAINED_MIN_DROPPED_KEYWORDS,
+    named,
+    down: named.length >= UNEXPLAINED_MIN_DROPPED_KEYWORDS,
     mayBeDown:
       possiblyDown(market, anchor).size >= UNEXPLAINED_MIN_DROPPED_KEYWORDS,
   };

@@ -1,11 +1,9 @@
 import {
   ActionDroppedKeyword,
-  ChangeField,
   RankInvestigateDropEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import type {
-  ActionChangeEvent,
   ActionContext,
   ActionContextApp,
   ActionVisibilityPoint,
@@ -17,18 +15,24 @@ import {
   mean,
   VisibilityComparison,
 } from './comparable-visibility';
+import { confirmedRankings } from './confirmed-checks';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { searchChangedSince } from '../search-change-window';
 import {
-  daysBetween,
   dropConfirmed,
   dropOnset,
   keywordsFallConfirmed,
   keywordsOnset,
 } from './drop-onset';
-import { listedDays } from './listed-days';
-import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
-import { windowStart } from './window';
+import { droppedSince, FallChecks } from './dropped-keywords';
+import {
+  ChangeDay,
+  indexedChangeDays,
+  indexedChangesOf,
+  latestChangeBy,
+  REGRESSION_INDEXED_FIELDS,
+} from './indexed-changes';
+import { dateBefore, daysBetween, windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 27;
 export { REGRESSION_INDEXED_FIELDS };
@@ -39,28 +43,6 @@ export const REGRESSION_MIN_OBSERVED_DAYS = 5;
 export const REGRESSION_MEAN_DAYS = 3;
 export const REGRESSION_TOTAL_SEVERITY_DROP = 20;
 export const REGRESSION_ONSET_MAX_DAYS = 7;
-
-interface ChangeDay {
-  date: string;
-  fields: ChangeField[];
-}
-
-function indexedChangeDays(
-  events: ActionChangeEvent[],
-  start: string,
-): ChangeDay[] {
-  const byDay = new Map<string, Set<ChangeField>>();
-  for (const event of events) {
-    const date = event.capturedAt.toISOString().slice(0, 10);
-    if (date < start) continue;
-    const fields = byDay.get(date) ?? new Set<ChangeField>();
-    fields.add(event.field);
-    byDay.set(date, fields);
-  }
-  return [...byDay.entries()]
-    .map(([date, fields]) => ({ date, fields: [...fields].sort() }))
-    .sort((left, right) => right.date.localeCompare(left.date));
-}
 
 export interface ChangeMarket {
   app: ActionContextApp;
@@ -78,33 +60,20 @@ const activeKeywords = (
     (keyword) => keyword.active,
   );
 
-function droppedKeywords(
+const droppedKeywords = (
   { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
   changedAt: string,
-): ActionDroppedKeyword[] {
-  const dropped: ActionDroppedKeyword[] = [];
-  for (const keyword of app.trackedKeywords) {
-    if (keyword.country !== country || !keyword.active) continue;
-    const days = listedDays(
-      app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
-    ).sort((left, right) => left.date.localeCompare(right.date));
-    const before = days.filter((day) => day.date < changedAt).at(-1);
-    const after = days.at(-1);
-    if (!before || !after || before === after) continue;
-    if (before.position === null) continue;
-    if (searchChangedSince(searchChanges, before.date, now)) continue;
-    const to = after.position;
-    const fall = to === null ? Number.POSITIVE_INFINITY : to - before.position;
-    if (fall < rankDropThreshold) continue;
-    dropped.push({
-      keywordId: keyword.keywordId,
-      text: keyword.text,
-      from: before.position,
-      to,
-    });
-  }
-  return dropped;
-}
+  checks: FallChecks,
+): ActionDroppedKeyword[] =>
+  droppedSince({
+    checks,
+    keywords: activeKeywords(app, country),
+    rankingDays: app.rankingDaysByKeyword,
+    since: dateBefore(changedAt, 1),
+    threshold: rankDropThreshold,
+    comparable: (beforeDate) =>
+      !searchChangedSince(searchChanges, beforeDate, now),
+  });
 
 export function meanVolatility(
   app: ActionContextApp,
@@ -128,11 +97,30 @@ function deltaOf(comparison: VisibilityComparison | null): number | null {
     : Math.round((comparison.before - comparison.after) * 10) / 10;
 }
 
+interface Reading {
+  comparison: VisibilityComparison | null;
+  dropped: ActionDroppedKeyword[];
+}
+
+const visibilityFell = ({ comparison }: Reading): boolean => {
+  const delta = deltaOf(comparison);
+  return delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
+};
+
+const keywordsFell = ({ dropped }: Reading): boolean =>
+  dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
+
+const recovered = ({ comparison }: Reading): boolean =>
+  comparison !== null &&
+  comparison.after >= comparison.before - REGRESSION_RECOVERY_TOLERANCE;
+
+const fell = (reading: Reading): boolean =>
+  (visibilityFell(reading) || keywordsFell(reading)) && !recovered(reading);
+
 function dropEvidence(
   { app, country }: ChangeMarket,
   change: ChangeDay,
-  comparison: VisibilityComparison | null,
-  dropped: ActionDroppedKeyword[],
+  { comparison, dropped }: Reading,
 ): RankInvestigateDropEvidence {
   return {
     rule: 'rank.investigate_drop',
@@ -175,13 +163,42 @@ function liveDetection(
   };
 }
 
-interface Comparison {
+interface ComparedDays {
   beforeDates: string[];
-  laterDates: string[];
-  visibilityFell: boolean;
-  dropped: ActionDroppedKeyword[];
+  recentDates: string[];
+}
+
+interface Comparison extends ComparedDays {
+  change: ChangeDay;
   changeDays: readonly ChangeDay[];
+  laterDates: string[];
   observedDays: number;
+  seen: Reading;
+}
+
+function readingOf(
+  market: ChangeMarket,
+  change: ChangeDay,
+  days: ComparedDays | null,
+  checks: FallChecks,
+): Reading {
+  const { app, country } = market;
+  const keywords = activeKeywords(app, country);
+  const rankings = app.rankingDaysByKeyword;
+  return {
+    comparison:
+      days === null
+        ? null
+        : comparableVisibility(
+            keywords,
+            checks === 'confirmed'
+              ? confirmedRankings(rankings, keywords)
+              : rankings,
+            days.beforeDates,
+            days.recentDates,
+          ),
+    dropped: droppedKeywords(market, change.date, checks),
+  };
 }
 
 interface FallReading {
@@ -191,30 +208,30 @@ interface FallReading {
 
 function fallReading(
   { app, country, rankDropThreshold }: ChangeMarket,
-  { beforeDates, laterDates, visibilityFell, dropped }: Comparison,
+  { beforeDates, laterDates, seen }: Comparison,
 ): FallReading {
   const shared = {
     rankingDays: app.rankingDaysByKeyword,
     beforeDates,
     laterDates,
+    threshold: rankDropThreshold,
+    minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
   };
   const readings: FallReading[] = [];
-  if (visibilityFell) {
+  if (visibilityFell(seen)) {
     const input = {
       ...shared,
       keywords: activeKeywords(app, country),
       minDrop: REGRESSION_MIN_VISIBILITY_DROP,
       recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
     };
-    readings.push({ onset: dropOnset(input), confirmed: dropConfirmed(input) });
+    readings.push({
+      onset: dropOnset(input)?.day ?? null,
+      confirmed: dropConfirmed(input),
+    });
   }
-  if (dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS) {
-    const input = {
-      ...shared,
-      keywords: dropped,
-      threshold: rankDropThreshold,
-      minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
-    };
+  if (keywordsFell(seen)) {
+    const input = { ...shared, keywords: seen.dropped };
     readings.push({
       onset: keywordsOnset(input),
       confirmed: keywordsFallConfirmed(input),
@@ -233,11 +250,6 @@ const followsWithin = (changeDate: string, onset: string): boolean =>
   onset >= changeDate &&
   daysBetween(changeDate, onset) <= REGRESSION_ONSET_MAX_DAYS;
 
-const latestChangeBy = (
-  changeDays: readonly ChangeDay[],
-  onset: string,
-): string | undefined => changeDays.find((day) => day.date <= onset)?.date;
-
 interface JudgedChange {
   detection: DetectedAction;
   attributed: boolean;
@@ -255,7 +267,7 @@ function detectForChange(
   change: ChangeDay,
   changeDays: readonly ChangeDay[],
 ): JudgedChange | null {
-  const { app, country, searchChanges, now } = market;
+  const { searchChanges, now } = market;
   const before = points.filter((point) => point.date < change.date);
   const after = points.filter((point) => point.date >= change.date);
   const thin =
@@ -267,67 +279,70 @@ function detectForChange(
   const crossed =
     !thin && searchChangedSince(searchChanges, beforeDates[0], now);
 
-  const comparison =
-    thin || crossed
-      ? null
-      : comparableVisibility(
-          activeKeywords(app, country),
-          app.rankingDaysByKeyword,
-          beforeDates,
-          points.slice(-REGRESSION_MEAN_DAYS).map((point) => point.date),
-        );
-  const dropped = droppedKeywords(market, change.date);
-  const delta = deltaOf(comparison);
-  const visibilityFell =
-    delta !== null && delta >= REGRESSION_MIN_VISIBILITY_DROP;
-  const keywordsFell = dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS;
-  const held = thin || crossed || (comparison === null && !keywordsFell);
-  if (!held && !visibilityFell && !keywordsFell) return null;
-  if (
-    comparison !== null &&
-    comparison.after >= comparison.before - REGRESSION_RECOVERY_TOLERANCE
-  ) {
-    return null;
+  const recentDates = points
+    .slice(-REGRESSION_MEAN_DAYS)
+    .map((point) => point.date);
+  const unread = thin || crossed;
+  const seen = readingOf(
+    market,
+    change,
+    unread ? null : { beforeDates, recentDates },
+    'seen',
+  );
+  if (unread || (seen.comparison === null && !keywordsFell(seen))) {
+    return {
+      detection: waiting(subjectOf(market, change, seen)),
+      attributed: false,
+    };
   }
-
-  const subject: ChangeSubject = {
-    rule: 'rank.investigate_drop',
-    appId: app.id,
-    store: app.store,
-    country,
-    keywordId: null,
-    discriminator: change.date,
-    evidence: dropEvidence(market, change, comparison, dropped),
-  };
-  if (held) return { detection: waiting(subject), attributed: false };
-  return attributed(market, subject, {
+  if (!fell(seen)) return null;
+  return attributed(market, {
+    change,
+    changeDays,
     beforeDates,
     laterDates: after.map((point) => point.date),
-    visibilityFell,
-    dropped,
-    changeDays,
+    recentDates,
     observedDays: Math.min(before.length, after.length),
+    seen,
   });
 }
 
+const subjectOf = (
+  market: ChangeMarket,
+  change: ChangeDay,
+  reading: Reading,
+): ChangeSubject => ({
+  rule: 'rank.investigate_drop',
+  appId: market.app.id,
+  store: market.app.store,
+  country: market.country,
+  keywordId: null,
+  discriminator: change.date,
+  evidence: dropEvidence(market, change, reading),
+});
+
 function attributed(
   market: ChangeMarket,
-  subject: ChangeSubject,
   comparison: Comparison,
 ): JudgedChange | null {
+  const { change, changeDays, observedDays, seen } = comparison;
   const { onset, confirmed } = fallReading(market, comparison);
-  const { changedAt } = subject.evidence;
   if (
     onset === null ||
-    !followsWithin(changedAt, onset) ||
-    latestChangeBy(comparison.changeDays, onset) !== changedAt
+    !followsWithin(change.date, onset) ||
+    latestChangeBy(changeDays, onset) !== change.date
   ) {
     return null;
   }
+  const reading = confirmed
+    ? readingOf(market, change, comparison, 'confirmed')
+    : seen;
+  const subject = subjectOf(market, change, reading);
   return {
-    detection: confirmed
-      ? liveDetection(subject, comparison.observedDays)
-      : waiting(subject),
+    detection:
+      confirmed && fell(reading)
+        ? liveDetection(subject, observedDays)
+        : waiting(subject),
     attributed: true,
   };
 }
