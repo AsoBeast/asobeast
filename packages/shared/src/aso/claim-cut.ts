@@ -63,27 +63,26 @@ export interface ClaimCut {
 
 const NOTHING_LEFT: ClaimCut = Object.freeze({ text: '', readsAlone: false });
 
-interface EdgeCut {
+interface WordCut {
   rest: string[];
   readsAlone: boolean;
 }
 
-function cutAtEdge(
+function cutTerm(
   words: readonly string[],
   start: number,
   length: number,
   isTied: TokenTest,
-): EdgeCut | null {
-  if (start === 0) {
-    const rest = words.slice(length);
-    return { rest, readsAlone: rest.length > 0 && !isTied(rest[0]) };
-  }
-  const closes = words[start] === 'free' && start === words.length - 1;
-  if (!closes) return null;
-  return {
-    rest: words.slice(0, start),
-    readsAlone: start >= MIN_WORDS_BEFORE_FREE && !isTied(words[start - 1]),
-  };
+): WordCut {
+  const before = words.slice(0, start);
+  const after = words.slice(start + length);
+  const opens = before.length === 0 && after.length > 0 && !isTied(after[0]);
+  const closes =
+    words[start] === 'free' &&
+    after.length === 0 &&
+    before.length >= MIN_WORDS_BEFORE_FREE &&
+    !isTied(before[before.length - 1]);
+  return { rest: [...before, ...after], readsAlone: opens || closes };
 }
 
 export function cutClaims(
@@ -100,19 +99,13 @@ export function cutClaims(
   for (;;) {
     const terms = claimTermsOf(words.join(' '), ownNames);
     if (terms.length === 0) break;
-    const cut = terms
-      .map((term) =>
-        cutAtEdge(
-          words,
-          claimStart(words, term, ownNames),
-          term.length,
-          isTied,
-        ),
-      )
-      .find((edge) => edge !== null);
+    const cuts = terms
+      .map((term) => ({ term, start: claimStart(words, term, ownNames) }))
+      .filter(({ start }) => start !== -1)
+      .map(({ term, start }) => cutTerm(words, start, term.length, isTied));
+    const cut = cuts.find((option) => option.readsAlone) ?? cuts[0];
     if (cut === undefined) return NOTHING_LEFT;
-    readsAlone = readsAlone && cut.readsAlone;
-    words = cut.rest;
+    ({ rest: words, readsAlone } = cut);
   }
   const text = words.join(' ');
   return contentWordsOf(text).length > 0 ? { text, readsAlone } : NOTHING_LEFT;

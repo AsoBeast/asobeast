@@ -692,6 +692,8 @@ describe('subtitleChecks', () => {
       ['8 Ball Pool', 'free 8 ball pool', '8 ball pool'],
       ['2048', '2048 free', '2048'],
       ['Free VPN', 'vpn free', 'vpn'],
+      ['Unlimited VPN', 'unlimited free vpn', 'unlimited vpn'],
+      ['Sudoku', 'sudoku best', 'sudoku'],
     ])('counts in the title %s for %s the words %s', (title, text, counted) => {
       expect(
         titleKeywordOf(
