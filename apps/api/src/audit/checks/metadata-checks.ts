@@ -14,6 +14,7 @@ import {
   lintTitle,
   claimsInTitle,
   readApart,
+  titleNameOf,
   withoutClaims,
   readsAsEnglish,
   STORE_FIELD_LIMITS,
@@ -24,6 +25,7 @@ import {
   AuditContext,
   AuditKeyword,
   brandTier,
+  bucketTexts,
   charUsageScore,
   check,
   COMPETITORS_UNLOCK,
@@ -123,10 +125,22 @@ interface CarriedTarget extends AuditKeyword {
   sources: AuditKeyword[];
 }
 
+const carriedText = (
+  { title, ownNames, languages }: AuditContext,
+  keyword: string,
+): string => {
+  const names = [...ownNames, titleNameOf(title).text];
+  const rest = withoutClaims(keyword, names, languages);
+  const held = [keyword, rest].find(
+    (text) => text !== '' && coversPhrase(title, text),
+  );
+  return held ?? (claimsInTitle(rest, ownNames) ? '' : rest);
+};
+
 const carriedTargets = (context: AuditContext): CarriedTarget[] => {
   const carried = new Map<string, CarriedTarget>();
   for (const keyword of safeTargets(context)) {
-    const text = withoutClaims(keyword.text, context.ownNames);
+    const text = carriedText(context, keyword.text);
     if (text === '' || !backsKeyword(context, text)) continue;
     const target = carried.get(text) ?? { ...keyword, text, sources: [] };
     target.sources.push(keyword);
@@ -216,7 +230,11 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
           : match.score === 0
             ? BRAND_TITLE_SCORE[tier]
             : match.score,
-      detail: titleKeywordDetail(match, primary),
+      detail: titleKeywordDetail(
+        match,
+        primary,
+        bucketTexts(context.keywords, 'primary').length > 0,
+      ),
       unlock: KEYWORDS_UNLOCK,
       advice: titleKeywordAdvice(match, primary[0] ?? null, TITLE_LIMIT),
     }),

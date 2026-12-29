@@ -654,6 +654,105 @@ describe('subtitleChecks', () => {
       ).toBe('1 of 2 priority keywords appear in the subtitle.');
     });
 
+    const titleKeywordOf = (context: AuditContext) =>
+      checkOf(titleChecks(context), 'title-keyword');
+
+    it.each([
+      ['Zen Puzzle', '100% free sudoku'],
+      ['Sudoku Garden', '100% free sudoku'],
+      ['Quiet Waves', 'free of charge sudoku'],
+      ['Quiet Waves', 'top 40 radio'],
+      ['Quiet Waves', 'best buy coupons'],
+      ['Quiet Waves', 'top eleven tips'],
+      ['Best Fiends', 'best fiends game'],
+    ])('passes over what is left in %s of %s', (title, text) => {
+      const context = appStoreContext({
+        title,
+        subtitle: 'Play and relax',
+        keywords: [keyword(text, 'primary', 90)],
+        placements: new Map([[text, [placed('subtitle', text)]]]),
+      });
+      const subtitle = checkOf(subtitleChecks(context), 'subtitle-keyword');
+
+      expect(titleKeywordOf(context)).toMatchObject({
+        score: null,
+        advice: null,
+        detail: 'None of your primary keywords can be judged in the title.',
+      });
+      expect(subtitle).toMatchObject({ score: null, advice: null });
+    });
+
+    it.each([
+      ['Top Eleven Tips', 'top eleven tips', 'top eleven tips'],
+      ['Radio: Top 40 Hits', 'top 40 hits', 'top 40 hits'],
+      ['Best Fiends', 'best fiends free', 'best fiends'],
+      ['Sudoku Garden', 'sudoku garden free', 'sudoku garden'],
+      ['Blocks: Puzzle Games', 'best puzzle games', 'puzzle games'],
+    ])('counts in the title %s for %s the words %s', (title, text, counted) => {
+      expect(
+        titleKeywordOf(
+          appStoreContext({ title, keywords: [keyword(text, 'primary', 90)] }),
+        ),
+      ).toMatchObject({
+        score: 10,
+        detail: `The title contains \u201c${counted}\u201d, a primary keyword.`,
+      });
+    });
+
+    it('judges the title by the next keyword when a claim leaves no phrase', () => {
+      const keywords = [
+        keyword('100% free sudoku', 'primary', 90),
+        keyword('sudoku', 'primary', 80),
+      ];
+
+      expect(
+        titleKeywordOf(appStoreContext({ title: 'Sudoku Garden', keywords }))
+          ?.score,
+      ).toBe(10);
+      expect(
+        titleKeywordOf(appStoreContext({ title: 'Quiet Waves', keywords }))
+          ?.advice?.title,
+      ).toBe('Put \u201csudoku\u201d in your title');
+    });
+
+    it('reads the small words of the language of the listing', () => {
+      const adviceFor = (text: string) =>
+        titleKeywordOf(
+          appStoreContext({
+            title: 'Zen',
+            languages: ['es'],
+            keywords: [keyword(text, 'primary', 90)],
+          }),
+        )?.advice?.title;
+
+      expect(adviceFor('top de juegos')).toBeUndefined();
+      expect(adviceFor('top juegos de cartas')).toBe(
+        'Put \u201cjuegos de cartas\u201d in your title',
+      );
+    });
+
+    it('never advises the claim a Google Play title opens with', () => {
+      const checkFor = (text: string) =>
+        titleKeywordOf(
+          playContext({
+            title: 'Free VPN: Fast Proxy',
+            keywords: [keyword(text, 'primary', 90)],
+          }),
+        );
+
+      expect(checkFor('free vpn')?.score).toBe(10);
+      expect(checkFor('free vpn proxy')).toMatchObject({
+        score: null,
+        advice: null,
+      });
+    });
+
+    it('says that nothing is tracked only when nothing is', () => {
+      expect(titleKeywordOf(appStoreContext({ title: 'Zen' }))?.detail).toBe(
+        'No primary keywords tracked to match.',
+      );
+    });
+
     it('still counts a claim the short description carries', () => {
       expect(
         checkOf(
