@@ -491,7 +491,7 @@ describe('rank.investigate_unexplained_drop', () => {
       expect(detect([lasting(fellAt(5))])).toHaveLength(1);
       expect(
         detect([
-          anchored(lasting(fellAt(5)), day(5), {
+          anchored(lasting(fellAt(5)), day(20), {
             ...STORED,
             visibilityBefore: 25,
           }),
