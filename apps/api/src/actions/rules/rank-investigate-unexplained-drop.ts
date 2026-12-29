@@ -1,16 +1,10 @@
-import type {
-  ActionDroppedKeyword,
-  RankInvestigateUnexplainedDropEvidence,
-  TrackedKeywordItem,
-} from '@asobeast/shared';
+import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionContext } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import {
   ActionAnchor,
-  anchorExpired,
   anchorOf,
   isSmallRankFall,
-  KEYWORD_ANCHOR_MAX_DAYS,
   RANK_ANCHOR_MAX_DAYS,
   smallRankFallRanOut,
   utcDayOf,
@@ -22,8 +16,17 @@ import {
   steadyVisibility,
   VisibilityComparison,
 } from './comparable-visibility';
+import { daysBetween, keywordsOnset } from './drop-onset';
+import {
+  fallenKeywords,
+  FallenKeywords,
+  fallenSinceAnchor,
+  namedAreBack,
+  namedIds,
+} from './fallen-keywords';
 import {
   blamedChangeDay,
+  REGRESSION_ONSET_MAX_DAYS,
   REGRESSION_RECOVERY_TOLERANCE,
 } from './rank-investigate-drop';
 import {
@@ -139,7 +142,29 @@ function storedPanelLeft(market: Market, anchor: ActionAnchor): boolean {
   );
 }
 
+function smallFallExplained(market: Market, since: string): boolean {
+  const { app, country, active, rankDropThreshold } = market;
+  const laterDates = windowPoints(market).map((point) => point.date);
+  return ownChangeDays(app, country)
+    .filter((change) => change > since)
+    .some((change) => {
+      const onset = keywordsOnset({
+        keywords: active,
+        rankingDays: app.rankingDaysByKeyword,
+        beforeDates: [dateBefore(change, 1)],
+        laterDates: laterDates.filter((date) => date >= change),
+        threshold: rankDropThreshold,
+        minKeywords: UNEXPLAINED_MIN_DROPPED_KEYWORDS,
+      });
+      return (
+        onset !== null &&
+        daysBetween(change, onset) <= REGRESSION_ONSET_MAX_DAYS
+      );
+    });
+}
+
 function freshFallExplained(market: Market, since: string): boolean {
+  if (smallFallExplained(market, since)) return true;
   const shift = visibilityShift(market.app, market.country, market.now);
   if (shift === null) return false;
   const onset = onsetIn(market, shift);
@@ -184,44 +209,6 @@ type Levels = Pick<VisibilityComparison, 'before' | 'after'>;
 const droppedBy = (levels: Levels | null): boolean =>
   levels !== null &&
   round1(levels.before - levels.after) >= UNEXPLAINED_MIN_VISIBILITY_DROP;
-
-interface FallenKeywords {
-  down: boolean;
-  mayBeDown: boolean;
-}
-
-function storedDroppedIds(evidence: unknown): string[] {
-  const { droppedKeywords } =
-    evidence as Partial<RankInvestigateUnexplainedDropEvidence>;
-  return (droppedKeywords ?? []).map(({ keywordId }) => keywordId);
-}
-
-const fallenSinceAnchor = (
-  { app, active, rankDropThreshold }: Market,
-  anchor: ActionAnchor,
-): ActionDroppedKeyword[] =>
-  droppedSince(
-    app,
-    active,
-    dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
-    rankDropThreshold,
-  );
-
-function fallenKeywords(market: Market, anchor: ActionAnchor): FallenKeywords {
-  const { active, now } = market;
-  if (anchorExpired(anchor, now, KEYWORD_ANCHOR_MAX_DAYS)) {
-    return { down: false, mayBeDown: false };
-  }
-  const fallen = fallenSinceAnchor(market, anchor).length;
-  const activeIds = new Set(active.map(({ keywordId }) => keywordId));
-  const left = storedDroppedIds(anchor.evidence).filter(
-    (keywordId) => !activeIds.has(keywordId),
-  ).length;
-  return {
-    down: fallen >= UNEXPLAINED_MIN_DROPPED_KEYWORDS,
-    mayBeDown: fallen + left >= UNEXPLAINED_MIN_DROPPED_KEYWORDS,
-  };
-}
 
 const stillFell = (levels: Levels, { down }: FallenKeywords): boolean =>
   droppedBy(levels) || (down && levels.after < levels.before);
@@ -287,7 +274,9 @@ function anchoredJudgement(
   }
   const before = storedVisibilityBefore(anchor.evidence);
   if (before === null) return undefined;
-  if (freshFallExplained(market, anchor.since)) return heldUnexplained(market);
+  if (freshFallExplained(market, anchor.since)) {
+    return namedAreBack(market, anchor) ? null : heldUnexplained(market);
+  }
   if (storedPanelLeft(market, anchor)) {
     return remeasuredJudgement(market, anchor);
   }
@@ -357,16 +346,13 @@ export function detectRankInvestigateUnexplainedDrop(
 export interface FallenMarket {
   appId: string;
   country: string;
-  keywords: ActionDroppedKeyword[];
+  keywordIds: string[];
 }
 
-function fallenIn(market: Market): ActionDroppedKeyword[] {
+function fallenIn(market: Market): string[] {
   const detection = detectInCountry(market);
   if (detection === null) return [];
-  if (!detection.withheld) {
-    return (detection.evidence as RankInvestigateUnexplainedDropEvidence)
-      .droppedKeywords;
-  }
+  if (!detection.withheld) return namedIds(detection.evidence);
   const anchor = openAnchor(market);
   if (
     anchor === null ||
@@ -374,8 +360,8 @@ function fallenIn(market: Market): ActionDroppedKeyword[] {
   ) {
     return [];
   }
-  const named = new Set(storedDroppedIds(anchor.evidence));
-  return fallenSinceAnchor(market, anchor).filter(({ keywordId }) =>
+  const named = new Set(namedIds(anchor.evidence));
+  return fallenSinceAnchor(market, anchor, market.active).filter((keywordId) =>
     named.has(keywordId),
   );
 }
@@ -387,7 +373,7 @@ export const fallenMarkets = (
   marketsOf(context, now).map((market) => ({
     appId: market.app.id,
     country: market.country,
-    keywords: fallenIn(market),
+    keywordIds: fallenIn(market),
   }));
 
 export const rankInvestigateUnexplainedDropDetector: ActionDetector = {

@@ -369,6 +369,20 @@ describe('an unexplained drop that lasts', () => {
       ]);
     });
 
+    it('waits for a keyword paused days before another one is back', () => {
+      const runs = follow({
+        positionOn: backFrom(8, FALLEN.slice(1, 2)),
+        runs: daysFrom(4, 10),
+        onDay: paused(FALLEN.slice(0, 1), 5),
+      });
+
+      expect(runs.map(({ state, holds }) => [state, holds])).toEqual([
+        ['live', FALLEN],
+        ...daysFrom(5, 7).map(() => ['live', FALLEN.slice(1)]),
+        ...daysFrom(8, 10).map(() => ['held', FALLEN.slice(2)]),
+      ]);
+    });
+
     it('holds only the advice of a keyword that is still down', () => {
       const runs = follow({
         positionOn: backFrom(7, FALLEN.slice(2, 3)),
@@ -528,6 +542,73 @@ describe('an unexplained drop that lasts', () => {
       ['live', FALLEN],
       ...daysFrom(9, 12).map(() => ['held', FALLEN]),
     ]);
+  });
+
+  describe('a small second fall after a change of your own', () => {
+    const SECOND = KEYWORDS.slice(4, 8);
+    const ownChange: Scenario['onDay'] = (app, dropDay) =>
+      dropDay < 8 ? app : { ...app, changeEvents: [titleChangedOn(8)] };
+
+    it.each([
+      { first: 'small', to: 20, lastDay: 16 },
+      { first: 'large', to: 60, lastDay: 24 },
+    ])('is never added to an older $first drop', ({ to, lastDay }) => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) =>
+          dropDay >= 9 && SECOND.includes(keywordId)
+            ? 20
+            : fellFor(60, FALLEN, to)(dropDay, keywordId),
+        runs: daysFrom(7, lastDay),
+        onDay: ownChange,
+      });
+
+      expect(runs.map(({ state, holds }) => [state, holds])).toEqual([
+        ['live', FALLEN],
+        ['live', FALLEN],
+        ...daysFrom(9, lastDay).map(() => ['held', FALLEN]),
+      ]);
+    });
+
+    it.each([
+      { first: 'small', to: 20, lastLow: 11 },
+      { first: 'large', to: 60, lastLow: 11 },
+      { first: 'large', to: 60, lastLow: 17 },
+    ])(
+      'lets an older $first drop go once the keywords it names are back after day $lastLow',
+      ({ to, lastLow }) => {
+        const runs = follow({
+          positionOn: (dropDay, keywordId) => {
+            if (dropDay >= 9 && SECOND.includes(keywordId)) return 20;
+            return fellFor(lastLow, FALLEN, to)(dropDay, keywordId);
+          },
+          runs: daysFrom(7, lastLow + 2),
+          onDay: ownChange,
+        });
+
+        expect(statesOf(runs)).toEqual([
+          'live',
+          'live',
+          ...daysFrom(9, lastLow).map(() => 'held'),
+          'silent',
+          'silent',
+        ]);
+      },
+    );
+
+    it('is added when it began more than a week after the change', () => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) =>
+          dropDay >= 13 && SECOND.includes(keywordId)
+            ? 20
+            : fellFor(60)(dropDay, keywordId),
+        runs: daysFrom(2, 14),
+        onDay: (app, dropDay) =>
+          dropDay < 4 ? app : { ...app, changeEvents: [titleChangedOn(4)] },
+      });
+
+      expect(statesOf(runs)).toEqual(runs.map(() => 'live'));
+      expect(runs.at(-1)?.holds).toEqual([...FALLEN, ...SECOND]);
+    });
   });
 
   it('names the fallen keywords of a large drop after the first week', () => {

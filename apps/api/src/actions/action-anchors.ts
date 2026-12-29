@@ -41,12 +41,13 @@ function sinceOf(evidence: unknown): string | null {
 }
 
 export function isSmallRankFall(evidence: unknown): boolean {
-  if (typeof evidence !== 'object' || evidence === null) return false;
-  const delta = (evidence as Record<string, unknown>).visibilityDelta;
   return (
-    typeof delta === 'number' &&
-    delta > 0 &&
-    delta < REGRESSION_MIN_VISIBILITY_DROP
+    typeof evidence === 'object' &&
+    evidence !== null &&
+    'visibilityDelta' in evidence &&
+    typeof evidence.visibilityDelta === 'number' &&
+    evidence.visibilityDelta > 0 &&
+    evidence.visibilityDelta < REGRESSION_MIN_VISIBILITY_DROP
   );
 }
 

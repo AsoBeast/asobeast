@@ -22,8 +22,8 @@ function droppedKeys(context: ActionContext, now: Date): string[] {
       ({ appId }) =>
         !searchChangeWithin(context, appId, UNEXPLAINED_WINDOW_DAYS, now),
     )
-    .flatMap(({ appId, country, keywords }) =>
-      keywords.map(({ keywordId }) => heldKey(appId, country, keywordId)),
+    .flatMap(({ appId, country, keywordIds }) =>
+      keywordIds.map((keywordId) => heldKey(appId, country, keywordId)),
     );
 }
 
