@@ -1,7 +1,4 @@
-import type {
-  ActionDroppedKeyword,
-  TrackedKeywordItem,
-} from '@asobeast/shared';
+import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionContext } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import {
@@ -17,8 +14,8 @@ import {
   checkedThrough,
   comparableVisibility,
   steadyVisibility,
-  VisibilityComparison,
 } from './comparable-visibility';
+import { deepensEarlierDrop } from './blamed-drop';
 import { confirmedRankings } from './confirmed-checks';
 import { keywordsOnset } from './drop-onset';
 import { lastKnownRankings } from './filled-checks';
@@ -32,25 +29,26 @@ import {
 import {
   blamedChangeDay,
   REGRESSION_ONSET_MAX_DAYS,
-  REGRESSION_RECOVERY_TOLERANCE,
 } from './rank-investigate-drop';
 import {
+  droppedBy,
   explainingChange,
   fallConfirmed,
   fallenSince,
+  fellEnough,
   heldUnexplained,
   judgedDetection,
+  keywordsFellOn,
+  Levels,
   Market,
   onsetIn,
   ownChangeDays,
-  round1,
   subjectOf,
   UNEXPLAINED_BASELINE_FROM_DAYS,
   UNEXPLAINED_KEYWORD_LOOKBACK_DAYS,
   UNEXPLAINED_MIN_BASELINE_POINTS,
   UNEXPLAINED_MIN_DROPPED_KEYWORDS,
   UNEXPLAINED_MIN_KEYWORDS,
-  UNEXPLAINED_MIN_VISIBILITY_DROP,
   UNEXPLAINED_RECENT_DAYS,
   UNEXPLAINED_WINDOW_DAYS,
   visibilityShift,
@@ -69,19 +67,6 @@ export {
   UNEXPLAINED_WINDOW_DAYS,
 } from './unexplained-drop-market';
 
-type Levels = Pick<VisibilityComparison, 'before' | 'after'>;
-
-const droppedBy = (levels: Levels | null): boolean =>
-  levels !== null &&
-  round1(levels.before - levels.after) >= UNEXPLAINED_MIN_VISIBILITY_DROP;
-
-const fellEnough = (
-  levels: Levels,
-  fallen: readonly ActionDroppedKeyword[],
-): boolean =>
-  (droppedBy(levels) || fallen.length >= UNEXPLAINED_MIN_DROPPED_KEYWORDS) &&
-  levels.after < levels.before - REGRESSION_RECOVERY_TOLERANCE;
-
 const confirmedIn = ({ app, active }: Market) =>
   confirmedRankings(app.rankingDaysByKeyword, active);
 
@@ -98,9 +83,16 @@ function slidingJudgement(market: Market): DetectedAction | null {
   });
   const onset = onsetIn(market, shift);
   const underWay = onset === null || onset.mayStart === shift.laterDates[0];
+  const blamedOn = blamedChangeDay(market);
   const explained =
     explainingChange(ownChangeDays(app, country), onset, now) !== null ||
-    (underWay && blamedChangeDay(market) !== null);
+    (underWay && blamedOn !== null) ||
+    deepensEarlierDrop(market, {
+      blamedOn,
+      fellOn: onset?.day ?? keywordsFellOn(market, shift, lookback),
+      underWay: onset !== null && underWay,
+      dropped,
+    });
   return judgedDetection(market, {
     before: confirmed.before,
     after: confirmed.after,

@@ -1,10 +1,13 @@
+import { actionFingerprint } from '../action-fingerprint';
 import {
+  dateOf,
   daysFrom,
   KEYWORDS,
   paused,
   PositionOn,
   replay,
   Replay,
+  Scenario,
 } from './rank-drop-replay.fixture';
 
 const FALLEN = KEYWORDS.slice(0, 6);
@@ -147,5 +150,236 @@ describe('fallen keywords that go unchecked for five days', () => {
     expect(result.opened).toEqual([{ rule: UNEXPLAINED, day: 2 }]);
     expect(reportsOf(result, UNEXPLAINED)).not.toContain('missed');
     expect(reportsOf(result, UNEXPLAINED)).not.toContain(undefined);
+  });
+});
+
+const both =
+  (
+    first: PositionOn,
+    others: readonly string[],
+    second: PositionOn,
+  ): PositionOn =>
+  (dropDay, keywordId) =>
+    (others.includes(keywordId) ? second : first)(dropDay, keywordId);
+
+const closedOn =
+  (closedDay: number, changedDay: number): Scenario['onDay'] =>
+  (app, dropDay) =>
+    dropDay <= closedDay
+      ? app
+      : {
+          ...app,
+          closedDrops: new Map([
+            [
+              actionFingerprint({
+                rule: AFTER_CHANGE,
+                appId: app.id,
+                store: app.store,
+                country: 'us',
+                keywordId: null,
+                discriminator: dateOf(changedDay),
+              }),
+              dateOf(closedDay),
+            ],
+          ]),
+        };
+
+describe('a drop after your change that gets deeper', () => {
+  it.each([5, 7, 8, 9, 10, 14, 16, 20])(
+    'stays one action that takes in the deeper fall on day %i',
+    (deeperOn) => {
+      const { opened, days } = replay({
+        positionOn: steps(FALLEN, [1, 9], [deeperOn, 30]),
+        changedOn: [0],
+        runs: daysFrom(4, 26),
+      });
+
+      expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+      expect(days.at(-1)).toEqual([
+        expect.objectContaining({
+          rule: AFTER_CHANGE,
+          reported: 'live',
+          points: 17.9,
+          named: FALLEN,
+        }),
+      ]);
+    },
+  );
+
+  it.each([9, 14, 20, 24, 25])(
+    'opens nothing about the fall on day %i once the change is too old to judge',
+    (deeperOn) => {
+      const { opened, days } = replay({
+        positionOn: steps(FALLEN, [1, 9], [deeperOn, 30]),
+        changedOn: [0],
+        runs: daysFrom(4, 40),
+      });
+
+      expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+      expect(days.at(-1)).toEqual([]);
+    },
+  );
+
+  it.each([26, 28, 30])(
+    'reports a fall on day %i the first action can no longer take in',
+    (deeperOn) => {
+      const { opened } = replay({
+        positionOn: steps(FALLEN, [1, 9], [deeperOn, 30]),
+        changedOn: [0],
+        runs: daysFrom(4, 40),
+      });
+
+      expect(opened).toEqual([
+        { rule: AFTER_CHANGE, day: 4 },
+        { rule: UNEXPLAINED, day: deeperOn + 1 },
+      ]);
+    },
+  );
+
+  it('stays one action when the first step was too small to name a keyword', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 7], [9, 30]),
+      changedOn: [0],
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+  });
+
+  it('stays one action after one good day of the first fall', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 9], [5, 3], [6, 9], [10, 30]),
+      changedOn: [0],
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+  });
+
+  it('stays one action after one good day of some keywords more than a week after your change', () => {
+    const { opened } = replay({
+      positionOn: both(
+        steps(FALLEN, [1, 9], [14, 30]),
+        FALLEN.slice(0, 3),
+        steps(FALLEN, [1, 9], [9, 3], [10, 9], [14, 30]),
+      ),
+      changedOn: [0],
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+  });
+
+  it('opens nothing about a small deeper fall once the change is too old to judge', () => {
+    const few = FALLEN.slice(0, 3);
+    const { opened } = replay({
+      positionOn: steps(few, [1, 12], [22, 60]),
+      changedOn: [0],
+      runs: daysFrom(4, 40),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+  });
+
+  it('finds the change the drop is blamed on behind a later harmless one', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 9], [25, null]),
+      changedOn: [0, 5],
+      runs: daysFrom(4, 33),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+  });
+
+  it('leaves a later fall of other keywords its own action', () => {
+    const others = KEYWORDS.slice(5);
+    const { opened } = replay({
+      positionOn: both(
+        steps(KEYWORDS.slice(0, 4), [1, 9]),
+        others,
+        steps(others, [11, 30]),
+      ),
+      changedOn: [0],
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([
+      { rule: AFTER_CHANGE, day: 4 },
+      { rule: UNEXPLAINED, day: 12 },
+    ]);
+  });
+
+  it('opens nothing for one bad day of other keywords', () => {
+    const others = KEYWORDS.slice(5);
+    const { opened } = replay({
+      positionOn: both(
+        steps(KEYWORDS.slice(0, 4), [1, 9]),
+        others,
+        steps(others, [12, null], [13, 3]),
+      ),
+      changedOn: [0],
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+  });
+
+  it('does not take a keyword that slipped one place for part of the first drop', () => {
+    const slipped = KEYWORDS.slice(3, 7);
+    const { opened } = replay({
+      positionOn: both(
+        steps(KEYWORDS.slice(0, 3), [1, 12]),
+        slipped,
+        steps(slipped, [2, 4], [14, 60]),
+      ),
+      changedOn: [0],
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([
+      { rule: AFTER_CHANGE, day: 4 },
+      { rule: UNEXPLAINED, day: 15 },
+    ]);
+  });
+
+  it('leaves a fall of other keywords its own action while the first ones go unchecked', () => {
+    const first = KEYWORDS.slice(0, 3);
+    const others = KEYWORDS.slice(3, 9);
+    const { opened } = replay({
+      positionOn: unchecked(
+        daysFrom(5, 40),
+        first,
+        both(steps(first, [1, 30]), others, steps(others, [12, 30])),
+      ),
+      changedOn: [0],
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([
+      { rule: AFTER_CHANGE, day: 4 },
+      { rule: UNEXPLAINED, day: 13 },
+    ]);
+  });
+
+  it('opens its own action once you closed the first one before the deeper fall', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 9], [9, 30]),
+      changedOn: [0],
+      onDay: closedOn(6, 0),
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toContainEqual({ rule: UNEXPLAINED, day: 12 });
+  });
+
+  it('opens nothing when you closed the first one after it showed the deeper fall', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 9], [9, 30]),
+      changedOn: [0],
+      onDay: closedOn(11, 0),
+      runs: daysFrom(4, 26),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
   });
 });

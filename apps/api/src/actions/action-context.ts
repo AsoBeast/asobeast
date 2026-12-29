@@ -55,6 +55,7 @@ import {
 } from './action-keyword-field-saves';
 import { KEYWORD_FIELD_RELEASE_DAYS } from './rules/indexed-changes';
 import { AnchorsByFingerprint, loadAnchors } from './action-anchors';
+import { ClosedDrops, loadClosedDrops } from './closed-drops';
 import { loadRepliedNamedReviews } from './action-named-reviews';
 import { loadReviewCaptureStarts } from './action-review-capture';
 import { loadRevisionChanges } from './action-search-changes';
@@ -145,6 +146,7 @@ export interface ActionContextApp {
   declinedKeywordFingerprints: ReadonlySet<string>;
   movedKeywordFingerprints: ReadonlySet<string>;
   anchors: AnchorsByFingerprint;
+  closedDrops: ClosedDrops;
   audit: ActionAuditSnapshot | null;
   changeEvents: ActionChangeEvent[];
   keywordFieldSaves: readonly KeywordFieldSave[];
@@ -431,9 +433,10 @@ export class ActionContextLoader {
         daysAgo(now, CONTEXT_WINDOW_DAYS + KEYWORD_FIELD_RELEASE_DAYS),
       ),
     ]);
-    const [anchors, reviewCaptureStarts, repliedNamedReviews] =
+    const [anchors, closedDrops, reviewCaptureStarts, repliedNamedReviews] =
       await Promise.all([
         loadAnchors(this.prisma, appIds),
+        loadClosedDrops(this.prisma, appIds),
         loadReviewCaptureStarts(this.prisma, appIds),
         loadRepliedNamedReviews(this.prisma, appIds),
       ]);
@@ -496,6 +499,7 @@ export class ActionContextLoader {
             themes: held.themes.get(app.id) ?? new Set(),
             keywordFieldSaves: keywordFieldSaves.get(app.id) ?? [],
             anchors: anchors.get(app.id) ?? new Map(),
+            closedDrops: closedDrops.get(app.id) ?? new Map(),
           },
           serpDays,
           volatility,
@@ -595,6 +599,7 @@ export class ActionContextLoader {
       themes: ReadonlySet<string>;
       keywordFieldSaves: readonly KeywordFieldSave[];
       anchors: AnchorsByFingerprint;
+      closedDrops: ClosedDrops;
     },
     serpDays: Map<string, SerpSnapshotDay[]>,
     volatility: Map<string, number | null>,
@@ -666,6 +671,7 @@ export class ActionContextLoader {
       declinedKeywordFingerprints: rows.declined,
       movedKeywordFingerprints: rows.moved,
       anchors: rows.anchors,
+      closedDrops: rows.closedDrops,
       audit: toAuditSnapshot(rows.audit),
       changeEvents: changeEventsOf(rows.changes, app.country),
       keywordFieldSaves: rows.keywordFieldSaves,
