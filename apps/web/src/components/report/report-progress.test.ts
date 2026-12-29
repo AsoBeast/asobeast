@@ -314,6 +314,7 @@ describe("reportProgressOptions", () => {
     const report = setUp();
     answerRun(run(TOTAL));
     await report.poll();
+    expect((await report.poll()).quietPolls).toBe(1);
     report.actions.mockResolvedValue(actionsOf("day 2"));
 
     expect((await report.poll()).quietPolls).toBe(0);
