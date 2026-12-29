@@ -345,7 +345,7 @@ export function detectRankInvestigateUnexplainedDrop(
     .filter((detection): detection is DetectedAction => detection !== null);
 }
 
-export interface FallenMarket {
+export interface UnexplainedFall {
   appId: string;
   country: string;
   keywordIds: string[];
@@ -368,10 +368,10 @@ function fallenIn(market: Market): string[] {
   );
 }
 
-export const fallenMarkets = (
+export const unexplainedFalls = (
   context: ActionContext,
   now: Date,
-): FallenMarket[] =>
+): UnexplainedFall[] =>
   marketsOf(context, now).map((market) => ({
     appId: market.app.id,
     country: market.country,

@@ -3,7 +3,7 @@ import type { ActionContext } from '../action-context';
 import type { DetectedAction } from '../action-rule';
 import { searchChangeWithin } from '../search-change-window';
 import {
-  fallenMarkets,
+  unexplainedFalls,
   UNEXPLAINED_WINDOW_DAYS,
 } from './rank-investigate-unexplained-drop';
 import { isVolatile } from './serp-volatility';
@@ -17,7 +17,7 @@ export const heldKey = (
 ): string => `${appId}:${country}:${keywordId}`;
 
 function droppedKeys(context: ActionContext, now: Date): string[] {
-  return fallenMarkets(context, now)
+  return unexplainedFalls(context, now)
     .filter(
       ({ appId }) =>
         !searchChangeWithin(context, appId, UNEXPLAINED_WINDOW_DAYS, now),
