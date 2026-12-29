@@ -42,11 +42,13 @@ export async function followedSecondLines(
   });
   const storeAppIdOf = new Map(apps.map((app) => [app.id, app.storeAppId]));
   const secondLineOf = SECOND_LINE[store];
+  const settled = new Set<string>();
   const lines = new Map<string, string | null>();
   for (const snapshot of snapshots) {
-    if (snapshot.subtitleUnread) continue;
     const storeAppId = storeAppIdOf.get(snapshot.appId);
-    if (storeAppId !== undefined && !lines.has(storeAppId)) {
+    if (storeAppId === undefined || settled.has(storeAppId)) continue;
+    settled.add(storeAppId);
+    if (!snapshot.subtitleUnread) {
       lines.set(storeAppId, secondLineOf(snapshot) || null);
     }
   }
