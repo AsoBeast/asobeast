@@ -59,6 +59,16 @@ export interface RateScope {
   limits: PlanLimits;
 }
 
+function keyOf(scope: RateScope, rule: RateRule, now: Date): string {
+  return windowKey(
+    'rate',
+    scope.workspaceId,
+    `${rule.budget}:${rule.window}`,
+    rule.windowSeconds,
+    now,
+  );
+}
+
 @Injectable()
 export class RequestRateLimiter {
   private readonly logger = new Logger(RequestRateLimiter.name);
@@ -74,10 +84,15 @@ export class RequestRateLimiter {
     if (rules.length === 0) return [];
 
     const usage: RateUsage[] = [];
-    for (const rule of rules) {
-      const counted = await this.count(scope, rateClass, rule, now);
-      if (!counted) break;
-      usage.push(counted);
+    try {
+      for (const rule of rules) {
+        const counted = await this.count(scope, rateClass, rule, now);
+        if (!counted) break;
+        usage.push(counted);
+      }
+    } catch (refusal) {
+      await this.giveBackUnits(scope, usage, now);
+      throw refusal;
     }
     return usage;
   }
@@ -112,13 +127,7 @@ export class RequestRateLimiter {
     now: Date,
     cost = 1,
   ): Promise<RateUsage | null> {
-    const key = windowKey(
-      'rate',
-      scope.workspaceId,
-      `${rule.budget}:${rule.window}`,
-      rule.windowSeconds,
-      now,
-    );
+    const key = keyOf(scope, rule, now);
     const used = await this.redis.runOpen(async (client) => {
       const hits = await client.incrby(key, cost);
       if (hits === cost) await client.expire(key, rule.windowSeconds);
@@ -143,6 +152,20 @@ export class RequestRateLimiter {
       );
     }
     return { rule, used, resetSeconds };
+  }
+
+  private async giveBackUnits(
+    scope: RateScope,
+    usage: RateUsage[],
+    now: Date,
+  ): Promise<void> {
+    for (const { rule } of usage) {
+      const key = keyOf(scope, rule, now);
+      await this.redis.runOpen(async (client) => {
+        await client.decr(key);
+        await client.expire(key, rule.windowSeconds);
+      }, undefined);
+    }
   }
 
   async acquire(

@@ -14,6 +14,7 @@ const RedisReplyError = ReplyError as new (message: string) => Error;
 const NOW = new Date('2026-08-14T10:30:30Z');
 const INDIE_READS = PLAN_LIMITS.indie.apiRequestsPerMinute as number;
 const INDIE_WRITES = PLAN_LIMITS.indie.apiWritesPerMinute as number;
+const INDIE_DAY = PLAN_LIMITS.indie.apiRequestsPerDay as number;
 const INDIE_PARALLEL = PLAN_LIMITS.indie.apiConcurrentRequests as number;
 const CONCURRENCY_KEY = 'asobeast:concurrency:ws_acme';
 
@@ -33,6 +34,7 @@ const selfHosted: RateScope = {
 
 describe('RequestRateLimiter', () => {
   const incrby = jest.fn<Promise<number>, [string, number]>();
+  const decr = jest.fn<Promise<number>, [string]>();
   const expire = jest.fn<Promise<number>, [string, number]>();
   const evaluate = jest.fn<Promise<unknown>, [string, number, ...unknown[]]>();
   const zrem = jest.fn<Promise<number>, [string, string]>();
@@ -40,6 +42,7 @@ describe('RequestRateLimiter', () => {
   const limiter = new RequestRateLimiter(
     new FailFastRedis({
       incrby,
+      decr,
       expire,
       eval: evaluate,
       zrem,
@@ -51,6 +54,7 @@ describe('RequestRateLimiter', () => {
 
   beforeEach(() => {
     incrby.mockReset().mockResolvedValue(1);
+    decr.mockReset().mockResolvedValue(1);
     expire.mockReset().mockResolvedValue(1);
     evaluate.mockReset().mockResolvedValue(1);
     zrem.mockReset().mockResolvedValue(1);
@@ -94,6 +98,42 @@ describe('RequestRateLimiter', () => {
         upgradeTo: 'ultimate',
         resetSeconds: 30,
       },
+    });
+  });
+
+  it('gives the minute back when the day refuses', async () => {
+    incrby.mockImplementation((key) =>
+      Promise.resolve(key.includes(':day:') ? INDIE_DAY + 1 : 7),
+    );
+
+    await expect(limiter.consume(metered, 'read', NOW)).rejects.toMatchObject({
+      detail: { window: 'day', limit: INDIE_DAY },
+    });
+
+    const [minuteKey] = keysOf(':read:minute:');
+    expect(decr.mock.calls).toEqual([[minuteKey]]);
+    expect(expire.mock.calls).toEqual([[minuteKey, 60]]);
+  });
+
+  it('keeps the unit of a request the minute refuses', async () => {
+    incrby.mockResolvedValue(INDIE_READS + 1);
+
+    await expect(limiter.consume(metered, 'read', NOW)).rejects.toMatchObject({
+      detail: { window: 'minute' },
+    });
+
+    expect(decr).not.toHaveBeenCalled();
+    expect(keysOf(':day:')).toHaveLength(0);
+  });
+
+  it('refuses by the day when the minute cannot be given back', async () => {
+    incrby.mockImplementation((key) =>
+      Promise.resolve(key.includes(':day:') ? INDIE_DAY + 1 : 7),
+    );
+    decr.mockRejectedValue(new Error('connection is closed'));
+
+    await expect(limiter.consume(metered, 'read', NOW)).rejects.toMatchObject({
+      detail: { window: 'day' },
     });
   });
 

@@ -181,6 +181,21 @@ describe('Billing past the day budget (e2e)', () => {
     }
   });
 
+  it('keeps the minute free while a script keeps sending', async () => {
+    await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+    await spendTheDay();
+    await spendReadBudget(harness.app, READS_PER_MINUTE - 1);
+
+    for (let sent = 0; sent < 5; sent += 1) {
+      expectDayRefusal(
+        await withToken(request(harness.app.getHttpServer()).get('/apps')),
+      );
+    }
+
+    const served = await harness.owner.get('/auth/me').expect(200);
+    expect(served.headers['ratelimit-remaining']).toBe('0');
+  });
+
   it('still holds the billing reads to the minute', async () => {
     await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
     await spendTheDay();
