@@ -222,36 +222,6 @@ describe('showsFixed', () => {
     });
   });
 
-  describe('audit.fix_factor', () => {
-    const factorFixed = (
-      factorId: string | null,
-      app: Partial<ActionContextApp>,
-    ) =>
-      showsFixed(
-        contextApp(app),
-        {
-          appId: 'app_1',
-          rule: 'audit.fix_factor',
-          country: 'us',
-          keywordId: null,
-          evidence: factorId && { rule: 'audit.fix_factor', factorId },
-        },
-        NOW,
-      );
-
-    it.each(['subtitle', null])(
-      'never takes a subtitle that was not read as the fix of factor %s',
-      (factorId) => {
-        expect(factorFixed(factorId, { subtitleUnread: true })).toBe(false);
-        expect(factorFixed(factorId, { subtitleUnread: false })).toBe(true);
-      },
-    );
-
-    it('leaves the other factors to the audit', () => {
-      expect(factorFixed('title', { subtitleUnread: true })).toBe(true);
-    });
-  });
-
   it('never reads a theme that went quiet as fixed', () => {
     expect(fixed('reviews.investigate_theme', {})).toBe(false);
   });

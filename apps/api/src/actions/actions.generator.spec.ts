@@ -836,16 +836,19 @@ describe('ActionsGenerator', () => {
     });
 
     it.each([
-      ['subtitle', 0],
-      ['title', 1],
-    ])(
-      'judges a done %s audit row from its evidence while the subtitle is unread',
-      async (factorId, verified) => {
+      ['OPEN', 'subtitle', { resolved: 0, verified: 0 }],
+      ['OPEN', 'title', { resolved: 1, verified: 0 }],
+      ['SNOOZED', 'subtitle', { resolved: 0, verified: 0 }],
+      ['DONE', 'subtitle', { resolved: 0, verified: 0 }],
+      ['DONE', 'title', { resolved: 0, verified: 1 }],
+    ] as const)(
+      'judges the %s %s audit row from its evidence while the subtitle is unread',
+      async (status, factorId, outcome) => {
         useDetectors([{ rule: 'audit.fix_factor', detect: () => [] }]);
         const prisma = buildPrisma(
           storedRow('abc', {
             rule: 'audit.fix_factor',
-            status: 'DONE',
+            status,
             missedSince: MISSED_YESTERDAY,
             evidence: { rule: 'audit.fix_factor', factorId },
           }),
@@ -858,7 +861,7 @@ describe('ActionsGenerator', () => {
           prisma,
         ).generateForWorkspace(budget, NOW);
 
-        expect(result.verified).toBe(verified);
+        expect(result).toMatchObject(outcome);
       },
     );
 

@@ -4,13 +4,11 @@ import { STORE_TRANSLATION } from '../metadata/listing-field-audits';
 import type { ActionContextApp } from './action-context';
 import { appListings } from './action-market-metadata';
 import type { ScopedSubject } from './action-scope';
-import { auditFactorOf } from './rules/audit-fix-factor';
 import { LINT_ACTION_SEVERITY } from './rules/metadata-fix-lint';
 import { withinWindow } from './rules/window';
 import { lintFieldIn } from './unread-listing';
 
 const FRESH_CHECK_DAYS = 2;
-const SUBTITLE_FACTOR = 'subtitle';
 
 type FixProof = (
   app: ActionContextApp,
@@ -69,10 +67,6 @@ const fieldShowsNoError: FixProof = (app, subject) => {
     );
 };
 
-const subtitleWasRead: FixProof = (app, subject) =>
-  !app.subtitleUnread ||
-  (auditFactorOf(subject.evidence) ?? SUBTITLE_FACTOR) !== SUBTITLE_FACTOR;
-
 const everyNamedReviewReplied: FixProof = (app, subject) => {
   const named = subject.facts?.sampleReviewIds ?? [];
   return (
@@ -85,7 +79,6 @@ const FIX_PROOFS: Readonly<Partial<Record<ActionRule, FixProof>>> = {
   'keyword.push_to_top10': reachedTopTenOrStrongField,
   'keyword.defend': backAtItsPosition,
   'metadata.fix_lint': fieldShowsNoError,
-  'audit.fix_factor': subtitleWasRead,
   'reviews.reply_negative': everyNamedReviewReplied,
   'reviews.investigate_theme': () => false,
 };

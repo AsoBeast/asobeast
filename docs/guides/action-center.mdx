@@ -76,7 +76,7 @@ A snooze ends in the first action run on or after the day you chose, the daily r
 
 A `DONE` action is confirmed fixed the second day in a row its rule stops firing, and the page shows **Confirmed fixed** from then on. If a confirmed action's rule fires again on two days running, the action reopens, because the problem came back after it was gone. A single day of firing only keeps it as it is.
 
-Some rules can stop firing without a fix: checks stop, or reviews grow older than the window. Those actions are confirmed only when the stored data shows the fix, and stay verifying until it does. An audit action about the subtitle is one of them while AsoBeast cannot read the subtitle from the App Store.
+Some rules can stop firing without a fix: checks stop, or reviews grow older than the window. Those actions are confirmed only when the stored data shows the fix, and stay verifying until it does.
 
 | Rule | Confirmed only when |
 | --- | --- |
@@ -110,7 +110,7 @@ Some actions describe something the run cannot see today, and a rule that finds 
 - An app the store no longer lists, or a market it left, as described under the rules.
 - A keyword you paused, for every keyword action except retire a keyword that never ranks, which asks you to pause it.
 - A market whose listing AsoBeast could not read in this run, for the actions that advise listing text and for listing text problems. A market with no active keyword is not read at all, so listing advice for a paused keyword waits until the keyword is active again or you dismiss it.
-- A market whose App Store subtitle AsoBeast could not read in its newest capture, which the metadata page marks as not read. A text problem in its subtitle or keyword field waits, because those rules compare the field with the subtitle, and so does a keyword action whose keyword the subtitle could hold: adding a keyword no read field holds, and moving a keyword into the title or subtitle when neither holds it. Title and description problems, and a keyword a read field already holds, are judged as usual.
+- A market whose App Store subtitle AsoBeast could not read in its newest capture, which the metadata page marks as not read. A text problem in its subtitle or keyword field waits, because those rules compare the field with the subtitle, and so does a keyword action whose keyword the subtitle could hold: adding a keyword no read field holds, and moving a keyword into the title or subtitle when neither holds it. An audit action about the subtitle waits too, because the audit does not score a subtitle it could not read. Title and description problems, and a keyword a read field already holds, are judged as usual.
 - A rule that compares positions between days, while a change of the store's search lies inside its window, as described below.
 
 A search for which the store listed no apps is not counted as a fallen keyword by the two rank drop rules; visibility still counts it as not found. Both rank drop rules also wait for a second day. A fall opens an action only when the newest checked day shows it and one of the two checked days before it did too, with no recovery between them, so one bad check of the store never reads as a drop. While a fall after your latest change waits for its second day, an open action for an older change stays as it is. A day on which some keywords were not checked can confirm a fall while most of them were, but it never counts as a recovery.
