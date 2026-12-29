@@ -2,7 +2,7 @@ import type { ActionRule } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ActionContextApp } from './action-context';
 import { actionFingerprint, FingerprintInput } from './action-fingerprint';
-import { daysBetween } from './rules/drop-onset';
+import { daysBetween } from './rules/window';
 import { REGRESSION_MIN_VISIBILITY_DROP } from './rules/rank-investigate-drop';
 
 export const ANCHOR_MAX_DAYS = 42;
