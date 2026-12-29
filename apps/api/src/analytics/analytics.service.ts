@@ -105,6 +105,7 @@ interface CoverageListing extends ListingVerdicts {
   snapshot: {
     title: string;
     subtitle: string | null;
+    subtitleUnread: boolean;
     description: string;
   } | null;
   inKeywordField: KeywordFieldIndex;
@@ -148,6 +149,7 @@ export class AnalyticsService {
         select: {
           title: true,
           subtitle: true,
+          subtitleUnread: true,
           description: true,
           capturedAt: true,
         },
@@ -348,6 +350,7 @@ export class AnalyticsService {
     return {
       inTitle: phraseCount(fields.title),
       inSubtitle: phraseCount(fields.subtitle),
+      ...(snapshot?.subtitleUnread ? { subtitleUnread: true } : {}),
       inDescription: phraseCount(fields.description),
       uncoveredHighOpportunity: worthAdding
         .sort((a, b) => b.opportunity - a.opportunity)

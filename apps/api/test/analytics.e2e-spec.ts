@@ -1138,6 +1138,24 @@ describe('AnalyticsController (e2e)', () => {
     expect(summary.coverage.uncoveredHighOpportunity).toEqual([]);
   });
 
+  it('says when the subtitle was not read, and nothing when it was', async () => {
+    const id = await seed();
+    const coverageOf = async () =>
+      ((await api.get(`/apps/${id}/summary`).expect(200)).body as AppSummary)
+        .coverage;
+    expect(await coverageOf()).not.toHaveProperty('subtitleUnread');
+
+    await prisma.appSnapshot.updateMany({
+      where: { appId: id },
+      data: { subtitle: null, subtitleUnread: true },
+    });
+
+    expect(await coverageOf()).toMatchObject({
+      inSubtitle: 0,
+      subtitleUnread: true,
+    });
+  });
+
   const seedMidRun = async (): Promise<string> => {
     const created = await prisma.app.create({
       data: {

@@ -42,6 +42,7 @@ export interface UncoveredKeyword {
 export interface CoverageSummary {
   inTitle: number;
   inSubtitle: number;
+  subtitleUnread?: boolean;
   inDescription: number;
   uncoveredHighOpportunity: UncoveredKeyword[];
 }
