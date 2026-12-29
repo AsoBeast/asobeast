@@ -2,6 +2,7 @@ import { KEYWORD_TAG_MAX_LENGTH } from "@asobeast/shared";
 import type { Page } from "@playwright/test";
 import { expectFitsViewport, settleAnimations } from "./dialog.mts";
 import { APP_MANY_TAGS_ID } from "./fixtures.mts";
+import { openKeywordFilters } from "./keyword-controls.mts";
 import { expect, test } from "./session.mts";
 
 const KEYWORDS = `/apps/${APP_MANY_TAGS_ID}/keywords`;
@@ -145,3 +146,27 @@ test("many skipped keywords leave the picker inside a short window", async ({
   await expectFitsViewport(page, picker);
   await expect(field(page)).toBeInViewport({ ratio: 1 });
 });
+
+for (const viewport of [
+  { width: 720, height: 450 },
+  { width: 1024, height: 420 },
+]) {
+  test(`80 tags leave the tag filter inside a ${viewport.width}x${viewport.height} window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(KEYWORDS);
+    await openKeywordFilters(page);
+    await page.getByRole("button", { name: "Filter by tags" }).click();
+    const filter = page.getByRole("dialog", { name: "Filter by tags" });
+    await settleAnimations(filter);
+
+    await expectFitsViewport(page, filter);
+    const search = filter.getByRole("combobox", { name: "Search tags" });
+    await expect(search).toBeInViewport({ ratio: 1 });
+
+    await search.fill("theme 77");
+    await filter.getByRole("option", { name: /^theme 77/ }).click();
+    await expect(page).toHaveURL(/tag=theme(\+|%20)77/);
+  });
+}
