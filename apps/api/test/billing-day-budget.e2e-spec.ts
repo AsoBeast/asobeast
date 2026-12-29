@@ -1,7 +1,6 @@
 import './helpers/enable-billing';
 import './helpers/enable-stripe';
 import {
-  API_TOKEN_PREFIX,
   PLAN_LIMITS,
   SESSION_COOKIE,
   type ApiErrorEnvelope,
@@ -25,7 +24,7 @@ import { spendDayBudget, spendReadBudget } from './obliterate-queues';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUESTS_PER_DAY = PLAN_LIMITS.indie.apiRequestsPerDay as number;
 const READS_PER_MINUTE = PLAN_LIMITS.indie.apiRequestsPerMinute as number;
-const OWNER_TOKEN = `${API_TOKEN_PREFIX}${'dayowner'.padEnd(48, '3')}`;
+const OWNER_TOKEN = `asob_${'dayowner'.padEnd(48, '3')}`;
 const BILLING_READS = ['/auth/me', '/auth/plan', '/billing/catalog'];
 const BILLING_WRITES = [
   '/billing/checkout',

@@ -44,6 +44,7 @@ class FakeResponse extends EventEmitter {
   }
 }
 
+@SkipDayBudget()
 class Routes {
   @SkipDayBudget()
   billing(this: void): void {}
@@ -68,7 +69,7 @@ function contextFor(
       getResponse: () => res,
     }),
     getHandler: () => handler,
-    getClass: () => class Controller {},
+    getClass: () => Routes,
   } as unknown as ExecutionContext;
 }
 
