@@ -1,4 +1,8 @@
-import type { RankInvestigateUnexplainedDropEvidence } from '@asobeast/shared';
+import type {
+  RankInvestigateUnexplainedDropEvidence,
+  Store,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 import type { ActionAnchor } from '../action-anchors';
 import type { ActionContextApp } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
@@ -42,6 +46,7 @@ interface Scenario {
   runs: readonly number[];
   keywords?: readonly string[];
   onDay?: (app: ActionContextApp, dropDay: number) => ActionContextApp;
+  searchChangedOn?: number;
 }
 
 interface Run {
@@ -78,12 +83,24 @@ const appOn = (
     dropDay,
   );
 
+const searchChanges = (
+  { searchChangedOn }: Scenario,
+  dropDay: number,
+): ReadonlyMap<Store, readonly Date[]> =>
+  searchChangedOn === undefined || dropDay < searchChangedOn
+    ? new Map()
+    : new Map([
+        ['APP_STORE', [new Date(`${dateOf(searchChangedOn)}T01:00:00.000Z`)]],
+      ]);
+
 function follow(scenario: Scenario): Run[] {
   let anchor: ActionAnchor | null = null;
   let missed = false;
   return scenario.runs.map((dropDay) => {
     const now = new Date(`${dateOf(dropDay)}T03:00:00.000Z`);
-    const context = actionContext([appOn(scenario, dropDay, anchor)]);
+    const context = actionContext([appOn(scenario, dropDay, anchor)], {
+      searchRevisionChanges: searchChanges(scenario, dropDay),
+    });
     const [detection] = detectRankInvestigateUnexplainedDrop(context, now);
     const holds = [...heldKeywords(context, now).keys()].map(
       (key) => key.split(':')[2],
@@ -111,7 +128,318 @@ function follow(scenario: Scenario): Run[] {
 const daysFrom = (first: number, last: number): number[] =>
   Array.from({ length: last - first + 1 }, (_, index) => first + index);
 
+const statesOf = (runs: readonly Run[]) => runs.map(({ state }) => state);
+
+const statesAndCounts = (runs: readonly Run[]) =>
+  runs.map(({ state, fell }) => [state, fell]);
+
+const withKeywords = (
+  app: ActionContextApp,
+  change: (keywords: TrackedKeywordItem[]) => TrackedKeywordItem[],
+): ActionContextApp => ({
+  ...app,
+  trackedKeywords: change(app.trackedKeywords),
+  keywordsByCountry: new Map([['us', change(app.trackedKeywords)]]),
+});
+
+const paused =
+  (keywordIds: readonly string[], fromDay: number): Scenario['onDay'] =>
+  (app, dropDay) =>
+    dropDay < fromDay
+      ? app
+      : withKeywords(app, (keywords) =>
+          keywords.map((keyword) =>
+            keywordIds.includes(keyword.keywordId)
+              ? { ...keyword, active: false }
+              : keyword,
+          ),
+        );
+
+const removed =
+  (keywordIds: readonly string[], fromDay: number): Scenario['onDay'] =>
+  (app, dropDay) =>
+    dropDay < fromDay
+      ? app
+      : withKeywords(app, (keywords) =>
+          keywords.filter(({ keywordId }) => !keywordIds.includes(keywordId)),
+        );
+
+const backFrom =
+  (day: number, keywordIds: readonly string[]): PositionOn =>
+  (dropDay, keywordId) =>
+    dropDay >= day && keywordIds.includes(keywordId)
+      ? 7
+      : fellFor(60)(dropDay, keywordId);
+
 describe('an unexplained drop that lasts', () => {
+  describe('four keywords down while visibility barely moved', () => {
+    it('stays open, names the keywords and holds their advice for 14 days', () => {
+      const runs = follow({ positionOn: fellFor(60), runs: daysFrom(2, 18) });
+
+      expect(runs.slice(0, 15)).toEqual(
+        daysFrom(2, 16).map(() => ({
+          state: 'live',
+          fell: FALLEN.length,
+          since: dateOf(2),
+          holds: FALLEN,
+        })),
+      );
+      expect(statesOf(runs.slice(15))).toEqual(['silent', 'silent']);
+    });
+
+    it('stays open through a second run on the day it opened', () => {
+      expect(
+        statesOf(follow({ positionOn: fellFor(60), runs: [2, 2, 3, 4] })),
+      ).toEqual(['live', 'live', 'live', 'live']);
+    });
+
+    it('reads no recovery into days without any ranking check', () => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) =>
+          dropDay === 3 || dropDay === 4
+            ? undefined
+            : fellFor(60)(dropDay, keywordId),
+        runs: daysFrom(2, 6),
+      });
+
+      expect(statesAndCounts(runs)).toEqual(
+        daysFrom(2, 6).map(() => ['live', FALLEN.length]),
+      );
+    });
+
+    it('holds while only the fallen keywords go unchecked', () => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) =>
+          dropDay >= 3 && dropDay <= 6 && FALLEN.includes(keywordId)
+            ? undefined
+            : fellFor(60)(dropDay, keywordId),
+        runs: daysFrom(2, 8),
+      });
+
+      expect(statesOf(runs)).toEqual([
+        'live',
+        'live',
+        'live',
+        'held',
+        'held',
+        'live',
+        'live',
+      ]);
+    });
+
+    it('stays open while two keywords take turns around the threshold', () => {
+      const turns: PositionOn = (dropDay, keywordId) => {
+        if (dropDay < 3) return fellFor(60)(dropDay, keywordId);
+        if (keywordId === FALLEN[0]) return dropDay % 2 === 0 ? 20 : 11;
+        if (keywordId === FALLEN[1]) return dropDay % 2 === 0 ? 11 : 20;
+        return fellFor(60)(dropDay, keywordId);
+      };
+
+      expect(
+        statesOf(follow({ positionOn: turns, runs: daysFrom(2, 10) })),
+      ).toEqual(daysFrom(2, 10).map(() => 'live'));
+    });
+
+    it('lets a real recovery go', () => {
+      expect(
+        statesOf(
+          follow({ positionOn: backFrom(6, FALLEN), runs: daysFrom(2, 9) }),
+        ),
+      ).toEqual([
+        'live',
+        'live',
+        'live',
+        'live',
+        'silent',
+        'silent',
+        'silent',
+        'silent',
+      ]);
+    });
+
+    it.each([
+      { back: 1, after: ['live', 3] },
+      { back: 2, after: ['silent', null] },
+    ])('follows the keywords that are left once $back are back', (partial) => {
+      const runs = follow({
+        positionOn: backFrom(6, FALLEN.slice(0, partial.back)),
+        runs: daysFrom(5, 8),
+      });
+
+      expect(statesAndCounts(runs)).toEqual([
+        ['live', FALLEN.length],
+        partial.after,
+        partial.after,
+        partial.after,
+      ]);
+    });
+
+    it('names no keyword added after the fall', () => {
+      const added = ['kw_new_1', 'kw_new_2', 'kw_new_3'];
+      const runs = follow({
+        keywords: [...KEYWORDS, ...added],
+        positionOn: (dropDay, keywordId) =>
+          added.includes(keywordId)
+            ? dropDay < 4
+              ? undefined
+              : null
+            : fellFor(60)(dropDay, keywordId),
+        runs: daysFrom(2, 16),
+      });
+
+      expect(runs.map(({ state, holds }) => [state, holds])).toEqual(
+        daysFrom(2, 16).map(() => ['live', FALLEN]),
+      );
+    });
+
+    it('stays open in a volatile market', () => {
+      const runs = follow({
+        positionOn: fellFor(60),
+        runs: daysFrom(2, 8),
+        onDay: (app) => ({
+          ...app,
+          volatilityByKeyword: new Map(
+            KEYWORDS.map((keywordId) => [keywordId, 60]),
+          ),
+        }),
+      });
+
+      expect(statesAndCounts(runs)).toEqual(
+        daysFrom(2, 8).map(() => ['live', FALLEN.length]),
+      );
+    });
+
+    it('is held from the day the store changes its search', () => {
+      const runs = follow({
+        positionOn: fellFor(60),
+        runs: daysFrom(2, 8),
+        searchChangedOn: 5,
+      });
+
+      expect(statesOf(runs)).toEqual([
+        'live',
+        'live',
+        'live',
+        'held',
+        'held',
+        'held',
+        'held',
+      ]);
+    });
+  });
+
+  describe('a keyword that leaves while the others are down', () => {
+    const leaves = [
+      { how: 'paused', leave: paused },
+      { how: 'removed', leave: removed },
+    ];
+
+    it.each(leaves)('stays open with three left after one is $how', (row) => {
+      const runs = follow({
+        positionOn: fellFor(60),
+        runs: daysFrom(2, 10),
+        onDay: row.leave(FALLEN.slice(0, 1), 5),
+      });
+
+      expect(statesAndCounts(runs)).toEqual([
+        ['live', 4],
+        ['live', 4],
+        ['live', 4],
+        ...daysFrom(5, 10).map(() => ['live', 3]),
+      ]);
+    });
+
+    it.each(leaves)('waits with two left after two are $how', (row) => {
+      const runs = follow({
+        positionOn: fellFor(60),
+        runs: daysFrom(4, 10),
+        onDay: row.leave(FALLEN.slice(0, 2), 5),
+      });
+
+      expect(statesOf(runs)).toEqual([
+        'live',
+        ...daysFrom(5, 10).map(() => 'held'),
+      ]);
+    });
+
+    it.each(leaves)(
+      'lets the drop go once the others are back after two are $how',
+      (row) => {
+        const runs = follow({
+          positionOn: backFrom(7, FALLEN.slice(2)),
+          runs: daysFrom(5, 9),
+          onDay: row.leave(FALLEN.slice(0, 2), 6),
+        });
+
+        expect(statesOf(runs)).toEqual([
+          'live',
+          'held',
+          'silent',
+          'silent',
+          'silent',
+        ]);
+      },
+    );
+
+    it('judges the drop beside a keyword paused long before it', () => {
+      const onDay = paused(['kw_10'], -10);
+
+      expect(
+        statesOf(
+          follow({ positionOn: fellFor(60), runs: daysFrom(2, 16), onDay }),
+        ),
+      ).toEqual(daysFrom(2, 16).map(() => 'live'));
+      expect(
+        statesOf(
+          follow({
+            positionOn: backFrom(6, FALLEN),
+            runs: daysFrom(5, 7),
+            onDay,
+          }),
+        ),
+      ).toEqual(['live', 'silent', 'silent']);
+    });
+  });
+
+  it('keeps a larger drop that eases under 5 points while its keywords are down', () => {
+    const runs = follow({
+      positionOn: (dropDay, keywordId) =>
+        dropDay >= 1 && KEYWORDS.slice(0, 5).includes(keywordId)
+          ? dropDay < 6
+            ? 30
+            : 14
+          : 7,
+      runs: daysFrom(4, 12),
+    });
+
+    expect(statesAndCounts(runs)).toEqual(
+      daysFrom(4, 12).map(() => ['live', 5]),
+    );
+  });
+
+  it.each([
+    { beside: 'every keyword kept', onDay: undefined },
+    { beside: 'a keyword paused before it', onDay: paused(['kw_10'], -10) },
+  ])(
+    'holds a larger drop that other keywords make up for, with $beside',
+    ({ onDay }) => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) => {
+          if (dropDay < 1) return 7;
+          if (KEYWORDS.slice(0, 5).includes(keywordId)) return 30;
+          return dropDay < 8 ? 7 : 1;
+        },
+        runs: daysFrom(4, 10),
+        onDay,
+      });
+
+      expect(statesOf(runs)).toEqual([
+        ...daysFrom(4, 7).map(() => 'live'),
+        ...daysFrom(8, 10).map(() => 'held'),
+      ]);
+    },
+  );
+
   it('names the fallen keywords of a large drop after the first week', () => {
     const runs = follow({
       positionOn: fellFor(60, KEYWORDS.slice(0, 6), 60),

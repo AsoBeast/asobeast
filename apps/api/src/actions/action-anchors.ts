@@ -3,9 +3,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { ActionContextApp } from './action-context';
 import { actionFingerprint, FingerprintInput } from './action-fingerprint';
 import { daysBetween } from './rules/drop-onset';
+import { REGRESSION_MIN_VISIBILITY_DROP } from './rules/rank-investigate-drop';
 
 export const ANCHOR_MAX_DAYS = 42;
 export const RANK_ANCHOR_MAX_DAYS = 27;
+export const KEYWORD_ANCHOR_MAX_DAYS = 14;
 
 export const ANCHORED_RULES = [
   'rank.investigate_unexplained_drop',
@@ -36,6 +38,16 @@ function sinceOf(evidence: unknown): string | null {
   if (typeof evidence !== 'object' || evidence === null) return null;
   const since = (evidence as Record<string, unknown>).since;
   return typeof since === 'string' && DAY_PATTERN.test(since) ? since : null;
+}
+
+export function isSmallRankFall(evidence: unknown): boolean {
+  if (typeof evidence !== 'object' || evidence === null) return false;
+  const delta = (evidence as Record<string, unknown>).visibilityDelta;
+  return (
+    typeof delta === 'number' &&
+    delta > 0 &&
+    delta < REGRESSION_MIN_VISIBILITY_DROP
+  );
 }
 
 export const isAnchoredRule = (rule: string): rule is AnchoredRule =>
