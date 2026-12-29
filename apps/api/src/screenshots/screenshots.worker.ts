@@ -2,6 +2,7 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
+import { isFinalAttempt } from '../jobs/final-attempt';
 import { reportJobFailure } from '../jobs/job-failure';
 import { requireJobScope } from '../jobs/job-workspace';
 import { QUEUES, ReadScreenshotsPayload } from '../jobs/jobs.types';
@@ -24,7 +25,10 @@ export class ScreenshotsWorker extends WorkerHost {
 
   async process(job: Job<ReadScreenshotsPayload>): Promise<void> {
     await this.workspace.runScope(requireJobScope(job), () =>
-      this.reader.read(job.data.snapshotId),
+      this.reader.read(job.data.snapshotId, {
+        made: job.attemptsMade,
+        final: isFinalAttempt(job),
+      }),
     );
   }
 

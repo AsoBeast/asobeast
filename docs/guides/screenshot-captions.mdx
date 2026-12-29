@@ -52,7 +52,7 @@ The extra reads cost CPU on the `screenshots` queue only. They spend no store re
 | Could not read | The store no longer serves the image, it is not a readable image, or it could not be read within the time limit. The other screenshots are unaffected |
 | Not read | Reading is switched off, the store is Google Play, or no language pack applies to the storefront |
 
-A temporary problem, such as the image server being busy, is retried with growing delays and then recorded as could not read.
+A temporary problem, such as the image server being busy, is retried with growing delays and then recorded as could not read. The reader goes on with the other screenshots in the meantime. After three screenshots in one attempt that the server did not deliver, it leaves the rest for the next attempt, so an outage causes few requests. Every screenshot is asked for at least once.
 
 A fine pattern behind the text, such as carbon fibre or fabric, can make one of the two readings of an image take too long. The caption the other reading found is kept, and light text on such a pattern can be missed.
 
