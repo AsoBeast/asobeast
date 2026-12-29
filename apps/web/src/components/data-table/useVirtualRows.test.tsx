@@ -66,8 +66,8 @@ describe("useVirtualRows", () => {
 
     expect(window.length).toBeGreaterThan(0);
     expect(window.length).toBeLessThan(MANY / 4);
-    expect(html).toContain('data-index="0"');
+    expect(html).toMatch(/data-index="0"[^>]*>(?:(?!<\/tr>).*?)row-0/);
     expect(html).not.toContain(`data-index="${MANY - 1}"`);
-    expect(html).toContain("aria-hidden");
+    expect(html.match(/aria-hidden/g)).toHaveLength(1);
   });
 });

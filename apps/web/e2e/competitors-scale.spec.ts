@@ -65,8 +65,7 @@ test("the first screen of rows is in the HTML the server sends", async ({
   expect(caption).toBeGreaterThan(-1);
   const sheet = body.slice(caption, body.indexOf("</table>", caption));
   const indexed = (sheet.match(/aria-rowindex="\d+"/g) ?? []).length;
-  expect(indexed).toBeGreaterThan(0);
-  expect(indexed).toBeLessThan(MATRIX_ROW_COUNT / 4);
+  expect(indexed).toBe(27);
 });
 
 test("the header stays visible while the rows scroll", async ({ page }) => {

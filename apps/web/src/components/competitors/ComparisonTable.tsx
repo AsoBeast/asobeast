@@ -106,7 +106,7 @@ function MatrixSheet({
   return (
     <div className={SECTION_SHEET}>
       <Table
-        aria-rowcount={rows.length + (rows.length > 0 ? 2 : 1)}
+        aria-rowcount={rows.length + 2}
         containerRef={scrollRef}
         containerClassName={
           virtualize ? "max-h-[70svh] overflow-y-auto" : undefined
@@ -140,7 +140,7 @@ function MatrixSheet({
         </TableHeader>
         <TableBody>
           {rows.length === 0 ? (
-            <TableRow>
+            <TableRow aria-rowindex={2}>
               <TableCell colSpan={columnCount}>
                 <FilteredEmpty
                   title="No keywords match these filters"
