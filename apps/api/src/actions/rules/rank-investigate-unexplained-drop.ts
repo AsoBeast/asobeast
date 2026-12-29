@@ -21,6 +21,7 @@ import {
 } from './comparable-visibility';
 import { confirmedRankings } from './confirmed-checks';
 import { keywordsOnset } from './drop-onset';
+import { lastKnownRankings } from './filled-checks';
 import {
   fallenKeywords,
   FallenKeywords,
@@ -246,6 +247,13 @@ function remeasuredJudgement(
       withheld: false,
     });
   }
+  const lastKnown = comparableVisibility(
+    panel,
+    lastKnownRankings(days, days, panel, dates.recent),
+    dates.baseline,
+    dates.recent,
+  );
+  if (droppedBy(lastKnown)) return heldUnexplained(market);
   if (fallen.down || isSmallRankFall(anchor.evidence)) {
     return fallen.mayBeDown ? heldUnexplained(market) : null;
   }
@@ -288,16 +296,25 @@ function anchoredJudgement(
     return remeasuredJudgement(market, anchor);
   }
   const points = windowPoints(market);
-  const current = steadyVisibility(
-    anchoredPanel(market, anchor.since),
-    confirmedIn(market),
-    points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.date),
-  );
+  const recentDates = points
+    .slice(-UNEXPLAINED_RECENT_DAYS)
+    .map((point) => point.date);
+  const panel = anchoredPanel(market, anchor.since);
+  const days = confirmedIn(market);
+  const current = steadyVisibility(panel, days, recentDates);
   if (current === null) return heldUnexplained(market);
   const levels = { before, after: current.visibility };
   const fallen = fallenKeywords(market, anchor);
   if (!stillFell(levels, fallen)) {
-    return fallen.mayBeDown ? heldUnexplained(market) : null;
+    const lastKnown = steadyVisibility(
+      panel,
+      lastKnownRankings(days, days, panel, recentDates),
+      recentDates,
+    );
+    return fallen.mayBeDown ||
+      (lastKnown && droppedBy({ before, after: lastKnown.visibility }))
+      ? heldUnexplained(market)
+      : null;
   }
   return judgedDetection(market, {
     ...levels,
