@@ -17,6 +17,7 @@ export function MetadataFieldCard({
   value,
   limit,
   indexed,
+  unread = false,
   issues,
   className,
   children,
@@ -25,6 +26,7 @@ export function MetadataFieldCard({
   value: string;
   limit: number;
   indexed: boolean;
+  unread?: boolean;
   issues: LintIssue[];
   className?: string;
   children?: (text: string) => ReactNode;
@@ -34,6 +36,7 @@ export function MetadataFieldCard({
   const used = countChars(draft);
   const over = used > limit;
   const label = METADATA_FIELD_LABELS[field];
+  const count = `${used}/${limit}${over ? ` · ${used - limit} over` : ""}`;
 
   return (
     <div
@@ -55,7 +58,7 @@ export function MetadataFieldCard({
             over ? "text-signal-down" : "text-faint-foreground",
           )}
         >
-          {`${used}/${limit}${over ? ` · ${used - limit} over` : ""}`}
+          {unread && used === 0 ? "Not read" : count}
         </span>
       </div>
 

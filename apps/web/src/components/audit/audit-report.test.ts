@@ -57,6 +57,37 @@ describe("auditMarkdown", () => {
     );
   });
 
+  it("says why a factor that waits for no one has no score", () => {
+    const detail = "The subtitle could not be read.";
+    const factors: AppAuditResult["factors"] = [
+      {
+        id: "subtitle",
+        label: "Subtitle",
+        weight: 15,
+        score: null,
+        needsInput: true,
+        availability: "awaiting-input",
+        checks: [
+          {
+            id: "subtitle-read",
+            label: "Subtitle",
+            kind: "auto",
+            status: "unanswered",
+            score: null,
+            detail,
+          },
+        ],
+      },
+    ];
+
+    const row = auditMarkdown({ ...APP_AUDIT_EXAMPLE, factors }, APP)
+      .split("\n")
+      .find((line) => line.startsWith("| Subtitle |"));
+
+    expect(row).toContain(detail);
+    expect(row).not.toContain("/10");
+  });
+
   it("renders the score card, the three horizons, benchmarks and limitations", () => {
     const report = auditMarkdown(APP_AUDIT_EXAMPLE, APP);
 

@@ -48,7 +48,9 @@ const withUnreadSubtitle = (
 ): MetadataAuditResult => ({
   ...audit,
   fields: audit.fields.map((field) =>
-    field.field === "subtitle" ? { ...field, value: null, chars: 0 } : field,
+    field.field === "subtitle"
+      ? { ...field, value: null, chars: 0, unread: true }
+      : field,
   ),
   coverage: audit.coverage.map((row) => {
     const fields = row.fields.map((status) =>

@@ -68,8 +68,13 @@ export const keepsEventFacts = (row: StoredStatus): boolean =>
   (row.status === 'DONE' || waits(row)) &&
   (EVENT_FACT_RULES as readonly string[]).includes(row.rule);
 
-const doneLint = (row: StoredStatus): boolean =>
-  row.status === 'DONE' && row.rule === 'metadata.fix_lint';
+const DONE_EVIDENCE_RULES: ReadonlySet<string> = new Set([
+  'metadata.fix_lint',
+  'audit.fix_factor',
+]);
+
+const confirmsFromEvidence = (row: StoredStatus): boolean =>
+  row.status === 'DONE' && DONE_EVIDENCE_RULES.has(row.rule);
 
 export const readsStoredEvidence = (row: StoredStatus): boolean =>
-  waits(row) || keepsEventFacts(row) || doneLint(row);
+  waits(row) || keepsEventFacts(row) || confirmsFromEvidence(row);

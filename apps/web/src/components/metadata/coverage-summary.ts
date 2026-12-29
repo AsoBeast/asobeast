@@ -13,7 +13,7 @@ export const FIELD_ORDER: MetadataField[] = [
 
 export interface FieldCoverage {
   field: MetadataField;
-  covered: number;
+  covered: number | null;
 }
 
 export function presentFields(
@@ -28,12 +28,16 @@ export function presentFields(
 export function coverageByField(
   rows: readonly KeywordCoverageRow[],
 ): FieldCoverage[] {
-  return presentFields(rows).map((field) => ({
-    field,
-    covered: rows.filter((row) =>
-      row.fields.some((entry) => entry.field === field && entry.covered),
-    ).length,
-  }));
+  return presentFields(rows).map((field) => {
+    const entries = rows.map((row) =>
+      row.fields.filter((entry) => entry.field === field),
+    );
+    const covered = entries.filter((found) =>
+      found.some((entry) => entry.covered),
+    ).length;
+    const unread = entries.flat().some((entry) => entry.unread === true);
+    return { field, covered: covered === 0 && unread ? null : covered };
+  });
 }
 
 export function screenshotTextCovered(

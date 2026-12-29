@@ -80,6 +80,25 @@ describe('runDetectors across a store search change', () => {
   });
 });
 
+describe('runDetectors on an audit scored before the subtitle went unread', () => {
+  const weak = (factorId: string) => {
+    const detection = detectedAction('audit.fix_factor');
+    return {
+      ...detection,
+      evidence: { ...detection.evidence, rule: 'audit.fix_factor', factorId },
+    } as DetectedAction;
+  };
+  const withheld = (factorId: string, subtitleUnread: boolean) =>
+    run(actionContext([contextApp({ subtitleUnread })]), weak(factorId))
+      .withheld;
+
+  it('holds the subtitle factor and no other', () => {
+    expect(withheld('subtitle', true)).toBe(true);
+    expect(withheld('subtitle', false)).toBeUndefined();
+    expect(withheld('title', true)).toBeUndefined();
+  });
+});
+
 const RULE: ActionRule = 'keyword.add_uncovered';
 
 const scored = (overrides: Partial<DetectedAction> = {}) =>

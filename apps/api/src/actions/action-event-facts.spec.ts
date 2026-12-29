@@ -1,4 +1,8 @@
-import { eventFactsOf, NO_EVENT_FACTS } from './action-event-facts';
+import {
+  eventFactsOf,
+  NO_EVENT_FACTS,
+  readsStoredEvidence,
+} from './action-event-facts';
 
 describe('eventFactsOf', () => {
   it('reads the competitor of an overtake action', () => {
@@ -52,5 +56,16 @@ describe('eventFactsOf', () => {
     ['a number', { competitorAppId: 7 }],
   ])('reads no facts from %s', (_name, evidence) => {
     expect(eventFactsOf(evidence)).toEqual(NO_EVENT_FACTS);
+  });
+});
+
+describe('readsStoredEvidence', () => {
+  it.each([
+    ['audit.fix_factor', 'DONE', true],
+    ['metadata.fix_lint', 'DONE', true],
+    ['listing.ship_update', 'DONE', false],
+    ['audit.fix_factor', 'RESOLVED', false],
+  ])('reads a %s row that is %s: %s', (rule, status, reads) => {
+    expect(readsStoredEvidence({ id: 'a1', rule, status })).toBe(reads);
   });
 });
