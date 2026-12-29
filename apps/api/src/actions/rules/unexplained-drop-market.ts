@@ -12,7 +12,6 @@ import {
 } from './comparable-visibility';
 import { confirmedRankings } from './confirmed-checks';
 import {
-  daysBetween,
   dropConfirmed,
   dropOnsetSpan,
   keywordsFallConfirmed,
@@ -31,7 +30,7 @@ import {
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
-import { dateDaysAgo, windowStart, withinWindow } from './window';
+import { dateDaysAgo, daysBetween, windowStart, withinWindow } from './window';
 
 export const UNEXPLAINED_WINDOW_DAYS = 14;
 export const UNEXPLAINED_RECENT_DAYS = 3;

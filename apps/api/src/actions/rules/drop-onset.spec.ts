@@ -1,5 +1,4 @@
 import {
-  daysBetween,
   dropConfirmed,
   dropOnset,
   dropOnsetSpan,
@@ -372,11 +371,5 @@ describe('keywordsFallConfirmed', () => {
     expect(confirmedWith(3)).toBe(false);
     expect(confirmedWith(4)).toBe(false);
     expect(confirmedWith(5)).toBe(true);
-  });
-});
-
-describe('daysBetween', () => {
-  it('counts calendar days between two dates', () => {
-    expect(daysBetween('2026-07-18', '2026-07-28')).toBe(10);
   });
 });

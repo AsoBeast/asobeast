@@ -20,7 +20,7 @@ import {
   VisibilityComparison,
 } from './comparable-visibility';
 import { confirmedRankings } from './confirmed-checks';
-import { daysBetween, keywordsOnset } from './drop-onset';
+import { keywordsOnset } from './drop-onset';
 import {
   fallenKeywords,
   FallenKeywords,
@@ -54,7 +54,7 @@ import {
   UNEXPLAINED_WINDOW_DAYS,
   visibilityShift,
 } from './unexplained-drop-market';
-import { dateBefore, dateDaysAgo, withinWindow } from './window';
+import { dateBefore, dateDaysAgo, daysBetween, withinWindow } from './window';
 
 export {
   UNEXPLAINED_BASELINE_FROM_DAYS,

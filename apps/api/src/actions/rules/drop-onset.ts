@@ -25,12 +25,6 @@ export interface KeywordsOnsetInput {
   minKeywords: number;
 }
 
-export const daysBetween = (from: string, to: string): number =>
-  Math.round(
-    (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) /
-      86_400_000,
-  );
-
 export const DROP_CONFIRMING_DAYS = 2;
 export const DROP_CONFIRMING_WINDOW = 3;
 

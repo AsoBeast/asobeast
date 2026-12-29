@@ -21,7 +21,6 @@ import { confirmedRankings } from './confirmed-checks';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { searchChangedSince } from '../search-change-window';
 import {
-  daysBetween,
   dropConfirmed,
   dropOnset,
   keywordsFallConfirmed,
@@ -29,7 +28,7 @@ import {
 } from './drop-onset';
 import { droppedSince, FallChecks } from './dropped-keywords';
 import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
-import { dateBefore, windowStart } from './window';
+import { dateBefore, daysBetween, windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 27;
 export { REGRESSION_INDEXED_FIELDS };
