@@ -1,23 +1,17 @@
-import type {
-  RankInvestigateUnexplainedDropEvidence,
-  Store,
-  TrackedKeywordItem,
-} from '@asobeast/shared';
+import type { RankInvestigateUnexplainedDropEvidence } from '@asobeast/shared';
 import type { ActionAnchor } from '../action-anchors';
-import type { ActionChangeEvent, ActionContextApp } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
-import { heldKeywords } from './held-keywords';
-import { detectRankInvestigateUnexplainedDrop } from './rank-investigate-unexplained-drop';
 import {
-  actionContext,
-  contextApp,
-  rankedSeries,
-} from './rule-context.fixture';
-
-const FALL_DAY = Date.UTC(2026, 6, 1);
-const HISTORY_DAYS = 34;
-const KEYWORDS = Array.from({ length: 10 }, (_, index) => `kw_${index + 1}`);
-const FALLEN = KEYWORDS.slice(0, 4);
+  dateOf,
+  daysFrom,
+  KEYWORDS,
+  paused,
+  PositionOn,
+  removed,
+  runOn,
+  Scenario,
+  titleChangedOn,
+} from './rank-drop-replay.fixture';
 
 const SUBJECT = {
   rule: 'rank.investigate_unexplained_drop' as const,
@@ -28,26 +22,12 @@ const SUBJECT = {
   discriminator: null,
 };
 
-type PositionOn = (
-  dropDay: number,
-  keywordId: string,
-) => number | null | undefined;
-
-const dateOf = (dropDay: number): string =>
-  new Date(FALL_DAY + (dropDay - 1) * 86_400_000).toISOString().slice(0, 10);
+const FALLEN = KEYWORDS.slice(0, 4);
 
 const fellFor =
   (days: number, fallen: readonly string[] = FALLEN, to = 20): PositionOn =>
   (dropDay, keywordId) =>
     dropDay >= 1 && dropDay <= days && fallen.includes(keywordId) ? to : 7;
-
-interface Scenario {
-  positionOn: PositionOn;
-  runs: readonly number[];
-  keywords?: readonly string[];
-  onDay?: (app: ActionContextApp, dropDay: number) => ActionContextApp;
-  searchChangedOn?: number;
-}
 
 interface Run {
   state: 'live' | 'held' | 'silent';
@@ -56,55 +36,17 @@ interface Run {
   holds: string[];
 }
 
-const appOn = (
-  { positionOn, keywords = KEYWORDS, onDay = (app) => app }: Scenario,
-  dropDay: number,
-  anchor: ActionAnchor | null,
-): ActionContextApp =>
-  onDay(
-    contextApp({
-      ...rankedSeries(
-        'us',
-        Object.fromEntries(
-          keywords.map((keywordId) => [
-            keywordId,
-            Array.from({ length: HISTORY_DAYS + 1 }, (_, index) =>
-              positionOn(dropDay - HISTORY_DAYS + index, keywordId),
-            ),
-          ]),
-        ),
-        dateOf(dropDay - HISTORY_DAYS),
-      ),
-      anchors:
-        anchor === null
-          ? new Map()
-          : new Map([[actionFingerprint(SUBJECT), anchor]]),
-    }),
-    dropDay,
-  );
-
-const searchChanges = (
-  { searchChangedOn }: Scenario,
-  dropDay: number,
-): ReadonlyMap<Store, readonly Date[]> =>
-  searchChangedOn === undefined || dropDay < searchChangedOn
-    ? new Map()
-    : new Map([
-        ['APP_STORE', [new Date(`${dateOf(searchChangedOn)}T01:00:00.000Z`)]],
-      ]);
-
 function follow(scenario: Scenario): Run[] {
   let anchor: ActionAnchor | null = null;
   let missed = false;
   return scenario.runs.map((dropDay) => {
-    const now = new Date(`${dateOf(dropDay)}T03:00:00.000Z`);
-    const context = actionContext([appOn(scenario, dropDay, anchor)], {
-      searchRevisionChanges: searchChanges(scenario, dropDay),
-    });
-    const [detection] = detectRankInvestigateUnexplainedDrop(context, now);
-    const holds = [...heldKeywords(context, now).keys()].map(
-      (key) => key.split(':')[2],
+    const anchors = new Map(
+      anchor === null ? [] : [[actionFingerprint(SUBJECT), anchor]],
     );
+    const {
+      unexplained: [detection],
+      holds,
+    } = runOn(scenario, dropDay, anchors);
     if (detection === undefined) {
       if (missed) anchor = null;
       missed = true;
@@ -125,50 +67,10 @@ function follow(scenario: Scenario): Run[] {
   });
 }
 
-const titleChangedOn = (dropDay: number): ActionChangeEvent => ({
-  field: 'title',
-  capturedAt: new Date(`${dateOf(dropDay)}T01:00:00.000Z`),
-  country: 'us',
-});
-
-const daysFrom = (first: number, last: number): number[] =>
-  Array.from({ length: last - first + 1 }, (_, index) => first + index);
-
 const statesOf = (runs: readonly Run[]) => runs.map(({ state }) => state);
 
 const statesAndCounts = (runs: readonly Run[]) =>
   runs.map(({ state, fell }) => [state, fell]);
-
-const withKeywords = (
-  app: ActionContextApp,
-  change: (keywords: TrackedKeywordItem[]) => TrackedKeywordItem[],
-): ActionContextApp => ({
-  ...app,
-  trackedKeywords: change(app.trackedKeywords),
-  keywordsByCountry: new Map([['us', change(app.trackedKeywords)]]),
-});
-
-const paused =
-  (keywordIds: readonly string[], fromDay: number): Scenario['onDay'] =>
-  (app, dropDay) =>
-    dropDay < fromDay
-      ? app
-      : withKeywords(app, (keywords) =>
-          keywords.map((keyword) =>
-            keywordIds.includes(keyword.keywordId)
-              ? { ...keyword, active: false }
-              : keyword,
-          ),
-        );
-
-const removed =
-  (keywordIds: readonly string[], fromDay: number): Scenario['onDay'] =>
-  (app, dropDay) =>
-    dropDay < fromDay
-      ? app
-      : withKeywords(app, (keywords) =>
-          keywords.filter(({ keywordId }) => !keywordIds.includes(keywordId)),
-        );
 
 const backFrom =
   (day: number, keywordIds: readonly string[]): PositionOn =>
