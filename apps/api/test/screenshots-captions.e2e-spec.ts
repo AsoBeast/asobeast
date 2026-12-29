@@ -8,6 +8,7 @@ import { AppDetail, ChangeEventItem, ChangeTimeline } from '@asobeast/shared';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
+import { READ_SCREENSHOTS_JOB_OPTIONS } from '../src/jobs/job-options';
 import { QUEUES } from '../src/jobs/jobs.types';
 import { CaptionChangeRecorder } from '../src/screenshots/caption-change-recorder';
 import { OCR_ENGINE } from '../src/screenshots/ocr-engine';
@@ -27,6 +28,7 @@ import {
   greyPassEngine,
   lines,
   readsFinished,
+  retriesFinished,
   solidPng,
 } from './helpers/screenshot-reading';
 import { testDb } from './helpers/test-db';
@@ -42,7 +44,7 @@ describe('Caption changes (e2e)', () => {
   let prisma: PrismaClient;
   let api: Awaited<ReturnType<typeof ownerAgent>>;
   const registry = new FakeScreenshotRegistry();
-  const read = jest.fn();
+  const read = jest.fn<Promise<Buffer>, [string]>();
   const engineRead = jest.fn();
 
   beforeAll(async () => {
@@ -212,6 +214,48 @@ describe('Caption changes (e2e)', () => {
       'read',
     ]);
     await expect(events(appId, 'screenshotCaptions')).resolves.toEqual([]);
+  });
+
+  it('records the caption change beside a screenshot the cdn never delivers', async () => {
+    registry.screenshots = [appleShot(1), appleShot(2), appleShot(3)];
+    engineRead
+      .mockResolvedValueOnce(lines('Track habits'))
+      .mockResolvedValueOnce(lines('Plan your week'))
+      .mockResolvedValueOnce(lines('Sleep better'));
+    const appId = await importAndRead();
+    registry.screenshots = [appleShot(1), appleShot(8), appleShot(9)];
+    const png = await solidPng();
+    read.mockImplementation((url: string) =>
+      url === appleShot(8)
+        ? Promise.reject(
+            new ScreenshotFetchError('the image request answered 503', true),
+          )
+        : Promise.resolve(png),
+    );
+    engineRead.mockResolvedValueOnce(lines('Wake up rested'));
+
+    await api.post(`/apps/${appId}/refresh`).expect(200);
+    const latest = await prisma.appSnapshot.findFirstOrThrow({
+      where: { appId },
+      orderBy: { capturedAt: 'desc' },
+    });
+    await retriesFinished(app, latest.id);
+
+    const rows = await prisma.snapshotScreenshot.findMany({
+      where: { snapshotId: latest.id },
+      orderBy: { position: 'asc' },
+    });
+    expect(rows.map((row) => row.status)).toEqual(['read', 'failed', 'read']);
+    expect(
+      read.mock.calls.filter(([url]) => url === appleShot(8)),
+    ).toHaveLength(READ_SCREENSHOTS_JOB_OPTIONS.attempts);
+    const captions = await events(appId, 'screenshotCaptions');
+    expect(captions).toHaveLength(1);
+    expect(captions[0]).toMatchObject({
+      before: 'Track habits | Sleep better',
+      after: 'Track habits | Wake up rested',
+      detail: { added: ['Wake up rested'], removed: ['Sleep better'] },
+    });
   });
 
   it('records the change of a later snapshot when the earlier one settles last', async () => {

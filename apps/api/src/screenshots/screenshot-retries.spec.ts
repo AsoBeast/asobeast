@@ -44,6 +44,8 @@ const CAPTURED: Record<string, Date> = {
 const busy = () => new ScreenshotFetchError('answered 503', true);
 const gone = () => new ScreenshotFetchError('answered 404', false);
 
+const captionOf = (image: string) => `${image} ${image} ${image}`;
+
 const countOf = (requests: string[], image: string) =>
   requests.filter((each) => each === image).length;
 
@@ -59,6 +61,16 @@ const row = (snapshotId: string, position: number, image: string): Row => ({
 
 const listing = (snapshotId: string, images: string[]) =>
   images.map((image, index) => row(snapshotId, index + 1, image));
+
+const readRow = (snapshotId: string, position: number, image: string): Row => ({
+  ...row(snapshotId, position, image),
+  status: 'read',
+  caption: captionOf(image),
+  recipe: 'ocr2:eng',
+});
+
+const readListing = (snapshotId: string, images: string[]) =>
+  images.map((image, index) => readRow(snapshotId, index + 1, image));
 
 const build = (
   rows: Row[],
@@ -156,7 +168,7 @@ const build = (
     read: (image: Buffer) =>
       Promise.resolve([
         {
-          text: `Caption ${image.toString()}`,
+          text: captionOf(image.toString()),
           confidence: 96,
           left: 0,
           top: 198,
@@ -336,5 +348,26 @@ describe('a screenshot the image server cannot deliver', () => {
 
     expect(statuses('snap_2')).toEqual(['read', 'read', 'read']);
     expect(countOf(requests, 'twin')).toBe(3);
+  });
+
+  it('keeps the caption changes of the others', async () => {
+    const { run, recordCaptionChange } = build(
+      [
+        ...readListing('snap_1', ['a', 'b', 'c', 'd', 'e']),
+        ...listing('snap_2', ['a2', 'b', 'broken', 'd', 'e2']),
+      ],
+      (image) => (image === 'broken' ? busy() : null),
+    );
+
+    await run('snap_2');
+
+    expect(recordCaptionChange).toHaveBeenCalledTimes(1);
+    expect(recordCaptionChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        since: CAPTURED.snap_2,
+        added: [captionOf('a2'), captionOf('e2')],
+        removed: [captionOf('a'), captionOf('e')],
+      }),
+    );
   });
 });

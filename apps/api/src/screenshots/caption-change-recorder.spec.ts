@@ -12,10 +12,14 @@ const snapshot = {
 };
 
 const row = (status: string, caption: string | null, recipe = 'ocr2:eng') => ({
+  assetKey: caption ?? status,
   status,
   caption,
   recipe,
 });
+
+const listed = (rows: unknown[] = []) =>
+  rows.map((each, index) => ({ position: index + 1, ...(each as object) }));
 
 const NEXT_CAPTURED = new Date('2026-10-08T03:00:00.000Z');
 
@@ -27,9 +31,9 @@ const build = (options: {
   nextSnapshot?: { id: string; capturedAt: Date } | null;
 }) => {
   const rowsOf: Record<string, unknown[]> = {
-    snap_1: options.previous ?? [],
-    snap_2: options.current ?? [],
-    snap_3: options.next ?? [],
+    snap_1: listed(options.previous),
+    snap_2: listed(options.current),
+    snap_3: listed(options.next),
   };
   const findMany = jest.fn(({ where }: { where: { snapshotId: string } }) =>
     Promise.resolve(rowsOf[where.snapshotId] ?? []),
@@ -142,7 +146,26 @@ describe('CaptionChangeRecorder.record', () => {
     },
   );
 
-  it('records nothing when a screenshot of the earlier snapshot failed to read', async () => {
+  it('records the change beside a screenshot that failed to read', async () => {
+    const { recorder, recordCaptionChange } = build({
+      previous: [row('read', 'Plan your week'), row('read', 'Keep this')],
+      current: [row('read', 'Plan your day'), row('failed', null)],
+    });
+
+    await recorder.record(snapshot);
+
+    expect(recordCaptionChange).toHaveBeenCalledWith({
+      appId: 'app_1',
+      listing: HOME,
+      since: CAPTURED,
+      before: ['Plan your week'],
+      after: ['Plan your day'],
+      added: ['Plan your day'],
+      removed: ['Plan your week'],
+    });
+  });
+
+  it('records nothing when a screenshot failed to read and the earlier snapshot lists more', async () => {
     const { recorder, recordCaptionChange } = build({
       previous: [row('read', 'a'), row('failed', null)],
       current: [row('read', 'b')],
