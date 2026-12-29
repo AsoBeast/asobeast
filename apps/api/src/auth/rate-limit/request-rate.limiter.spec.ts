@@ -126,16 +126,27 @@ describe('RequestRateLimiter', () => {
     expect(keysOf(':day:')).toHaveLength(0);
   });
 
-  it('refuses by the day when the minute cannot be given back', async () => {
-    incrby.mockImplementation((key) =>
-      Promise.resolve(key.includes(':day:') ? INDIE_DAY + 1 : 7),
-    );
-    decr.mockRejectedValue(new Error('connection is closed'));
+  it.each([
+    ['is out of reach', new Error('connection is closed')],
+    [
+      'answers with an error',
+      new RedisReplyError('MISCONF Redis cannot save to disk'),
+    ],
+  ])(
+    'refuses by the day when Redis %s as the minute is given back',
+    async (_case, failure) => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      incrby.mockImplementation((key) =>
+        Promise.resolve(key.includes(':day:') ? INDIE_DAY + 1 : 7),
+      );
+      decr.mockRejectedValue(failure);
 
-    await expect(limiter.consume(metered, 'read', NOW)).rejects.toMatchObject({
-      detail: { window: 'day' },
-    });
-  });
+      await expect(limiter.consume(metered, 'read', NOW)).rejects.toMatchObject(
+        { detail: { window: 'day' } },
+      );
+      warn.mockRestore();
+    },
+  );
 
   it('holds writes to the tighter budget the same reads pass', async () => {
     incrby.mockResolvedValue(INDIE_WRITES + 1);

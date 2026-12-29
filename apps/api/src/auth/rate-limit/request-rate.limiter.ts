@@ -59,6 +59,8 @@ export interface RateScope {
   limits: PlanLimits;
 }
 
+const PARALLEL_SLOT = 'a parallel request slot';
+
 function keyOf(scope: RateScope, rule: RateRule, now: Date): string {
   return windowKey(
     'rate',
@@ -161,10 +163,10 @@ export class RequestRateLimiter {
   ): Promise<void> {
     for (const { rule } of usage) {
       const key = keyOf(scope, rule, now);
-      await this.redis.runOpen(async (client) => {
+      await this.tryUpdate('a rate limit unit', async (client) => {
         await client.decr(key);
         await client.expire(key, rule.windowSeconds);
-      }, undefined);
+      });
     }
   }
 
@@ -215,7 +217,7 @@ export class RequestRateLimiter {
 
   private leaseOf(key: string, member: string): RateRelease {
     const renewal = setInterval(() => {
-      void this.updateSlot((client) =>
+      void this.tryUpdate(PARALLEL_SLOT, (client) =>
         client.eval(RENEW_SLOT, 1, key, member, Date.now(), CONCURRENCY_TTL_MS),
       );
     }, CONCURRENCY_RENEWAL_MS);
@@ -228,16 +230,17 @@ export class RequestRateLimiter {
   }
 
   private giveBack(key: string, member: string): Promise<void> {
-    return this.updateSlot((client) => client.zrem(key, member));
+    return this.tryUpdate(PARALLEL_SLOT, (client) => client.zrem(key, member));
   }
 
-  private async updateSlot(
+  private async tryUpdate(
+    subject: string,
     update: (client: Redis) => Promise<unknown>,
   ): Promise<void> {
     try {
       await this.redis.runOpen(update, null);
     } catch (error) {
-      this.logger.warn('a parallel request slot could not be updated', error);
+      this.logger.warn(`${subject} could not be updated`, error);
     }
   }
 
