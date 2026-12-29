@@ -57,7 +57,7 @@ The competitors tab has six sections: the add form together with the competitors
 
 ## See how you compare
 
-**How you compare** lists your app and every competitor by visibility, highest first, each with its store rating and a bar the length of its visibility. Visibility is computed over the keywords you track, from the latest check of each, so it compares the apps on your keyword set and not on theirs. **Listing text** switches the panel to each app's title and subtitle from its latest snapshot, with the characters used against the store's limit. Google Play has no subtitle, so a Play app lists the title alone.
+**How you compare** lists your app and every competitor by visibility, highest first, each with its store rating and a bar the length of its visibility. Visibility is computed over the keywords you track, from the latest check of each, so it compares the apps on your keyword set and not on theirs. **Listing text** switches the panel to each app's title and subtitle from its latest snapshot, with the characters used against the store's limit. A subtitle the store page did not give reads **Not read** without a count. Google Play has no subtitle, so a Play app lists the title alone.
 
 ## See which pages recommend your app
 
@@ -150,7 +150,9 @@ A word that matches only when accents are ignored, such as `guidees` for `guidé
 
 **Not read** names the localizations the market searches whose listing has not been captured for that app. For a competitor only the native localizations of an English default storefront are captured, so the others stay unread rather than guessed. When the keyword's market has no stored listing of an app, the panel reads its home listing and says so.
 
-A competitor that ranks above you carries one note, from the first rule that applies:
+A subtitle field that reads **Not read** is one the store page did not give, so it is unknown and not empty. The panel then leaves out every note and word list that subtitle could change.
+
+A competitor that ranks above you carries one note, from the first rule that applies, unless a subtitle that was not read leaves nothing certain to say:
 
 | Note | When it applies | What it suggests |
 | --- | --- | --- |

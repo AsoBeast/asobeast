@@ -106,14 +106,14 @@ describe('insightFor', () => {
 
   it('placement does not fire on equal strength', () => {
     expect(
-      insight({ placement: 'subtitle' }, { placement: 'subtitle' }).rule,
+      insight({ placement: 'subtitle' }, { placement: 'subtitle' })?.rule,
     ).toBe('similar');
     expect(
       insight(
         { placement: 'shortDescription' },
         { placement: 'subtitle' },
         Store.GOOGLE_PLAY,
-      ).rule,
+      )?.rule,
     ).toBe('similar');
   });
 
@@ -199,12 +199,85 @@ describe('insightFor', () => {
     ).toEqual({ rule: 'similar' });
   });
 
+  describe('while a subtitle was not read', () => {
+    const unread = (keyword = 'habit tracker', title = '') => ({
+      listings: [
+        judgeListing('en-US', 'default', [
+          judgeField(
+            { field: 'title', value: title },
+            keyword,
+            keywordWords(keyword),
+            true,
+          ),
+          judgeField(
+            { field: 'subtitle', value: '', unread: true },
+            keyword,
+            keywordWords(keyword),
+            true,
+          ),
+        ]),
+      ],
+    });
+
+    it.each(['title', 'subtitle', 'keywordField'] as const)(
+      'never compares their %s with a placement of yours it could change',
+      (placement) => {
+        expect(insight({ placement }, unread())).toBeNull();
+      },
+    );
+
+    it('still compares a title with a subtitle you hold elsewhere', () => {
+      expect(
+        insight({ placement: 'title' }, { placement: 'subtitle', ...unread() })
+          ?.rule,
+      ).toBe('placement');
+    });
+
+    it('still compares the placement of a competitor it read in part', () => {
+      expect(
+        insight({ placement: 'keywordField', ...unread() }, {})?.rule,
+      ).toBe('placement');
+    });
+
+    it('never calls the spelling yours when the subtitle could hold it', () => {
+      const keyword = 'visites guidees';
+      expect(
+        insight(
+          {
+            placement: 'partial',
+            listings: [listingOf(keyword, [['title', 'Guidees']])],
+          },
+          { placement: 'partial', ...unread(keyword, 'Guidées') },
+          Store.APP_STORE,
+          keywordWords(keyword),
+        ),
+      ).toEqual({ rule: 'hidden' });
+    });
+
+    it('keeps the ratings note', () => {
+      expect(
+        insight(ratedBy(5000), { ...ratedBy(10), ...unread() })?.rule,
+      ).toBe('ratings');
+    });
+
+    it('calls the words hidden only when every field of theirs was read', () => {
+      expect(insight({}, unread())).toEqual({ rule: 'hidden' });
+      expect(insight(unread())).toBeNull();
+    });
+
+    it('calls neither side similar while one could change', () => {
+      const split = { placement: 'split' as const };
+      expect(insight(split, { ...split, ...unread() })).toBeNull();
+      expect(insight({ ...split, ...unread() }, split)).toBeNull();
+    });
+  });
+
   it('rules apply in order', () => {
     expect(
       insight(
         { placement: 'title', ...ratedBy(5000) },
         { placement: 'subtitle', ...ratedBy(10) },
-      ).rule,
+      )?.rule,
     ).toBe('placement');
   });
 });
@@ -273,6 +346,26 @@ describe('standingOf', () => {
     );
     expect(standing.missingWords).toEqual(['tracker']);
     expect(standing.foldedWords).toEqual([]);
+  });
+
+  it('lists no missing or folded word while a field was not read', () => {
+    const keyword = 'visites guidees';
+    const fields = (
+      [
+        { field: 'title', value: 'Guidées' },
+        { field: 'subtitle', value: '', unread: true },
+      ] as const
+    ).map((surface) =>
+      judgeField(surface, keyword, keywordWords(keyword), true),
+    );
+
+    expect(
+      standingOf(
+        [you({ listings: [judgeListing('fr-FR', 'default', fields)] })],
+        keywordWords(keyword),
+        null,
+      ),
+    ).toMatchObject({ missingWords: [], foldedWords: [] });
   });
 
   it('lists the words you hold only with accents ignored', () => {

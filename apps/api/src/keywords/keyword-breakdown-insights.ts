@@ -4,6 +4,7 @@ import type {
   KeywordBreakdownChange,
   KeywordBreakdownInsight,
   KeywordBreakdownStanding,
+  KeywordWordMatch,
 } from '@asobeast/shared';
 import { PLACEMENT_STRENGTH, wordMatches } from './keyword-breakdown-fields';
 
@@ -13,6 +14,13 @@ export const SETTLING_DAYS = 28;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SPLIT = PLACEMENT_STRENGTH.split;
+
+const couldPlaceHigher = ({
+  listings,
+  placement,
+}: KeywordBreakdownApp): boolean =>
+  PLACEMENT_STRENGTH[placement] < PLACEMENT_STRENGTH.subtitle &&
+  listings.some(({ fields }) => fields.some(({ unread }) => unread === true));
 
 export function ranksAbove(
   app: KeywordBreakdownApp,
@@ -62,20 +70,22 @@ export function insightFor(
   app: KeywordBreakdownApp,
   you: KeywordBreakdownApp,
   { store, market, words }: BreakdownScope,
-): KeywordBreakdownInsight {
+): KeywordBreakdownInsight | null {
   const strength = PLACEMENT_STRENGTH[app.placement];
-  if (strength > PLACEMENT_STRENGTH[you.placement]) {
+  const yoursUnsure = couldPlaceHigher(you);
+  if (!yoursUnsure && strength > PLACEMENT_STRENGTH[you.placement]) {
     return { rule: 'placement', theirs: app.placement, yours: you.placement };
   }
-  const spelling = spellingWords(app, you, words);
+  const spelling = yoursUnsure ? [] : spellingWords(app, you, words);
   if (spelling.length > 0) return { rule: 'spelling', words: spelling };
   const ratings = ratingsGap(app, you, market);
   if (ratings) return { rule: 'ratings', ...ratings };
   if (strength < SPLIT && app.unread.length > 0) {
     return { rule: 'unread', localizations: app.unread };
   }
+  if (couldPlaceHigher(app)) return null;
   if (store === Store.APP_STORE && strength < SPLIT) return { rule: 'hidden' };
-  return { rule: 'similar' };
+  return yoursUnsure ? null : { rule: 'similar' };
 }
 
 export function withInsights(
@@ -99,12 +109,16 @@ export function standingOf(
   const you = apps.find((app) => app.isYou);
   const competitors = apps.filter((app) => !app.isYou);
   const matches = wordMatches(you?.listings ?? [], words);
+  const matchedAs = (match: KeywordWordMatch) =>
+    you && couldPlaceHigher(you)
+      ? []
+      : words.filter((word) => matches.get(word) === match);
   return {
     checked: (you?.ranking ?? null) !== null,
     above: you ? competitors.filter((app) => ranksAbove(app, you)).length : 0,
     competitors: competitors.length,
-    missingWords: words.filter((word) => matches.get(word) === 'none'),
-    foldedWords: words.filter((word) => matches.get(word) === 'folded'),
+    missingWords: matchedAs('none'),
+    foldedWords: matchedAs('folded'),
     recentChange: recent,
   };
 }
