@@ -3,9 +3,13 @@ import type {
   TrackedKeywordItem,
 } from '@asobeast/shared';
 import type { ActionContextApp } from '../action-context';
+import { confirmedDays } from './confirmed-checks';
 import { listedDays } from './listed-days';
 
+export type FallChecks = 'seen' | 'confirmed';
+
 export interface DropSearch {
+  checks: FallChecks;
   keywords: readonly Pick<TrackedKeywordItem, 'keywordId' | 'text'>[];
   rankingDays: ActionContextApp['rankingDaysByKeyword'];
   since: string;
@@ -14,6 +18,7 @@ export interface DropSearch {
 }
 
 export function droppedSince({
+  checks,
   keywords,
   rankingDays,
   since,
@@ -21,7 +26,8 @@ export function droppedSince({
   comparable = () => true,
 }: DropSearch): ActionDroppedKeyword[] {
   return keywords.flatMap(({ keywordId, text }) => {
-    const days = listedDays(rankingDays.get(keywordId) ?? []).sort(
+    const listed = listedDays(rankingDays.get(keywordId) ?? []);
+    const days = (checks === 'confirmed' ? confirmedDays(listed) : listed).sort(
       (left, right) => left.date.localeCompare(right.date),
     );
     const before = days.filter((day) => day.date <= since).at(-1);

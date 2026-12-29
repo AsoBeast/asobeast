@@ -119,6 +119,7 @@ export const fallenSince = (
   since: string,
 ): ActionDroppedKeyword[] =>
   droppedSince({
+    checks: 'seen',
     keywords,
     rankingDays: app.rankingDaysByKeyword,
     since,
