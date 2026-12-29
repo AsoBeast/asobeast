@@ -417,6 +417,15 @@ describe("consoleCopy", () => {
     );
   });
 
+  it("writes only the keyword field with plain commas", () => {
+    expect(
+      consoleCopy("APP_STORE", {
+        keywordField: "写真，加工、動画",
+        description: "写真，加工、動画",
+      }),
+    ).toBe("Keywords\n写真,加工,動画\n\nDescription\n写真，加工、動画");
+  });
+
   it("uses the Play Console names on Google Play", () => {
     expect(
       consoleCopy("GOOGLE_PLAY", {
@@ -662,6 +671,9 @@ describe("appendedDraftText", () => {
   it("adds no second separator after one the draft ends with", () => {
     expect(appended("keywordField", "atlas,travel, ", "game")).toBe(
       "atlas,travel,game",
+    );
+    expect(appended("keywordField", "写真、加工、", "動画")).toBe(
+      "写真,加工,動画",
     );
     expect(appended("subtitle", "Map Quiz  ", "game")).toBe("Map Quiz game");
     expect(appended("subtitle", " ", "game")).toBe("game");

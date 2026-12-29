@@ -7,6 +7,7 @@ import {
   normalizeText,
   STORE_FIELD_LIMITS,
   tokenize,
+  withPlainCommas,
   type AppStoreLocalization,
   type CoveragePreviewChange,
   type CoveragePreviewKeyword,
@@ -222,7 +223,7 @@ export function appendedDraftText(
   const added = missing.join(separatorOf(field));
   const kept =
     field === "keywordField"
-      ? current.replace(TRAILING_SEPARATORS, "")
+      ? withPlainCommas(current).replace(TRAILING_SEPARATORS, "")
       : current.trimEnd();
   return kept.length === 0 ? added : `${kept}${separatorOf(field)}${added}`;
 }
@@ -379,10 +380,15 @@ const CONSOLE_LABELS: Record<
   },
 };
 
+export const copiedFieldText = (
+  field: ListingDraftField,
+  value: string,
+): string => (field === "keywordField" ? withPlainCommas(value) : value);
+
 export function consoleCopy(store: Store, values: ListingDraftValues): string {
   return draftFieldsOf(store)
     .flatMap((field) => {
-      const value = values[field] ?? "";
+      const value = copiedFieldText(field, values[field] ?? "");
       return value === "" ? [] : [`${CONSOLE_LABELS[store][field]}\n${value}`];
     })
     .join("\n\n");
