@@ -84,6 +84,21 @@ async function followPastSkeleton(page: Page, link: Locator, id: string) {
   await expect(page.locator(`#${id}`)).toHaveCount(0);
 }
 
+const historyLength = (page: Page) => page.evaluate(() => history.length);
+
+const planLink = (page: Page) =>
+  page.getByRole("link", { name: "View the full plan" });
+
+const sidebarLink = (page: Page, href: string) =>
+  page.locator(`[data-sidebar="sidebar"] a[href="${href}"]`);
+
+async function openAlertsFromSettings(page: Page) {
+  await page.goto("/settings#email-alerts");
+  await expectOpenedAt(page, "email-alerts");
+  await sidebarLink(page, "/alerts").click();
+  await expect(page).toHaveURL("/alerts");
+}
+
 test.beforeEach(({ page }) =>
   page.setViewportSize({ width: 1440, height: 700 }),
 );
@@ -323,4 +338,102 @@ test("a section link lets go once the person scrolls", async ({ page }) => {
 
   await expect(page.getByRole("button", { name: "New token" })).toBeVisible();
   expect(await settledScroll(page)).toBe(0);
+});
+
+test("a section link opens its own section after a full load at another one", async ({
+  page,
+}) => {
+  await openAlertsFromSettings(page);
+
+  await followPastSkeleton(
+    page,
+    page.getByRole("link", { name: "Alert settings" }),
+    "alerts",
+  );
+
+  await expectOpenedAt(page, "alerts");
+  await expect(page).toHaveURL("/settings#alerts");
+  await page.goBack();
+  await expect(page).toHaveURL("/alerts");
+  await page.goBack();
+  await expect(page).toHaveURL("/settings#email-alerts");
+});
+
+test("a link without a section opens the top after a full load at a section", async ({
+  page,
+}) => {
+  await openAlertsFromSettings(page);
+
+  await followPastSkeleton(
+    page,
+    sidebarLink(page, "/settings"),
+    "email-alerts",
+  );
+
+  await expect(page.locator("#email-alerts")).toBeVisible();
+  expect(await settledScroll(page)).toBe(0);
+  await expect(page).toHaveURL("/settings");
+});
+
+test("a section link opens after a full load at the same section", async ({
+  page,
+}) => {
+  const competitors = "/apps/app-2/competitors#competitor-search";
+  await page.goto(competitors);
+  await expectOpenedAt(page, "competitor-search");
+  await page.locator('a[href="/apps/app-2"]').first().click();
+
+  await followPastSkeleton(
+    page,
+    page.locator(`a[href="${competitors}"]`),
+    "competitor-search",
+  );
+
+  await expectOpenedAt(page, "competitor-search");
+  await expect(page).toHaveURL(competitors);
+});
+
+test("a link to the section the page was loaded at adds no history entry", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/audit#action-plan");
+  await expectOpenedAt(page, "action-plan");
+  const entries = await historyLength(page);
+
+  await (await hydrated(planLink(page))).click();
+  await settledScroll(page);
+
+  await expect(page).toHaveURL("/apps/app-1/audit#action-plan");
+  expect(await historyLength(page)).toBe(entries);
+});
+
+test("a link to another section of the loaded page keeps the query string", async ({
+  page,
+}) => {
+  const audit = "/apps/app-1/audit?from=email";
+  await page.goto(`${audit}#factors-conversion`);
+  await expectOpenedAt(page, "factors-conversion");
+
+  await (await hydrated(planLink(page))).click();
+
+  await expect(page).toHaveURL(`${audit}#action-plan`);
+  await expect
+    .poll(() => placeOf(page, "action-plan"))
+    .toBe("below the header");
+  await page.goBack();
+  await expect(page).toHaveURL(`${audit}#factors-conversion`);
+});
+
+test("a link to the loaded page without its section adds a history entry", async ({
+  page,
+}) => {
+  await page.goto("/settings#email-alerts");
+  await expectOpenedAt(page, "email-alerts");
+
+  await (await hydrated(sidebarLink(page, "/settings"))).click();
+
+  await expect(page).toHaveURL("/settings");
+  await expect.poll(() => scrolled(page)).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL("/settings#email-alerts");
 });
