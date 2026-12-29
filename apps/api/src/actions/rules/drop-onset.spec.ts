@@ -408,4 +408,33 @@ describe('keywordsFallConfirmed', () => {
     expect(confirmedWith(4)).toBe(false);
     expect(confirmedWith(5)).toBe(true);
   });
+
+  it('reads a day between as a recovery only when it checked every fallen keyword', () => {
+    const between = DAYS - 2;
+    const fallen = row(fromIndex(DAYS - 3));
+    const onDayBetween = (position: number | undefined) =>
+      fallen.map((low, index) => (index === between ? position : low));
+    const confirmedWith = (position: number | undefined): boolean => {
+      const series = rankedSeries(
+        'us',
+        {
+          ...four(fallen),
+          kw_1: onDayBetween(position),
+          kw_2: onDayBetween(2),
+        },
+        FROM,
+      );
+      return keywordsFallConfirmed({
+        keywords: series.trackedKeywords,
+        rankingDays: series.rankingDaysByKeyword,
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
+      });
+    };
+
+    expect(confirmedWith(undefined)).toBe(true);
+    expect(confirmedWith(2)).toBe(false);
+  });
 });
