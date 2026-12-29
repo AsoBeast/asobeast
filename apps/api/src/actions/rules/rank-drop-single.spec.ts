@@ -382,4 +382,23 @@ describe('a drop after your change that gets deeper', () => {
 
     expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
   });
+
+  it.each([
+    [18, 19],
+    [20, 21],
+    [20, 22],
+    [22, 23],
+  ])(
+    'opens nothing later when the fall began on day %i and you closed the first one on day %i',
+    (deeperOn, closedDay) => {
+      const { opened } = replay({
+        positionOn: steps(FALLEN, [1, 9], [deeperOn, null]),
+        changedOn: [0],
+        onDay: closedOn(closedDay, 0),
+        runs: daysFrom(4, 33),
+      });
+
+      expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+    },
+  );
 });

@@ -11,6 +11,7 @@ import type {
 import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import {
+  checkedThrough,
   comparableVisibility,
   mean,
   VisibilityComparison,
@@ -205,10 +206,13 @@ function readingOf(
 function atLastChecks(
   market: ChangeMarket,
   recentDates: readonly string[],
-): ChangeMarket {
+): ChangeMarket | null {
   const { app, country } = market;
   const keywords = activeKeywords(app, country);
   const seen = app.rankingDaysByKeyword;
+  const everyChecked =
+    checkedThrough(keywords, seen, [recentDates]).length === keywords.length;
+  if (everyChecked) return null;
   const rankingDaysByKeyword = lastKnownRankings(
     seen,
     confirmedRankings(seen, keywords),
@@ -320,9 +324,9 @@ function detectForChange(
         })
       : null;
   if (fell(seen)) return judge(seen);
-  const lastKnown = judge(
-    readingOf(atLastChecks(market, recentDates), change, days, 'seen'),
-  );
+  const filled = atLastChecks(market, recentDates);
+  if (filled === null) return null;
+  const lastKnown = judge(readingOf(filled, change, days, 'seen'));
   return lastKnown && { ...lastKnown, detection: waiting(lastKnown.detection) };
 }
 

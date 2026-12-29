@@ -8,6 +8,7 @@ import type { ActionRankingDay } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
 import { confirmedDays, DROP_CONFIRMING_DAYS } from './confirmed-checks';
 import {
+  blamedChangeDay,
   REGRESSION_MEAN_DAYS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_VISIBILITY_DROP,
@@ -140,15 +141,14 @@ function dropAfterChange(market: Market, changedOn: string): DropAfterChange {
 }
 
 export interface FreshFall {
-  blamedOn: string | null;
   fellOn: string | null;
-  underWay: boolean;
+  mayHaveStartedEarlier: boolean;
   dropped: readonly ActionDroppedKeyword[];
 }
 
 function agedChangeDay(
   market: Market,
-  { fellOn, underWay }: FreshFall,
+  { fellOn, mayHaveStartedEarlier }: FreshFall,
 ): string | null {
   if (fellOn === null) return null;
   const start = windowStart(market.now, REGRESSION_WINDOW_DAYS);
@@ -158,7 +158,8 @@ function agedChangeDay(
       .filter(
         (day) =>
           day < start &&
-          (underWay || daysBetween(day, fellOn) <= lastShownDays) &&
+          (mayHaveStartedEarlier ||
+            daysBetween(day, fellOn) <= lastShownDays) &&
           dropAfterChange(market, day).passes,
       )
       .at(-1) ?? null
@@ -168,8 +169,9 @@ function agedChangeDay(
 function closedBefore(
   { app, country }: Market,
   changedOn: string,
-  fellOn: string | null,
+  { fellOn, mayHaveStartedEarlier }: FreshFall,
 ): boolean {
+  if (mayHaveStartedEarlier) return false;
   const closedOn = app.closedDrops.get(
     actionFingerprint({
       rule: 'rank.investigate_drop',
@@ -201,8 +203,8 @@ function withoutPositions(
 }
 
 export function deepensEarlierDrop(market: Market, fall: FreshFall): boolean {
-  const changedOn = fall.blamedOn ?? agedChangeDay(market, fall);
-  if (changedOn === null || closedBefore(market, changedOn, fall.fellOn)) {
+  const changedOn = blamedChangeDay(market) ?? agedChangeDay(market, fall);
+  if (changedOn === null || closedBefore(market, changedOn, fall)) {
     return false;
   }
   const { keywordIds } = dropAfterChange(market, changedOn);

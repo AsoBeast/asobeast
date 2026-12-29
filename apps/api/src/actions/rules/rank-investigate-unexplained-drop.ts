@@ -83,14 +83,12 @@ function slidingJudgement(market: Market): DetectedAction | null {
   });
   const onset = onsetIn(market, shift);
   const underWay = onset === null || onset.mayStart === shift.laterDates[0];
-  const blamedOn = blamedChangeDay(market);
-  const explained =
+  const explained = () =>
     explainingChange(ownChangeDays(app, country), onset, now) !== null ||
-    (underWay && blamedOn !== null) ||
+    (underWay && blamedChangeDay(market) !== null) ||
     deepensEarlierDrop(market, {
-      blamedOn,
       fellOn: onset?.day ?? keywordsFellOn(market, shift, lookback),
-      underWay: onset !== null && underWay,
+      mayHaveStartedEarlier: onset !== null && underWay,
       dropped,
     });
   return judgedDetection(market, {
@@ -100,9 +98,9 @@ function slidingJudgement(market: Market): DetectedAction | null {
     since: utcDayOf(now),
     dropped,
     withheld:
-      explained ||
       !fallConfirmed(market, shift, seen, lookback) ||
-      !fellEnough(confirmed, dropped),
+      !fellEnough(confirmed, dropped) ||
+      explained(),
   });
 }
 
