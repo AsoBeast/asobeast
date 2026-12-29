@@ -391,3 +391,37 @@ describe('a bad day soon after a second change of your own', () => {
     expect(opened).toHaveLength(1);
   });
 });
+
+describe('a drop whose keywords were not found on the day it is compared with', () => {
+  it.each([3, null])(
+    'stays open while its keywords are down and your change explains a later fall (compared with %s)',
+    (comparedWith) => {
+      const down = KEYWORDS.slice(0, 6);
+      const scenario: Scenario = {
+        positionOn: (dropDay, keywordId) => {
+          if (!down.includes(keywordId)) return dropDay >= 5 ? 40 : 3;
+          if (dropDay === -5) return comparedWith;
+          return dropDay >= 1 ? 40 : 3;
+        },
+        changedOn: [4],
+        runs: daysFrom(2, 12),
+      };
+      const { days, rows } = replay(scenario);
+
+      const unexplained = days.map((actions) =>
+        actions.find(
+          ({ rule }) => rule === 'rank.investigate_unexplained_drop',
+        ),
+      );
+      expect(unexplained.map((action) => action?.reported)).not.toContain(
+        'missed',
+      );
+      expect(unexplained.map((action) => action?.named)).toEqual(
+        days.map(() => down),
+      );
+      expect(runOn(scenario, 12, rows).holds).toEqual(
+        expect.arrayContaining([...down]),
+      );
+    },
+  );
+});

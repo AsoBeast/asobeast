@@ -384,3 +384,68 @@ describe('a keyword resumed while a drop no change explains is open', () => {
     expect(second.named).toHaveLength(10);
   });
 });
+
+describe('a keyword that went unchecked while the others came back for a while', () => {
+  it.each([1, 2])(
+    'keeps the first day of the drop when it is checked again high up (others back for %i days)',
+    (daysBack) => {
+      const [unchecked, ...others] = KEYWORDS.slice(0, 4);
+      const result = replay({
+        keywords: [unchecked, ...others],
+        positionOn: (dropDay, keywordId) => {
+          if (dropDay < 1) return 2;
+          if (keywordId !== unchecked)
+            return dropDay >= 2 && dropDay < 2 + daysBack ? 2 : 30;
+          if (dropDay === 1) return 30;
+          return dropDay < 12 ? undefined : 2;
+        },
+        changedOn: [-6],
+        runs: daysFrom(6, 16),
+      });
+
+      expect(result.opened).toEqual([
+        { rule: 'rank.investigate_drop', day: 6 },
+      ]);
+      expect(reportsOf(result)).toEqual(result.days.map(() => LIVE));
+    },
+  );
+
+  it('keeps the action when all fallen keywords are back for one day and a steady one was not checked', () => {
+    const result = replay({
+      positionOn: (dropDay, keywordId) => {
+        if (keywordId === 'kw_10') {
+          return dropDay >= 2 && dropDay <= 6 ? undefined : 3;
+        }
+        return dropDay === 5
+          ? 3
+          : fell(KEYWORDS.slice(0, 6))(dropDay, keywordId);
+      },
+      changedOn: [-1],
+      runs: daysFrom(3, 12),
+    });
+
+    expect(result.opened).toEqual([{ rule: 'rank.investigate_drop', day: 3 }]);
+    expect(reportsOf(result)).toEqual(result.days.map(() => LIVE));
+  });
+
+  it.each([9, 10, 12])(
+    'never takes a bad day a week before for the start of a new drop (resumed on day %i)',
+    (day) => {
+      const { opened } = replay({
+        ...resumed({
+          day,
+          positionOn: (dropDay, keywordId) => {
+            if (dropDay === 1) return null;
+            return dropDay >= 8 && KEYWORDS.indexOf(keywordId) < 6 ? 20 : 3;
+          },
+        }),
+        changedOn: [0],
+        runs: daysFrom(5, 16),
+      });
+
+      expect(opened).toEqual([
+        { rule: 'rank.investigate_unexplained_drop', day: 9 },
+      ]);
+    },
+  );
+});

@@ -90,9 +90,11 @@ function slidingJudgement(market: Market): DetectedAction | null {
   if (!shift?.comparison || !shift.confirmed) return heldUnexplained(market);
   const { comparison, confirmed } = shift;
   const lookback = dateDaysAgo(now, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS);
-  const seen = fallenSince(market, active, lookback, 'seen');
+  const seen = fallenSince(market, active, lookback, { checks: 'seen' });
   if (!fellEnough(comparison, seen)) return null;
-  const dropped = fallenSince(market, active, lookback, 'confirmed');
+  const dropped = fallenSince(market, active, lookback, {
+    checks: 'confirmed',
+  });
   const onset = onsetIn(market, shift);
   const underWay = onset === null || onset.mayStart === shift.laterDates[0];
   const explained =

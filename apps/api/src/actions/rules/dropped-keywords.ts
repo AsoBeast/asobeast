@@ -10,6 +10,7 @@ export type FallChecks = 'seen' | 'confirmed';
 
 export interface DropSearch {
   checks: FallChecks;
+  baseline?: FallChecks;
   keywords: readonly Pick<TrackedKeywordItem, 'keywordId' | 'text'>[];
   rankingDays: ActionContextApp['rankingDaysByKeyword'];
   since: string;
@@ -17,8 +18,11 @@ export interface DropSearch {
   comparable?: (beforeDate: string) => boolean;
 }
 
+export type ReadChecks = Pick<DropSearch, 'checks' | 'baseline'>;
+
 export function droppedSince({
   checks,
+  baseline = checks,
   keywords,
   rankingDays,
   since,
@@ -26,12 +30,12 @@ export function droppedSince({
   comparable = () => true,
 }: DropSearch): ActionDroppedKeyword[] {
   return keywords.flatMap(({ keywordId, text }) => {
-    const listed = listedDays(rankingDays.get(keywordId) ?? []);
-    const days = (checks === 'confirmed' ? confirmedDays(listed) : listed).sort(
+    const seen = listedDays(rankingDays.get(keywordId) ?? []).sort(
       (left, right) => left.date.localeCompare(right.date),
     );
-    const before = days.filter((day) => day.date <= since).at(-1);
-    const latest = days.at(-1);
+    const days = { seen, confirmed: confirmedDays(seen) };
+    const before = days[baseline].filter((day) => day.date <= since).at(-1);
+    const latest = days[checks].at(-1);
     if (!before || !latest || latest.date <= before.date) return [];
     if (before.position === null || !comparable(before.date)) return [];
     const fall =

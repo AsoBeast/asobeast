@@ -7,7 +7,7 @@ import {
   anchorExpired,
   KEYWORD_ANCHOR_MAX_DAYS,
 } from '../action-anchors';
-import type { FallChecks } from './dropped-keywords';
+import type { ReadChecks } from './dropped-keywords';
 import {
   fallenSince,
   Market,
@@ -44,13 +44,13 @@ const droppedSinceAnchor = (
   market: Market,
   anchor: ActionAnchor,
   keywords: TrackedKeywordItem[],
-  checks: FallChecks,
+  read: ReadChecks,
 ): ActionDroppedKeyword[] =>
   fallenSince(
     market,
     keywords,
     dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
-    checks,
+    read,
   );
 
 export const fallenSinceAnchor = (
@@ -58,9 +58,10 @@ export const fallenSinceAnchor = (
   anchor: ActionAnchor,
   keywords: TrackedKeywordItem[],
 ): string[] =>
-  droppedSinceAnchor(market, anchor, keywords, 'seen').map(
-    ({ keywordId }) => keywordId,
-  );
+  droppedSinceAnchor(market, anchor, keywords, {
+    checks: 'seen',
+    baseline: 'confirmed',
+  }).map(({ keywordId }) => keywordId);
 
 function possiblyDown(market: Market, anchor: ActionAnchor): Set<string> {
   const tracked = market.app.keywordsByCountry.get(market.country) ?? [];
@@ -86,7 +87,9 @@ export function fallenKeywords(
   market: Market,
   anchor: ActionAnchor,
 ): FallenKeywords {
-  const named = droppedSinceAnchor(market, anchor, market.active, 'confirmed');
+  const named = droppedSinceAnchor(market, anchor, market.active, {
+    checks: 'confirmed',
+  });
   if (anchorExpired(anchor, market.now, KEYWORD_ANCHOR_MAX_DAYS)) {
     return { named, down: false, mayBeDown: false };
   }

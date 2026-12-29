@@ -5,7 +5,7 @@ import {
   DROP_CONFIRMING_DAYS,
   DROP_CONFIRMING_WINDOW,
 } from './confirmed-checks';
-import { filledRankings } from './filled-checks';
+import { FilledFrom, filledRankings } from './filled-checks';
 import { listedDays } from './listed-days';
 
 type RankingDays = ActionContextApp['rankingDaysByKeyword'];
@@ -27,14 +27,20 @@ export interface OnsetInput extends KeywordsOnsetInput {
 }
 
 type StateOf = (date: string) => DayState;
+type RunState = DayState | 'seems-recovered';
+type RunStateOf = (date: string) => RunState;
 type ShowsFall = (date: string) => boolean;
 
-function lastRun(dates: readonly string[], stateOf: StateOf): string[] {
+function lastRun(dates: readonly string[], stateOf: RunStateOf): string[] {
   let run: string[] = [];
+  let previous: RunState = null;
   for (const date of [...dates].sort()) {
     const state = stateOf(date);
-    if (state === 'recovered') run = [];
+    if (state === null) continue;
+    const confirmed = state === 'seems-recovered' && previous === state;
+    if (state === 'recovered' || confirmed) run = [];
     else if (state === 'low') run.push(date);
+    previous = state;
   }
   return run;
 }
@@ -100,21 +106,28 @@ export interface Onset {
   day: string;
 }
 
+const runStates =
+  (seen: StateOf, next: StateOf, last: StateOf): RunStateOf =>
+  (date) => {
+    const state = next(date);
+    if (state !== 'recovered' || seen(date) === 'recovered') return state;
+    return last(date) === 'recovered' ? 'seems-recovered' : 'between';
+  };
+
 function onsetOf<Input extends OnsetInput | KeywordsOnsetInput>(
   input: Input,
   statesOf: (input: Input) => StateOf,
   showsFall: ShowsFall,
 ): Onset | null {
-  const run = lastRun(
-    input.laterDates,
+  const { rankingDays, keywords, laterDates } = input;
+  const filled = (from: FilledFrom): StateOf =>
     statesOf({
       ...input,
-      rankingDays: filledRankings(
-        input.rankingDays,
-        input.keywords,
-        input.laterDates,
-      ),
-    }),
+      rankingDays: filledRankings(rankingDays, keywords, laterDates, from),
+    });
+  const run = lastRun(
+    laterDates,
+    runStates(statesOf(input), filled('next'), filled('last')),
   );
   const day = run.find(showsFall);
   return day === undefined ? null : { mayStart: run[0], day };

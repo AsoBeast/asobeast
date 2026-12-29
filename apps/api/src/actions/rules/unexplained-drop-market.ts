@@ -18,7 +18,7 @@ import {
   OnsetInput,
   Onset,
 } from './drop-onset';
-import { droppedSince, FallChecks } from './dropped-keywords';
+import { droppedSince, ReadChecks } from './dropped-keywords';
 import { indexedChangesOf } from './indexed-changes';
 import {
   meanVolatility,
@@ -120,10 +120,10 @@ export const fallenSince = (
   { app, rankDropThreshold }: Market,
   keywords: readonly TrackedKeywordItem[],
   since: string,
-  checks: FallChecks,
+  read: ReadChecks,
 ): ActionDroppedKeyword[] =>
   droppedSince({
-    checks,
+    ...read,
     keywords,
     rankingDays: app.rankingDaysByKeyword,
     since,
