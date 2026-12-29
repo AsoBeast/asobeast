@@ -1,6 +1,7 @@
 import type {
-  ActionDroppedKeyword,
   ActionPriority,
+  RankInvestigateDropEvidence,
+  RankInvestigateUnexplainedDropEvidence,
   Store,
   TrackedKeywordItem,
 } from '@asobeast/shared';
@@ -146,11 +147,18 @@ export const runOn = (
   };
 };
 
-type DropEvidence = {
-  visibilityDelta: number | null;
-  droppedKeywords: ActionDroppedKeyword[];
-  since?: string;
-};
+type DropEvidence =
+  RankInvestigateDropEvidence | RankInvestigateUnexplainedDropEvidence;
+
+function dropEvidenceOf({ evidence }: DetectedAction): DropEvidence {
+  if (
+    evidence.rule !== 'rank.investigate_drop' &&
+    evidence.rule !== 'rank.investigate_unexplained_drop'
+  ) {
+    throw new Error(`${evidence.rule} is not a rank drop rule`);
+  }
+  return evidence;
+}
 
 export interface ShownAction {
   rule: DetectedAction['rule'];
@@ -168,7 +176,7 @@ interface StoredRow extends ShownAction {
 
 function shownBy(detection: DetectedAction, today: string): StoredRow {
   const { impact, priority } = scoreDetection(detection);
-  const evidence = detection.evidence as unknown as DropEvidence;
+  const evidence = dropEvidenceOf(detection);
   return {
     rule: detection.rule,
     reported: 'live',
@@ -177,7 +185,7 @@ function shownBy(detection: DetectedAction, today: string): StoredRow {
     priority,
     named: evidence.droppedKeywords.map(({ keywordId }) => keywordId),
     evidence,
-    since: evidence.since ?? today,
+    since: ('since' in evidence ? evidence.since : undefined) ?? today,
   };
 }
 
