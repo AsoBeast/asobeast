@@ -26,9 +26,9 @@ import {
   keywordsFallConfirmed,
   keywordsOnset,
 } from './drop-onset';
-import { listedDays } from './listed-days';
+import { droppedSince } from './dropped-keywords';
 import { indexedChangesOf, REGRESSION_INDEXED_FIELDS } from './indexed-changes';
-import { windowStart } from './window';
+import { dateBefore, windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 27;
 export { REGRESSION_INDEXED_FIELDS };
@@ -78,33 +78,18 @@ const activeKeywords = (
     (keyword) => keyword.active,
   );
 
-function droppedKeywords(
+const droppedKeywords = (
   { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
   changedAt: string,
-): ActionDroppedKeyword[] {
-  const dropped: ActionDroppedKeyword[] = [];
-  for (const keyword of app.trackedKeywords) {
-    if (keyword.country !== country || !keyword.active) continue;
-    const days = listedDays(
-      app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
-    ).sort((left, right) => left.date.localeCompare(right.date));
-    const before = days.filter((day) => day.date < changedAt).at(-1);
-    const after = days.at(-1);
-    if (!before || !after || before === after) continue;
-    if (before.position === null) continue;
-    if (searchChangedSince(searchChanges, before.date, now)) continue;
-    const to = after.position;
-    const fall = to === null ? Number.POSITIVE_INFINITY : to - before.position;
-    if (fall < rankDropThreshold) continue;
-    dropped.push({
-      keywordId: keyword.keywordId,
-      text: keyword.text,
-      from: before.position,
-      to,
-    });
-  }
-  return dropped;
-}
+): ActionDroppedKeyword[] =>
+  droppedSince({
+    keywords: activeKeywords(app, country),
+    rankingDays: app.rankingDaysByKeyword,
+    since: dateBefore(changedAt, 1),
+    threshold: rankDropThreshold,
+    comparable: (beforeDate) =>
+      !searchChangedSince(searchChanges, beforeDate, now),
+  });
 
 export function meanVolatility(
   app: ActionContextApp,

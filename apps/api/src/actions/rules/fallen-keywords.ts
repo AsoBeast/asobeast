@@ -5,7 +5,7 @@ import {
   KEYWORD_ANCHOR_MAX_DAYS,
 } from '../action-anchors';
 import {
-  droppedSince,
+  fallenSince,
   Market,
   UNEXPLAINED_KEYWORD_LOOKBACK_DAYS,
   UNEXPLAINED_MIN_DROPPED_KEYWORDS,
@@ -36,15 +36,14 @@ export function namedIds(evidence: unknown): string[] {
 }
 
 export const fallenSinceAnchor = (
-  { app, rankDropThreshold }: Market,
+  market: Market,
   anchor: ActionAnchor,
   keywords: TrackedKeywordItem[],
 ): string[] =>
-  droppedSince(
-    app,
+  fallenSince(
+    market,
     keywords,
     dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
-    rankDropThreshold,
   ).map(({ keywordId }) => keywordId);
 
 function possiblyDown(market: Market, anchor: ActionAnchor): Set<string> {

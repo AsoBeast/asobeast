@@ -30,9 +30,9 @@ import {
   REGRESSION_RECOVERY_TOLERANCE,
 } from './rank-investigate-drop';
 import {
-  droppedSince,
   explainingChange,
   fallConfirmed,
+  fallenSince,
   heldUnexplained,
   judgedDetection,
   Market,
@@ -73,12 +73,7 @@ function slidingJudgement(market: Market): DetectedAction | null {
   const { comparison } = shift;
   const delta = round1(comparison.before - comparison.after);
   const lookback = dateDaysAgo(now, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS);
-  const fallen = droppedSince(
-    app,
-    market.active,
-    lookback,
-    market.rankDropThreshold,
-  );
+  const fallen = fallenSince(market, market.active, lookback);
   if (delta <= 0) return null;
   if (
     delta < UNEXPLAINED_MIN_VISIBILITY_DROP &&

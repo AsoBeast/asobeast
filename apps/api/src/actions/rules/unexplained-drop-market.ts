@@ -17,8 +17,8 @@ import {
   keywordsFallConfirmed,
   OnsetInput,
 } from './drop-onset';
+import { droppedSince } from './dropped-keywords';
 import { indexedChangesOf } from './indexed-changes';
-import { listedDays } from './listed-days';
 import {
   meanVolatility,
   REGRESSION_MIN_DROPPED_KEYWORDS,
@@ -67,36 +67,6 @@ export function explainingChange(
   return explaining.at(-1) ?? null;
 }
 
-export function droppedSince(
-  app: ActionContextApp,
-  keywords: TrackedKeywordItem[],
-  since: string,
-  threshold: number,
-): ActionDroppedKeyword[] {
-  return keywords.flatMap((keyword) => {
-    const days = listedDays(
-      app.rankingDaysByKeyword.get(keyword.keywordId) ?? [],
-    ).sort((left, right) => left.date.localeCompare(right.date));
-    const before = days.filter((day) => day.date <= since).at(-1);
-    const latest = days.at(-1);
-    if (!before || !latest || latest.date <= before.date) return [];
-    if (before.position === null) return [];
-    const fall =
-      latest.position === null
-        ? Number.POSITIVE_INFINITY
-        : latest.position - before.position;
-    if (fall < threshold) return [];
-    return [
-      {
-        keywordId: keyword.keywordId,
-        text: keyword.text,
-        from: before.position,
-        to: latest.position,
-      },
-    ];
-  });
-}
-
 export interface VisibilityShift {
   comparison: VisibilityComparison | null;
   points: number;
@@ -143,6 +113,18 @@ export interface Market {
   now: Date;
 }
 
+export const fallenSince = (
+  { app, rankDropThreshold }: Market,
+  keywords: readonly TrackedKeywordItem[],
+  since: string,
+): ActionDroppedKeyword[] =>
+  droppedSince({
+    keywords,
+    rankingDays: app.rankingDaysByKeyword,
+    since,
+    threshold: rankDropThreshold,
+  });
+
 export const subjectOf = ({ app, country }: Market) => ({
   rule: 'rank.investigate_unexplained_drop' as const,
   appId: app.id,
@@ -185,7 +167,7 @@ export function judgedDetection(
   market: Market,
   judged: Judged,
 ): DetectedAction {
-  const { app, country, active, rankDropThreshold } = market;
+  const { app, country, active } = market;
   const delta = round1(judged.before - judged.after);
   const volatility = meanVolatility(app, country);
   const baseConfidence =
@@ -202,11 +184,10 @@ export function judgedDetection(
     visibilityDelta: delta,
     windowDays: UNEXPLAINED_WINDOW_DAYS,
     trackedKeywords: active.length,
-    droppedKeywords: droppedSince(
-      app,
+    droppedKeywords: fallenSince(
+      market,
       active,
       dateBefore(judged.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
-      rankDropThreshold,
     ),
     meanVolatility: volatility,
     lastOwnChangeAt: ownChangeDays(app, country).at(-1) ?? null,
