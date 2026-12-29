@@ -137,7 +137,7 @@ export function printedFix(
 
 export interface PrintedField extends Pick<
   MetadataFieldAudit,
-  "field" | "chars" | "limit"
+  "field" | "chars" | "limit" | "unread"
 > {
   findings: number;
   messages: string[];
@@ -148,11 +148,13 @@ export function printedField({
   chars,
   limit,
   issues,
+  unread,
 }: MetadataFieldAudit): PrintedField {
   return {
     field,
     chars,
     limit,
+    unread,
     findings: issues.length,
     messages:
       field === "keywordField"
