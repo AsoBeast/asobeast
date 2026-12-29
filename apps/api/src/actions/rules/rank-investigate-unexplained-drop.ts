@@ -144,7 +144,9 @@ function storedPanelLeft(market: Market, anchor: ActionAnchor): boolean {
 
 function smallFallExplained(market: Market, since: string): boolean {
   const { app, country, active, rankDropThreshold } = market;
-  const laterDates = windowPoints(market).map((point) => point.date);
+  const checkedDates = (app.visibilityByCountry.get(country) ?? []).map(
+    (point) => point.date,
+  );
   return ownChangeDays(app, country)
     .filter((change) => change > since)
     .some((change) => {
@@ -152,7 +154,7 @@ function smallFallExplained(market: Market, since: string): boolean {
         keywords: active,
         rankingDays: app.rankingDaysByKeyword,
         beforeDates: [dateBefore(change, 1)],
-        laterDates: laterDates.filter((date) => date >= change),
+        laterDates: checkedDates.filter((date) => date >= change),
         threshold: rankDropThreshold,
         minKeywords: UNEXPLAINED_MIN_DROPPED_KEYWORDS,
       });

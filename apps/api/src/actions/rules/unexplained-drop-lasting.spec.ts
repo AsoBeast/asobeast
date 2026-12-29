@@ -614,6 +614,20 @@ describe('an unexplained drop that lasts', () => {
       ]);
     });
 
+    it('stays out of a large drop when the change came right after it', () => {
+      const runs = follow({
+        positionOn: (dropDay, keywordId) =>
+          dropDay >= 5 && SECOND.includes(keywordId)
+            ? 20
+            : fellFor(60, FALLEN, 60)(dropDay, keywordId),
+        runs: daysFrom(2, 27),
+        onDay: (app, dropDay) =>
+          dropDay < 4 ? app : { ...app, changeEvents: [titleChangedOn(4)] },
+      });
+
+      expect(runs.map(({ holds }) => holds)).toEqual(runs.map(() => FALLEN));
+    });
+
     it('is added when it began more than a week after the change', () => {
       const runs = follow({
         positionOn: (dropDay, keywordId) =>
