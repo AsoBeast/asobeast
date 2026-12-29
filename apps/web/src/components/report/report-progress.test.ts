@@ -1,0 +1,346 @@
+import {
+  QueryClient,
+  QueryObserver,
+  type QueryKey,
+} from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  ActionListResult,
+  FirstRunStage,
+  FirstRunStatus,
+  TrackedKeywordItem,
+} from "@asobeast/shared";
+import { getFirstRun } from "@/lib/api";
+import { FIRST_RUN_POLL_MS } from "@/lib/queries";
+import {
+  FAST_POLLS,
+  FIGURES_MAX_AGE_MS,
+  firstRunMoved,
+  LONG_QUEUE_POLL_MS,
+  progressPollInterval,
+  reportProgressOptions,
+} from "./report-progress";
+
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  getFirstRun: vi.fn(),
+}));
+
+const TOTAL = 8;
+const KEYWORDS: QueryKey = ["keywords"];
+const SUMMARY: QueryKey = ["summary"];
+const ACTIONS: QueryKey = ["actions"];
+
+const stage = (name: FirstRunStage, ready: number, total = TOTAL) => ({
+  stage: name,
+  ready,
+  total,
+  complete: ready >= total,
+  expectedBy: null,
+});
+
+const run = (rankings: number, scores = TOTAL): FirstRunStatus => ({
+  appId: "app-1",
+  complete: false,
+  stages: [
+    stage("rankings", rankings),
+    stage("scores", scores),
+    stage("history", 1, 7),
+  ],
+});
+
+const actionsOf = (generatedAt: string): ActionListResult => ({
+  items: [],
+  total: 0,
+  generatedAt,
+});
+
+const unchecked = [
+  { active: true, latestDepth: null },
+] as Partial<TrackedKeywordItem>[] as TrackedKeywordItem[];
+
+function setUp() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const keywords = vi.fn(async (): Promise<unknown> => "new keywords");
+  const summary = vi.fn(async (): Promise<unknown> => "new summary");
+  const actions = vi.fn(async () => actionsOf("day 1"));
+  const actionsFigure = { queryKey: ACTIONS, read: actions };
+  const options = reportProgressOptions(
+    "app-1",
+    [
+      { queryKey: KEYWORDS, read: keywords },
+      { queryKey: SUMMARY, read: summary },
+      actionsFigure,
+    ],
+    actionsFigure,
+  );
+  client.setQueryData(KEYWORDS, "old keywords");
+  client.setQueryData(SUMMARY, "old summary");
+  client.setQueryData(ACTIONS, actionsOf("day 1"));
+  return {
+    client,
+    keywords,
+    summary,
+    actions,
+    options,
+    poll: () => client.fetchQuery({ ...options, staleTime: 0 }),
+    shown: () => [client.getQueryData(KEYWORDS), client.getQueryData(SUMMARY)],
+  };
+}
+
+const OLD = ["old keywords", "old summary"];
+const NEW = ["new keywords", "new summary"];
+
+const answerRun = (status: FirstRunStatus) =>
+  vi.mocked(getFirstRun).mockResolvedValue(status);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(getFirstRun).mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("firstRunMoved", () => {
+  it("moves when a stage gets another count or another total", () => {
+    expect(firstRunMoved(run(3), run(4))).toBe(true);
+    expect(
+      firstRunMoved(run(3), {
+        ...run(3),
+        stages: [stage("rankings", 3, 3), ...run(3).stages.slice(1)],
+      }),
+    ).toBe(true);
+  });
+
+  it("does not move for a later expected time", () => {
+    const later = run(3).stages.map((row) => ({
+      ...row,
+      expectedBy: "2026-12-30T03:00:00.000Z",
+    }));
+
+    expect(firstRunMoved(run(3), { ...run(3), stages: later })).toBe(false);
+  });
+});
+
+describe("progressPollInterval", () => {
+  const interval = (
+    firstRun: FirstRunStatus,
+    quietPolls: number,
+    counts: { dataUpdateCount?: number; errorUpdateCount?: number } = {},
+    keywords?: TrackedKeywordItem[],
+  ) =>
+    progressPollInterval(
+      {
+        data: { firstRun, quietPolls },
+        dataUpdateCount: 1,
+        errorUpdateCount: 0,
+        ...counts,
+      },
+      keywords,
+    );
+
+  it("polls every 15 seconds, then once a minute in a long queue", () => {
+    expect(interval(run(3), 0)).toBe(FIRST_RUN_POLL_MS);
+    expect(interval(run(3), FAST_POLLS - 1)).toBe(FIRST_RUN_POLL_MS);
+    expect(interval(run(3), FAST_POLLS)).toBe(LONG_QUEUE_POLL_MS);
+    expect(interval(run(3), 0, { errorUpdateCount: FAST_POLLS })).toBe(
+      LONG_QUEUE_POLL_MS,
+    );
+  });
+
+  it("keeps looking for a while after the run moved, then stops", () => {
+    expect(interval(run(TOTAL), 0)).toBe(FIRST_RUN_POLL_MS);
+    expect(interval(run(TOTAL), FAST_POLLS)).toBe(false);
+  });
+
+  it("follows a keyword added to a finished app for ten minutes", () => {
+    expect(interval(run(TOTAL), FAST_POLLS, {}, unchecked)).toBe(
+      FIRST_RUN_POLL_MS,
+    );
+    expect(
+      interval(
+        run(TOTAL),
+        FAST_POLLS,
+        { dataUpdateCount: FAST_POLLS },
+        unchecked,
+      ),
+    ).toBe(false);
+  });
+
+  it("waits for the first answer", () => {
+    expect(
+      progressPollInterval(
+        { data: undefined, dataUpdateCount: 0, errorUpdateCount: 1 },
+        unchecked,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("reportProgressOptions", () => {
+  it("leaves the figures alone on the first read and while nothing moves", async () => {
+    const report = setUp();
+    answerRun(run(3));
+
+    expect((await report.poll()).quietPolls).toBe(0);
+    expect((await report.poll()).quietPolls).toBe(1);
+
+    expect(report.keywords).not.toHaveBeenCalled();
+    expect(report.shown()).toEqual(OLD);
+  });
+
+  it("starts quiet for an app that finished its first run", async () => {
+    const report = setUp();
+    answerRun(run(TOTAL));
+
+    expect((await report.poll()).quietPolls).toBe(FAST_POLLS);
+  });
+
+  it("writes every figure at once, before the status that hides a note", async () => {
+    const report = setUp();
+    answerRun(run(3));
+    await report.poll();
+    const late = Promise.withResolvers<unknown>();
+    report.summary.mockReturnValue(late.promise);
+    answerRun(run(TOTAL));
+
+    const poll = report.poll();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(report.keywords).toHaveBeenCalled();
+    expect(report.shown()).toEqual(OLD);
+    expect(
+      report.client.getQueryData(report.options.queryKey)?.firstRun,
+    ).toEqual(run(3));
+
+    late.resolve("new summary");
+    expect((await poll).firstRun).toEqual(run(TOTAL));
+    expect(report.shown()).toEqual(NEW);
+  });
+
+  it("writes nothing when one figure fails, and tries again the next time", async () => {
+    const report = setUp();
+    answerRun(run(3));
+    await report.poll();
+    answerRun(run(TOTAL));
+    report.summary.mockRejectedValueOnce(new Error("down"));
+
+    await expect(report.poll()).rejects.toThrow("down");
+    expect(report.shown()).toEqual(OLD);
+    expect(
+      report.client.getQueryData(report.options.queryKey)?.firstRun,
+    ).toEqual(run(3));
+
+    await report.poll();
+    expect(report.shown()).toEqual(NEW);
+  });
+
+  it("writes nothing when the run moves on between the reads", async () => {
+    const report = setUp();
+    answerRun(run(3));
+    await report.poll();
+    vi.mocked(getFirstRun)
+      .mockResolvedValueOnce(run(5))
+      .mockResolvedValueOnce(run(6));
+
+    expect(await report.poll()).toEqual({ firstRun: run(3), quietPolls: 0 });
+    expect(report.shown()).toEqual(OLD);
+  });
+
+  it("writes nothing once a newer read has replaced it", async () => {
+    const report = setUp();
+    answerRun(run(3));
+    const observer = new QueryObserver(report.client, report.options);
+    const stop = observer.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    const slow = Promise.withResolvers<unknown>();
+    report.summary.mockReturnValueOnce(slow.promise);
+    answerRun(run(5));
+    void report.client.invalidateQueries({ queryKey: report.options.queryKey });
+    await vi.advanceTimersByTimeAsync(0);
+    answerRun(run(TOTAL));
+    await report.client.invalidateQueries({
+      queryKey: report.options.queryKey,
+    });
+    expect(report.shown()).toEqual(NEW);
+
+    slow.resolve("older summary");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(report.shown()).toEqual(NEW);
+    stop();
+  });
+
+  it("leaves out a section that never loaded", async () => {
+    const report = setUp();
+    await report.client.resetQueries({ queryKey: SUMMARY });
+    answerRun(run(3));
+    await report.poll();
+    answerRun(run(TOTAL));
+
+    await report.poll();
+
+    expect(report.summary).not.toHaveBeenCalled();
+    expect(report.shown()).toEqual(["new keywords", undefined]);
+  });
+
+  it("reads a section again that was still loading when the run moved", async () => {
+    const report = setUp();
+    await report.client.resetQueries({ queryKey: SUMMARY });
+    const first = Promise.withResolvers<string>();
+    void report.client.prefetchQuery({
+      queryKey: SUMMARY,
+      queryFn: () => first.promise,
+    });
+    answerRun(run(3));
+    await report.poll();
+    answerRun(run(TOTAL));
+
+    const poll = report.poll();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(report.shown()).toEqual(["old keywords", undefined]);
+
+    first.resolve("old summary");
+    await poll;
+    expect(report.shown()).toEqual(NEW);
+  });
+
+  it("reads the figures again when the actions were generated later", async () => {
+    const report = setUp();
+    answerRun(run(TOTAL));
+    await report.poll();
+    report.actions.mockResolvedValue(actionsOf("day 2"));
+
+    expect((await report.poll()).quietPolls).toBe(0);
+
+    expect(report.client.getQueryData(ACTIONS)).toEqual(actionsOf("day 2"));
+    expect(report.shown()).toEqual(NEW);
+  });
+
+  it("reads the figures again after an invalidation", async () => {
+    const report = setUp();
+    answerRun(run(TOTAL));
+    await report.poll();
+    await report.client.invalidateQueries({ queryKey: KEYWORDS });
+
+    await report.poll();
+
+    expect(report.shown()).toEqual(NEW);
+  });
+
+  it("reads figures older than five minutes again", async () => {
+    const report = setUp();
+    answerRun(run(TOTAL));
+    await report.poll();
+    vi.advanceTimersByTime(FIGURES_MAX_AGE_MS);
+    await report.poll();
+    expect(report.shown()).toEqual(OLD);
+
+    vi.advanceTimersByTime(1);
+    await report.poll();
+    expect(report.shown()).toEqual(NEW);
+  });
+});

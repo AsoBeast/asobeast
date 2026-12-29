@@ -5,7 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import type { AppDetail } from "@asobeast/shared";
 import { PrintReportButton } from "@/components/app-detail/PrintReportButton";
 import { formatDay } from "@/lib/format";
+import { useCachedQueryData } from "@/lib/use-cached-query-data";
 import { UTC_DAYS_NOTE } from "@/lib/utc-day";
+import { progressPollInterval } from "./report-progress";
 import { reportReads, type ReportReads } from "./report-reads";
 import { ReportCompetitors } from "./ReportCompetitors";
 import { ReportKeywords } from "./ReportKeywords";
@@ -66,6 +68,17 @@ const SECTIONS: Section[] = [
   },
 ];
 
+function useReportProgress(reads: ReportReads) {
+  const keywords = useCachedQueryData(reads.keywords.queryKey);
+  return useQuery({
+    ...reads.progress,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: ({ state }) =>
+      progressPollInterval(state, keywords) !== false,
+    refetchInterval: ({ state }) => progressPollInterval(state, keywords),
+  });
+}
+
 export function ReportPage({
   app: { id, country },
   day,
@@ -77,7 +90,7 @@ export function ReportPage({
     () => reportReads({ id, country }, day),
     [id, country, day],
   );
-  const { isPending } = useQuery(reads.firstRun);
+  const { isPending } = useReportProgress(reads);
   const [settled, setSettled] = useState(0);
   const onSettled = useCallback(
     (change: number) => setSettled((count) => count + change),
