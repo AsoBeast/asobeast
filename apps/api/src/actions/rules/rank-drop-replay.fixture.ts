@@ -184,6 +184,7 @@ function shownBy(detection: DetectedAction, today: string): StoredRow {
 export interface Replay {
   opened: { rule: DetectedAction['rule']; day: number }[];
   days: ShownAction[][];
+  rows: AnchorsByFingerprint;
 }
 
 export function replay(scenario: Scenario): Replay {
@@ -222,5 +223,5 @@ export function replay(scenario: Scenario): Replay {
       }),
     );
   });
-  return { opened, days };
+  return { opened, days, rows };
 }

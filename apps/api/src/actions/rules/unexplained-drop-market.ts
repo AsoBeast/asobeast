@@ -10,6 +10,7 @@ import {
   comparableVisibility,
   VisibilityComparison,
 } from './comparable-visibility';
+import { confirmedRankings } from './confirmed-checks';
 import {
   daysBetween,
   dropConfirmed,
@@ -17,7 +18,7 @@ import {
   keywordsFallConfirmed,
   OnsetInput,
 } from './drop-onset';
-import { droppedSince } from './dropped-keywords';
+import { droppedSince, FallChecks } from './dropped-keywords';
 import { indexedChangesOf } from './indexed-changes';
 import {
   meanVolatility,
@@ -29,7 +30,7 @@ import {
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
-import { dateBefore, dateDaysAgo, windowStart, withinWindow } from './window';
+import { dateDaysAgo, windowStart, withinWindow } from './window';
 
 export const UNEXPLAINED_WINDOW_DAYS = 14;
 export const UNEXPLAINED_RECENT_DAYS = 3;
@@ -69,6 +70,7 @@ export function explainingChange(
 
 export interface VisibilityShift {
   comparison: VisibilityComparison | null;
+  confirmed: VisibilityComparison | null;
   points: number;
   baselineDates: string[];
   laterDates: string[];
@@ -88,14 +90,15 @@ export function visibilityShift(
   const baseline = points.filter((point) => point.date <= baselineTo);
   if (baseline.length < UNEXPLAINED_MIN_BASELINE_POINTS) return null;
   const baselineDates = baseline.map((point) => point.date);
-  const comparison = comparableVisibility(
-    app.keywordsByCountry.get(country) ?? [],
-    app.rankingDaysByKeyword,
-    baselineDates,
-    points.slice(-UNEXPLAINED_RECENT_DAYS).map((point) => point.date),
-  );
+  const recentDates = points
+    .slice(-UNEXPLAINED_RECENT_DAYS)
+    .map((point) => point.date);
+  const keywords = app.keywordsByCountry.get(country) ?? [];
+  const compare = (rankings: ActionContextApp['rankingDaysByKeyword']) =>
+    comparableVisibility(keywords, rankings, baselineDates, recentDates);
   return {
-    comparison,
+    comparison: compare(app.rankingDaysByKeyword),
+    confirmed: compare(confirmedRankings(app.rankingDaysByKeyword, keywords)),
     points: points.length,
     baselineDates,
     laterDates: points
@@ -117,9 +120,10 @@ export const fallenSince = (
   { app, rankDropThreshold }: Market,
   keywords: readonly TrackedKeywordItem[],
   since: string,
+  checks: FallChecks,
 ): ActionDroppedKeyword[] =>
   droppedSince({
-    checks: 'seen',
+    checks,
     keywords,
     rankingDays: app.rankingDaysByKeyword,
     since,
@@ -161,6 +165,7 @@ export interface Judged {
   after: number;
   points: number;
   since: string;
+  dropped: ActionDroppedKeyword[];
   withheld: boolean;
 }
 
@@ -185,11 +190,7 @@ export function judgedDetection(
     visibilityDelta: delta,
     windowDays: UNEXPLAINED_WINDOW_DAYS,
     trackedKeywords: active.length,
-    droppedKeywords: fallenSince(
-      market,
-      active,
-      dateBefore(judged.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
-    ),
+    droppedKeywords: judged.dropped,
     meanVolatility: volatility,
     lastOwnChangeAt: ownChangeDays(app, country).at(-1) ?? null,
     since: judged.since,

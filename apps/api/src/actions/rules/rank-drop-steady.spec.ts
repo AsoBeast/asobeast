@@ -5,6 +5,7 @@ import {
   PositionOn,
   removed,
   replay,
+  runOn,
   Scenario,
   ShownAction,
 } from './rank-drop-replay.fixture';
@@ -55,11 +56,19 @@ const figuresOf = (days: readonly ShownAction[][]) =>
     })),
   );
 
+const namedOf = (days: readonly ShownAction[][]) =>
+  days.map((actions) => actions.map(({ named }) => named));
+
 const RULES = [
   {
     rule: 'rank.investigate_drop' as const,
     changedOn: [0],
     shown: { points: 11.9, impact: 68, priority: 'high', named: FALLEN },
+  },
+  {
+    rule: 'rank.investigate_unexplained_drop' as const,
+    changedOn: [],
+    shown: { points: 11.9, impact: 86, priority: 'critical', named: FALLEN },
   },
 ];
 
@@ -68,8 +77,6 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
     replay({ changedOn, runs, ...scenario });
   const pointsOn = (days: readonly ShownAction[][]) =>
     days.map((actions) => actions.map(({ points }) => points));
-  const namedOn = (days: readonly ShownAction[][]) =>
-    days.map((actions) => actions.map(({ named }) => named));
 
   describe('through one bad day', () => {
     it.each([
@@ -90,16 +97,15 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
       { beside: 'the day before', unchecked: [BAD_DAY - 1] },
       { beside: 'the day after', unchecked: [BAD_DAY + 1] },
       { beside: 'the two days after', unchecked: [BAD_DAY + 1, BAD_DAY + 2] },
-    ])('keeps its figures with no check on $beside', ({ unchecked }) => {
-      const { days } = from(daysFrom(6, 14), {
-        positionOn: uncheckedOn(
-          unchecked,
-          KEYWORDS,
-          missingOn([BAD_DAY], fellTo(9)),
-        ),
-      });
+    ])('changes nothing with no check on $beside', ({ unchecked }) => {
+      const runs = daysFrom(6, 14);
+      const quiet = uncheckedOn(unchecked, KEYWORDS, fellTo(9));
+      const bad = from(runs, { positionOn: missingOn([BAD_DAY], quiet) });
 
-      expect(figuresOf(days)).toEqual(daysFrom(6, 14).map(() => [shown]));
+      expect(figuresOf(bad.days)).toEqual(
+        figuresOf(from(runs, { positionOn: quiet }).days),
+      );
+      expect(pointsOn(bad.days)).toEqual(runs.map(() => [11.9]));
     });
 
     it('keeps its figures when half of the keywords were not checked that day', () => {
@@ -135,7 +141,7 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
       { how: 'paused', leave: paused },
       { how: 'removed', leave: removed },
     ])('names no more after a fallen keyword was $how', ({ leave }) => {
-      const runs = daysFrom(8, 13);
+      const runs = daysFrom(6, 13);
       const onDay = leave(['kw_1'], 7);
       const quiet = from(runs, { positionOn: fellTo(9), onDay });
       const bad = from(runs, {
@@ -144,7 +150,7 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
       });
 
       expect(figuresOf(bad.days)).toEqual(figuresOf(quiet.days));
-      expect(bad.days[0][0].named).toEqual(FALLEN.slice(1));
+      expect(bad.days.at(-1)?.[0].named).toEqual(FALLEN.slice(1));
     });
 
     it('never names a keyword added after the fall', () => {
@@ -152,35 +158,37 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
         if (keywordId === 'kw_new') return dropDay < 7 ? undefined : 40;
         return fellTo(9)(dropDay, keywordId);
       };
-      const { days } = from(daysFrom(8, 13), {
+      const { days } = from(daysFrom(6, 13), {
         keywords: [...KEYWORDS, 'kw_new'],
         positionOn: missingOn([BAD_DAY], added, [...KEYWORDS, 'kw_new']),
       });
 
-      expect(namedOn(days)).toEqual(daysFrom(8, 13).map(() => [FALLEN]));
-      expect(pointsOn(days)).toEqual(daysFrom(8, 13).map(() => [11.9]));
+      expect(namedOf(days)).toEqual(daysFrom(6, 13).map(() => [FALLEN]));
+      expect(pointsOn(days)).toEqual(daysFrom(6, 13).map(() => [11.9]));
     });
   });
 
   describe('when the fall gets deeper', () => {
     it('shows the deeper fall from its second day', () => {
-      const { days } = from(daysFrom(8, 12), {
+      const { days } = from(daysFrom(6, 12), {
         positionOn: fromDay(BAD_DAY, fellTo(30), fellTo(9)),
       });
 
-      expect(figuresOf(days).slice(0, 2)).toEqual([[shown], [shown]]);
-      const [first, second, third] = pointsOn(days.slice(2)).flat();
+      expect(figuresOf(days).slice(0, 4)).toEqual(
+        daysFrom(6, BAD_DAY).map(() => [shown]),
+      );
+      const [first, second, third] = pointsOn(days.slice(4)).flat();
       expect(first).toBeGreaterThan(11.9);
       expect(second).toBeGreaterThan(first ?? 0);
       expect(third).toBe(second);
     });
 
     it('adds a keyword that falls later on its second day', () => {
-      const { days } = from(daysFrom(8, 11), {
+      const { days } = from(daysFrom(6, 11), {
         positionOn: fromDay(BAD_DAY, fellTo(9, [...FALLEN, 'kw_7']), fellTo(9)),
       });
 
-      expect(namedOn(days)).toEqual([
+      expect(namedOf(days.slice(2))).toEqual([
         [FALLEN],
         [FALLEN],
         [[...FALLEN, 'kw_7']],
@@ -189,15 +197,17 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
     });
 
     it('waits for the second of two bad days', () => {
-      const { days } = from(daysFrom(8, 14), {
+      const { days } = from(daysFrom(6, 14), {
         positionOn: missingOn([BAD_DAY, BAD_DAY + 1], fellTo(9)),
       });
 
-      expect(figuresOf(days).slice(0, 2)).toEqual([[shown], [shown]]);
-      expect(days[2][0].named).toEqual(KEYWORDS);
-      expect(days[2][0].points).toBeGreaterThan(11.9);
+      expect(figuresOf(days).slice(0, 4)).toEqual(
+        daysFrom(6, BAD_DAY).map(() => [shown]),
+      );
+      expect(days[4][0].named).toEqual(KEYWORDS);
+      expect(days[4][0].points).toBeGreaterThan(11.9);
       expect(figuresOf(days).at(-1)).toEqual([shown]);
-      expect(namedOn(days.slice(3))).toEqual(
+      expect(namedOf(days.slice(5))).toEqual(
         daysFrom(11, 14).map(() => [FALLEN]),
       );
     });
@@ -206,7 +216,7 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
   describe('once the keywords are back', () => {
     const backOn = (day: number) => fromDay(day, () => 3, fellTo(9));
     const lastOpenDay = (positionOn: PositionOn): number | undefined => {
-      const runs = daysFrom(7, 16);
+      const runs = daysFrom(6, 16);
       const { days } = from(runs, { positionOn });
       return runs.filter((_, index) => days[index].length > 0).at(-1);
     };
@@ -218,7 +228,7 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
     });
 
     it('keeps its last figures until it closes', () => {
-      const { days } = from(daysFrom(8, 16), {
+      const { days } = from(daysFrom(6, 16), {
         positionOn: missingOn([BAD_DAY], backOn(BAD_DAY)),
       });
       const points = pointsOn(days).flat();
@@ -242,6 +252,75 @@ describe('without a fall', () => {
       expect(opened).toEqual([]);
     },
   );
+});
+
+describe('a market where two days in a row each miss other keywords', () => {
+  it.each([
+    { after: 'a change of your own', changedOn: [7] },
+    { after: 'no change', changedOn: [] },
+  ])('opens nothing after $after', ({ changedOn }) => {
+    const { opened } = replay({
+      positionOn: missingOn(
+        [12],
+        missingOn([13], () => 3, KEYWORDS.slice(5)),
+        KEYWORDS.slice(0, 5),
+      ),
+      changedOn,
+      runs: daysFrom(10, 18),
+    });
+
+    expect(opened).toEqual([]);
+  });
+});
+
+describe('a small unexplained fall', () => {
+  const small = KEYWORDS.slice(0, 4);
+  const positionOn: PositionOn = (dropDay, keywordId) =>
+    dropDay >= 1 && small.includes(keywordId) ? 20 : 7;
+  const runs = daysFrom(2, 18);
+
+  it('ends after its 14 days as if there had been no bad day', () => {
+    const quiet = replay({ positionOn, runs });
+    const bad = replay({ positionOn: missingOn([BAD_DAY], positionOn), runs });
+
+    expect(figuresOf(bad.days)).toEqual(figuresOf(quiet.days));
+    expect(bad.opened).toHaveLength(1);
+    expect(bad.days.at(-1)).toEqual([]);
+  });
+
+  it.each([
+    { left: 0, named: [] },
+    { left: 2, named: small.slice(2) },
+  ])(
+    'closes with $left keywords down though a bad day follows the first day back',
+    ({ named }) => {
+      const partlyBack: PositionOn = (dropDay, keywordId) =>
+        dropDay >= 8 && !named.includes(keywordId)
+          ? 7
+          : positionOn(dropDay, keywordId);
+      const { days } = replay({
+        positionOn: missingOn([BAD_DAY], partlyBack),
+        runs: daysFrom(6, 12),
+      });
+
+      expect(namedOf(days)).toEqual([
+        [small],
+        [small],
+        [small],
+        [small],
+        [small],
+        [],
+        [],
+      ]);
+    },
+  );
+
+  it('holds the advice of the keywords it names on the bad day alone', () => {
+    const scenario = { positionOn: missingOn([BAD_DAY], positionOn), runs };
+    const { rows } = replay({ ...scenario, runs: daysFrom(2, BAD_DAY - 1) });
+
+    expect(runOn(scenario, BAD_DAY, rows).holds).toEqual(small);
+  });
 });
 
 describe('a fall after your change that only the keywords show', () => {

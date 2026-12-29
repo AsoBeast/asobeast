@@ -1,9 +1,13 @@
-import type { TrackedKeywordItem } from '@asobeast/shared';
+import type {
+  ActionDroppedKeyword,
+  TrackedKeywordItem,
+} from '@asobeast/shared';
 import {
   ActionAnchor,
   anchorExpired,
   KEYWORD_ANCHOR_MAX_DAYS,
 } from '../action-anchors';
+import type { FallChecks } from './dropped-keywords';
 import {
   fallenSince,
   Market,
@@ -13,6 +17,7 @@ import {
 import { dateBefore } from './window';
 
 export interface FallenKeywords {
+  named: ActionDroppedKeyword[];
   down: boolean;
   mayBeDown: boolean;
 }
@@ -35,16 +40,27 @@ export function namedIds(evidence: unknown): string[] {
     : [];
 }
 
+const droppedSinceAnchor = (
+  market: Market,
+  anchor: ActionAnchor,
+  keywords: TrackedKeywordItem[],
+  checks: FallChecks,
+): ActionDroppedKeyword[] =>
+  fallenSince(
+    market,
+    keywords,
+    dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
+    checks,
+  );
+
 export const fallenSinceAnchor = (
   market: Market,
   anchor: ActionAnchor,
   keywords: TrackedKeywordItem[],
 ): string[] =>
-  fallenSince(
-    market,
-    keywords,
-    dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
-  ).map(({ keywordId }) => keywordId);
+  droppedSinceAnchor(market, anchor, keywords, 'seen').map(
+    ({ keywordId }) => keywordId,
+  );
 
 function possiblyDown(market: Market, anchor: ActionAnchor): Set<string> {
   const tracked = market.app.keywordsByCountry.get(market.country) ?? [];
@@ -70,13 +86,13 @@ export function fallenKeywords(
   market: Market,
   anchor: ActionAnchor,
 ): FallenKeywords {
+  const named = droppedSinceAnchor(market, anchor, market.active, 'confirmed');
   if (anchorExpired(anchor, market.now, KEYWORD_ANCHOR_MAX_DAYS)) {
-    return { down: false, mayBeDown: false };
+    return { named, down: false, mayBeDown: false };
   }
   return {
-    down:
-      fallenSinceAnchor(market, anchor, market.active).length >=
-      UNEXPLAINED_MIN_DROPPED_KEYWORDS,
+    named,
+    down: named.length >= UNEXPLAINED_MIN_DROPPED_KEYWORDS,
     mayBeDown:
       possiblyDown(market, anchor).size >= UNEXPLAINED_MIN_DROPPED_KEYWORDS,
   };
