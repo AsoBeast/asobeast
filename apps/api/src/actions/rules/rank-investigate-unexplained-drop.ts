@@ -1,4 +1,5 @@
 import type {
+  ActionDroppedKeyword,
   RankInvestigateUnexplainedDropEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
@@ -195,17 +196,23 @@ function storedDroppedIds(evidence: unknown): string[] {
   return (droppedKeywords ?? []).map(({ keywordId }) => keywordId);
 }
 
-function fallenKeywords(market: Market, anchor: ActionAnchor): FallenKeywords {
-  const { app, active, rankDropThreshold, now } = market;
-  if (anchorExpired(anchor, now, KEYWORD_ANCHOR_MAX_DAYS)) {
-    return { down: false, mayBeDown: false };
-  }
-  const fallen = droppedSince(
+const fallenSinceAnchor = (
+  { app, active, rankDropThreshold }: Market,
+  anchor: ActionAnchor,
+): ActionDroppedKeyword[] =>
+  droppedSince(
     app,
     active,
     dateBefore(anchor.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
     rankDropThreshold,
-  ).length;
+  );
+
+function fallenKeywords(market: Market, anchor: ActionAnchor): FallenKeywords {
+  const { active, now } = market;
+  if (anchorExpired(anchor, now, KEYWORD_ANCHOR_MAX_DAYS)) {
+    return { down: false, mayBeDown: false };
+  }
+  const fallen = fallenSinceAnchor(market, anchor).length;
   const activeIds = new Set(active.map(({ keywordId }) => keywordId));
   const left = storedDroppedIds(anchor.evidence).filter(
     (keywordId) => !activeIds.has(keywordId),
@@ -304,15 +311,20 @@ function anchoredJudgement(
   });
 }
 
-function detectInCountry(market: Market): DetectedAction | null {
+function openAnchor(market: Market): ActionAnchor | null {
   const stored = anchorOf(
     market.app,
     subjectOf(market),
     market.now,
     RANK_ANCHOR_MAX_DAYS,
   );
-  const anchor =
-    stored !== null && smallRankFallRanOut(stored, market.now) ? null : stored;
+  return stored !== null && smallRankFallRanOut(stored, market.now)
+    ? null
+    : stored;
+}
+
+function detectInCountry(market: Market): DetectedAction | null {
+  const anchor = openAnchor(market);
   if (market.active.length < UNEXPLAINED_MIN_KEYWORDS) {
     return anchor === null ? null : heldUnexplained(market);
   }
@@ -321,27 +333,53 @@ function detectInCountry(market: Market): DetectedAction | null {
   return anchored === undefined ? slidingJudgement(market) : anchored;
 }
 
+const marketsOf = (context: ActionContext, now: Date): Market[] =>
+  context.apps.flatMap((app) =>
+    [...app.keywordsByCountry].map(([country, keywords]) => ({
+      app,
+      country,
+      active: keywords.filter((keyword) => keyword.active),
+      rankDropThreshold: context.rankDropThreshold,
+      searchChanges: context.searchRevisionChanges.get(app.store) ?? [],
+      now,
+    })),
+  );
+
 export function detectRankInvestigateUnexplainedDrop(
   context: ActionContext,
   now: Date,
 ): DetectedAction[] {
-  return context.apps.flatMap((app) =>
-    [...app.keywordsByCountry.keys()]
-      .map((country) =>
-        detectInCountry({
-          app,
-          country,
-          active: (app.keywordsByCountry.get(country) ?? []).filter(
-            (keyword) => keyword.active,
-          ),
-          rankDropThreshold: context.rankDropThreshold,
-          searchChanges: context.searchRevisionChanges.get(app.store) ?? [],
-          now,
-        }),
-      )
-      .filter((detection): detection is DetectedAction => detection !== null),
-  );
+  return marketsOf(context, now)
+    .map(detectInCountry)
+    .filter((detection): detection is DetectedAction => detection !== null);
 }
+
+export interface FallenMarket {
+  appId: string;
+  country: string;
+  keywords: ActionDroppedKeyword[];
+}
+
+function fallenIn(market: Market): ActionDroppedKeyword[] {
+  const detection = detectInCountry(market);
+  if (detection === null) return [];
+  if (!detection.withheld) {
+    return (detection.evidence as RankInvestigateUnexplainedDropEvidence)
+      .droppedKeywords;
+  }
+  const anchor = openAnchor(market);
+  return anchor === null ? [] : fallenSinceAnchor(market, anchor);
+}
+
+export const fallenMarkets = (
+  context: ActionContext,
+  now: Date,
+): FallenMarket[] =>
+  marketsOf(context, now).map((market) => ({
+    appId: market.app.id,
+    country: market.country,
+    keywords: fallenIn(market),
+  }));
 
 export const rankInvestigateUnexplainedDropDetector: ActionDetector = {
   rule: 'rank.investigate_unexplained_drop',

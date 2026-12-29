@@ -225,6 +225,7 @@ describe('an unexplained drop that lasts', () => {
         'live',
         'live',
       ]);
+      expect(runs.map(({ holds }) => holds)).toEqual(runs.map(() => FALLEN));
     });
 
     it('stays open while two keywords take turns around the threshold', () => {
@@ -356,9 +357,25 @@ describe('an unexplained drop that lasts', () => {
         onDay: row.leave(FALLEN.slice(0, 2), 5),
       });
 
-      expect(statesOf(runs)).toEqual([
-        'live',
-        ...daysFrom(5, 10).map(() => 'held'),
+      expect(runs.map(({ state, holds }) => [state, holds])).toEqual([
+        ['live', FALLEN],
+        ...daysFrom(5, 10).map(() => ['held', FALLEN.slice(2)]),
+      ]);
+    });
+
+    it('holds only the advice of a keyword that is still down', () => {
+      const runs = follow({
+        positionOn: backFrom(7, FALLEN.slice(2, 3)),
+        runs: daysFrom(4, 8),
+        onDay: paused(FALLEN.slice(0, 2), 5),
+      });
+
+      expect(runs.map(({ state, holds }) => [state, holds])).toEqual([
+        ['live', FALLEN],
+        ['held', FALLEN.slice(2)],
+        ['held', FALLEN.slice(2)],
+        ['held', FALLEN.slice(3)],
+        ['held', FALLEN.slice(3)],
       ]);
     });
 

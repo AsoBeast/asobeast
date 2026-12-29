@@ -1,13 +1,9 @@
-import type {
-  ActionEvidence,
-  KeywordHoldRule,
-  RankInvestigateUnexplainedDropEvidence,
-} from '@asobeast/shared';
+import type { ActionEvidence, KeywordHoldRule } from '@asobeast/shared';
 import type { ActionContext } from '../action-context';
 import type { DetectedAction } from '../action-rule';
 import { searchChangeWithin } from '../search-change-window';
 import {
-  detectRankInvestigateUnexplainedDrop,
+  fallenMarkets,
   UNEXPLAINED_WINDOW_DAYS,
 } from './rank-investigate-unexplained-drop';
 import { isVolatile } from './serp-volatility';
@@ -21,23 +17,13 @@ export const heldKey = (
 ): string => `${appId}:${country}:${keywordId}`;
 
 function droppedKeys(context: ActionContext, now: Date): string[] {
-  return detectRankInvestigateUnexplainedDrop(context, now)
+  return fallenMarkets(context, now)
     .filter(
-      (detection) =>
-        !detection.withheld &&
-        !searchChangeWithin(
-          context,
-          detection.appId,
-          UNEXPLAINED_WINDOW_DAYS,
-          now,
-        ),
+      ({ appId }) =>
+        !searchChangeWithin(context, appId, UNEXPLAINED_WINDOW_DAYS, now),
     )
-    .flatMap((detection) =>
-      (
-        detection.evidence as RankInvestigateUnexplainedDropEvidence
-      ).droppedKeywords.map((keyword) =>
-        heldKey(detection.appId, detection.country, keyword.keywordId),
-      ),
+    .flatMap(({ appId, country, keywords }) =>
+      keywords.map(({ keywordId }) => heldKey(appId, country, keywordId)),
     );
 }
 
