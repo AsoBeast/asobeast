@@ -33,6 +33,7 @@ export default async function AppReportPage({ params }: ReportRouteProps) {
   if (app.isCompetitor) notFound();
   const day = todayUtc();
   const reads = reportReads(app, day);
+  await queryClient.prefetchQuery(reads.progress);
   void queryClient.prefetchQuery(reads.audit);
   void queryClient.prefetchQuery(reads.summary);
   void queryClient.prefetchQuery(reads.visibility);
@@ -42,7 +43,6 @@ export default async function AppReportPage({ params }: ReportRouteProps) {
   void queryClient.prefetchQuery(reads.histogram);
   void queryClient.prefetchQuery(reads.themes);
   void queryClient.prefetchQuery(reads.actions);
-  await queryClient.prefetchQuery(reads.progress);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
