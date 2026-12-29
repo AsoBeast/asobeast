@@ -14,6 +14,7 @@ export {
   claimsInTitle,
   offersFree,
   policyClaims,
+  UNPROVABLE_TERMS,
   unprovableClaims,
   withoutClaims,
 } from './policy-claims';

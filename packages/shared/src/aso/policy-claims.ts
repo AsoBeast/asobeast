@@ -113,7 +113,7 @@ const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
     'will',
   ]),
 };
-const RANK_CLAIM = /#\s?1(?!\d)/;
+const RANK_CLAIM = /#\s*1(?!\d)/;
 const DISCOUNT_CLAIM = /\p{N}+\s?%[\s-]?off(?![\p{L}\p{N}])/iu;
 const DIGIT = /\p{N}/u;
 const HYPHENATED = /\p{L}-$/u;
@@ -261,12 +261,9 @@ export const offersFree = (
   ownNames: readonly string[] = [],
 ): boolean => claimedTerms(keyword, ownNames).includes('free');
 
-const UNPROVABLE_TERMS: ReadonlySet<string> = new Set([
-  'best',
-  'top',
-  'number one',
-  '#1',
-]);
+export const UNPROVABLE_TERMS = ['best', 'top', 'number one', '#1'] as const;
+
+const UNPROVABLE: ReadonlySet<string> = new Set(UNPROVABLE_TERMS);
 
 const RANKED_FIRST =
   /(?<![\p{L}\p{N}])(?:number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d|\s+\d+(?![\p{L}\p{N}]))/iu;
@@ -280,9 +277,7 @@ export const unprovableClaims = (
   keyword: string,
   ownNames: readonly string[] = [],
 ): string[] => [
-  ...claimedTerms(keyword, ownNames).filter((term) =>
-    UNPROVABLE_TERMS.has(term),
-  ),
+  ...claimedTerms(keyword, ownNames).filter((term) => UNPROVABLE.has(term)),
   ...firstPlaceClaims(keyword),
 ];
 

@@ -2,6 +2,7 @@ import { Store } from '@prisma/client';
 import {
   KEYWORD_FIELD_CHAR_LIMIT,
   LintContext,
+  MetadataField,
   PLAY_POLICY_TERMS,
   MetadataAuditResult,
   TrackedKeywordItem,
@@ -342,10 +343,13 @@ describe('store rules', () => {
     }
   });
 
-  it('the App Store rules are unchanged', () => {
+  it('the App Store title and subtitle rules forbid a claim to be first', () => {
+    const noClaim =
+      'Never claim to be first, in any language: no "best", "top", "number one", "#1", except inside the app\'s own name.';
+
     expect(rulesOf(Store.APP_STORE)).toEqual([
-      '- Title: max 30 chars, indexed, highest weight — lead with the primary keyword.',
-      '- Subtitle: max 30 chars, indexed — add secondary keywords, never repeat the title.',
+      `- Title: max 30 chars, indexed, highest weight — lead with the primary keyword. ${noClaim}`,
+      `- Subtitle: max 30 chars, indexed — add secondary keywords, never repeat the title. ${noClaim}`,
       '- Keyword field: max 100 chars, comma-separated with NO spaces, singular forms, no words already in title or subtitle, no brand or category words.',
       '- Description: not indexed — write for conversion with a strong first line.',
     ]);
@@ -377,6 +381,41 @@ describe('store rules', () => {
     expect(title.issues.map((issue) => issue.rule)).not.toContain(
       'policy-term',
     );
+  });
+});
+
+describe('a claim to be first in an App Store draft', () => {
+  const messagesOf = (field: MetadataField, value: string, store: Store) =>
+    validateDrafts(
+      { drafts: [{ field, value, rationale: 'r' }] },
+      store,
+      [field],
+      { ...EMPTY_CONTEXT, ownNames: ['Best Fiends'] },
+    )[0]
+      .issues.filter(({ rule }) => rule === 'policy-term')
+      .map(({ message }) => message);
+
+  it.each<MetadataField>(['title', 'subtitle'])(
+    'is an error in the %s',
+    (field) => {
+      expect(messagesOf(field, 'Top Match Puzzle', Store.APP_STORE)).toEqual([
+        'App Review may reject "top" as a claim you cannot prove.',
+      ]);
+    },
+  );
+
+  it.each<[MetadataField, string]>([
+    ['title', 'Best Fiends: Puzzle'],
+    ['keywordField', 'best,top,puzzle'],
+    ['description', 'The top puzzle game.'],
+  ])('is not read in the %s "%s"', (field, value) => {
+    expect(messagesOf(field, value, Store.APP_STORE)).toEqual([]);
+  });
+
+  it('keeps the message of a Google Play draft', () => {
+    expect(messagesOf('title', 'Top Match Puzzle', Store.GOOGLE_PLAY)).toEqual([
+      'Google Play does not allow "top" here.',
+    ]);
   });
 });
 

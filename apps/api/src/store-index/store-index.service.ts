@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, Store } from '@prisma/client';
 import { addDays, toDateKey } from '../analytics/days';
+import { chunksOf } from '../common/chunks';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadTopTens } from '../rankings/top-ten';
 import {
@@ -50,11 +51,6 @@ const marketKey = (store: Store, country: string): string =>
 
 const storedKey = (store: Store, country: string, day: Date): string =>
   `${marketKey(store, country)}|${toDateKey(day)}`;
-
-const chunksOf = <T>(items: readonly T[], size: number): T[][] =>
-  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
-    items.slice(index * size, (index + 1) * size),
-  );
 
 const byTime = (a: Date, b: Date): number => a.getTime() - b.getTime();
 

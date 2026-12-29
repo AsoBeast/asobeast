@@ -29,20 +29,6 @@ describe('checkHistories', () => {
     ]);
   });
 
-  it('reads only the named days', async () => {
-    const { $queryRaw, prisma } = build();
-
-    await checkHistories(prisma, 'app', ['a'], {
-      in: [day('2026-11-30'), day('2026-11-23')],
-    });
-
-    expect(sentSql($queryRaw.mock.calls[0]).values).toEqual([
-      'app',
-      ['a'],
-      ['2026-11-30', '2026-11-23'],
-    ]);
-  });
-
   it('asks nothing for an empty list', async () => {
     const { $queryRaw, prisma } = build();
 

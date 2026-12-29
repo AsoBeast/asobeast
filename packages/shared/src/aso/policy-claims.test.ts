@@ -285,6 +285,7 @@ describe('unprovableClaims', () => {
     ['number one planner', ['number one']],
     ['#1 planner', ['#1']],
     ['# 1 planner', ['#1']],
+    ['#  1 planner', ['#1']],
     ['number 1 puzzle', ['number 1']],
     ['no. 1 puzzle', ['no 1']],
     ['No 1 planner', ['no 1']],
