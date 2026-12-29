@@ -835,6 +835,33 @@ describe('ActionsGenerator', () => {
       ]);
     });
 
+    it.each([
+      ['subtitle', 0],
+      ['title', 1],
+    ])(
+      'judges a done %s audit row from its evidence while the subtitle is unread',
+      async (factorId, verified) => {
+        useDetectors([{ rule: 'audit.fix_factor', detect: () => [] }]);
+        const prisma = buildPrisma(
+          storedRow('abc', {
+            rule: 'audit.fix_factor',
+            status: 'DONE',
+            missedSince: MISSED_YESTERDAY,
+            evidence: { rule: 'audit.fix_factor', factorId },
+          }),
+        );
+
+        const result = await generatorFor(
+          actionContext([contextApp({ subtitleUnread: true })], {
+            workspaceId: 'ws_default',
+          }),
+          prisma,
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result.verified).toBe(verified);
+      },
+    );
+
     it('leaves a done row untouched when its detector crashed', async () => {
       useDetectors([
         {
