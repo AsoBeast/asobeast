@@ -33,12 +33,18 @@ export async function followedSecondLines(
     },
     orderBy: { capturedAt: 'desc' },
     distinct: ['appId'],
-    select: { appId: true, subtitle: true, summary: true },
+    select: {
+      appId: true,
+      subtitle: true,
+      subtitleUnread: true,
+      summary: true,
+    },
   });
   const storeAppIdOf = new Map(apps.map((app) => [app.id, app.storeAppId]));
   const secondLineOf = SECOND_LINE[store];
   const lines = new Map<string, string | null>();
   for (const snapshot of snapshots) {
+    if (snapshot.subtitleUnread) continue;
     const storeAppId = storeAppIdOf.get(snapshot.appId);
     if (storeAppId !== undefined && !lines.has(storeAppId)) {
       lines.set(storeAppId, secondLineOf(snapshot) || null);

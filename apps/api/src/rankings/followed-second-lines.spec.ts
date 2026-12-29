@@ -51,7 +51,12 @@ describe('followedSecondLines', () => {
       },
       orderBy: { capturedAt: 'desc' },
       distinct: ['appId'],
-      select: { appId: true, subtitle: true, summary: true },
+      select: {
+        appId: true,
+        subtitle: true,
+        subtitleUnread: true,
+        summary: true,
+      },
     });
     expect([...subtitles]).toEqual([
       ['home-store', 'Habit tracker and planner'],
@@ -116,6 +121,26 @@ describe('followedSecondLines', () => {
     expect([...subtitles]).toEqual([
       ['self-store', 'Habit tracker und Planer'],
     ]);
+  });
+
+  it('leaves out an app whose subtitle was not read', async () => {
+    const { prisma } = setup([
+      { appId: 'unread-app', subtitle: null, subtitleUnread: true },
+      { appId: 'empty-app', subtitle: null, subtitleUnread: false },
+    ]);
+
+    const lines = await followedSecondLines(
+      prisma,
+      Store.APP_STORE,
+      [
+        { id: 'unread-app', storeAppId: 'unread-store', country: 'us' },
+        { id: 'empty-app', storeAppId: 'empty-store', country: 'us' },
+      ],
+      'us',
+      '2026-07-01',
+    );
+
+    expect([...lines]).toEqual([['empty-store', null]]);
   });
 
   it('reads the short description of a google play listing', async () => {
