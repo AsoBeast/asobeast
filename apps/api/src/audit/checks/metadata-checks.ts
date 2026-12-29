@@ -129,7 +129,8 @@ const carriedText = (context: AuditContext, keyword: string): string => {
   const { title, ownNames, languages } = context;
   const names = [...ownNames, titleNameOf(title).text];
   const cut = cutClaims(keyword, names, languages);
-  const held = [keyword, cut.text].find(
+  const plain = cutClaims(keyword, ownNames, languages);
+  const held = [keyword, cut.text, plain.text].find(
     (text) =>
       text !== '' && backsKeyword(context, text) && coversPhrase(title, text),
   );

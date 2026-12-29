@@ -742,21 +742,26 @@ describe('subtitleChecks', () => {
       ).toMatchObject({ score: 10, advice: null });
     });
 
-    it('counts for a paid app the words its title may carry', () => {
-      expect(
-        titleKeywordOf(
-          appStoreContext({
-            title: 'Flow: Puzzle Games Free',
-            paid: true,
-            keywords: [keyword('puzzle games free', 'primary', 90)],
-          }),
-        ),
-      ).toMatchObject({
-        score: 10,
-        detail:
-          'The title contains \u201cpuzzle games\u201d, a primary keyword.',
-      });
-    });
+    it.each([
+      ['Flow: Puzzle Games Free', 'puzzle games free', 'puzzle games'],
+      ['Free VPN', 'free vpn', 'vpn'],
+      ['Puzzle Games Free Edition', 'puzzle games free', 'puzzle games'],
+    ])(
+      'counts for a paid app named %s for %s the words %s',
+      (title, text, counted) => {
+        const context = appStoreContext({
+          title,
+          paid: true,
+          keywords: [keyword(text, 'primary', 90)],
+        });
+
+        expect(titleKeywordOf(context)).toMatchObject({
+          score: 10,
+          detail: `The title contains \u201c${counted}\u201d, a primary keyword.`,
+          advice: null,
+        });
+      },
+    );
 
     it('judges the title by the next keyword when a claim leaves no phrase', () => {
       const keywords = [
