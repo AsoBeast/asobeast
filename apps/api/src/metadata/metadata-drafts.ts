@@ -20,6 +20,7 @@ import {
   AppStoreLocalization,
   PLAY_POLICY_TERMS,
   UNPROVABLE_TERMS,
+  withPlainCommas,
 } from '@asobeast/shared';
 import { rankClaimIssues } from './rank-claims';
 
@@ -276,7 +277,7 @@ export const validateDrafts = (
 
 function withinLimit(store: Store, field: MetadataField, value: string) {
   if (field === 'keywordField') {
-    const phrases = value
+    const phrases = withPlainCommas(value)
       .split(',')
       .map((phrase) => phrase.trim().normalize('NFC'));
     return packKeywordField(phrases.filter(Boolean)).join(',');
