@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import { Tag } from "lucide-react";
 import {
   isKeywordTag,
@@ -18,9 +18,16 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { bulkTagTargets, tagSuggestions } from "@/lib/keyword-tags";
+import { matchesSearch } from "@/lib/search-text";
 
 const keywordsCount = (count: number) =>
   `${count} keyword${count === 1 ? "" : "s"}`;
+
+function showTabbedTag({ key, target }: KeyboardEvent<HTMLElement>) {
+  if (key === "Tab" && target instanceof Element) {
+    target.scrollIntoView({ block: "nearest" });
+  }
+}
 
 export function BulkTagPopover({
   keywords,
@@ -40,9 +47,13 @@ export function BulkTagPopover({
   const inputId = useId();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
   const tag = normalizeKeywordTag(input);
   const valid = isKeywordTag(tag);
   const { taggable, tagged, atLimit } = bulkTagTargets(keywords, tag);
+  const suggestions = tagSuggestions([], marketTags).filter((suggestion) =>
+    matchesSearch([suggestion], query),
+  );
 
   function apply(action: KeywordTagAction, keywordIds: string[]) {
     onApply(action, keywordIds, tag);
@@ -54,6 +65,7 @@ export function BulkTagPopover({
       open={open}
       onOpenChange={(next) => {
         if (next && disabled) return;
+        if (next) setQuery("");
         setOpen(next);
       }}
     >
@@ -68,37 +80,58 @@ export function BulkTagPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        side="top"
         align="start"
         aria-label="Tag keywords"
-        className="flex w-72 flex-col gap-3"
+        className="max-h-(--radix-popover-content-available-height) gap-2 overflow-y-auto"
       >
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={inputId}>Tag to add or remove</Label>
-          <Input
-            id={inputId}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-          />
-          <div className="flex flex-wrap gap-1">
-            {tagSuggestions([], marketTags).map((suggestion) => (
+        <Label htmlFor={inputId}>Tag to add or remove</Label>
+        <Input
+          id={inputId}
+          className="shrink-0"
+          value={input}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setQuery(event.target.value);
+          }}
+        />
+        {suggestions.length > 0 ? (
+          <div
+            role="group"
+            aria-label="Suggested tags"
+            onKeyUp={showTabbedTag}
+            className="-m-0.5 flex max-h-46 min-h-7 flex-wrap gap-1 overflow-y-auto overscroll-contain p-0.5"
+          >
+            {suggestions.map((suggestion) => (
               <Button
                 key={suggestion}
                 type="button"
                 variant="outline"
                 size="xs"
+                className="max-w-full"
                 onClick={() => setInput(suggestion)}
               >
-                {suggestion}
+                <span className="truncate">{suggestion}</span>
               </Button>
             ))}
           </div>
-        </div>
+        ) : null}
+        <p
+          role="status"
+          className={
+            suggestions.length > 0
+              ? "sr-only"
+              : "text-caption text-muted-foreground"
+          }
+        >
+          {suggestions.length > 0 ? null : "No matching tags"}
+        </p>
         {valid && atLimit.length > 0 ? (
           <p className="text-caption text-muted-foreground">
             {`Skips ${keywordsCount(atLimit.length)} at the ${KEYWORD_TAGS_MAX} tag limit: ${atLimit.join(", ")}`}
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-1 flex flex-wrap gap-2">
           <Button
             size="sm"
             disabled={!valid || taggable.length === 0}
