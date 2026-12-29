@@ -49,13 +49,21 @@ function lastRunStart(
   return start;
 }
 
+function newestStates(
+  dates: readonly string[],
+  stateOf: StateOf,
+): NonNullable<DayState>[] {
+  const newest: NonNullable<DayState>[] = [];
+  for (const date of [...dates].sort().reverse()) {
+    if (newest.length === DROP_CONFIRMING_WINDOW) break;
+    const state = stateOf(date);
+    if (state !== null) newest.push(state);
+  }
+  return newest;
+}
+
 function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
-  const newest = [...dates]
-    .sort()
-    .reverse()
-    .map(stateOf)
-    .filter((state) => state !== null)
-    .slice(0, DROP_CONFIRMING_WINDOW);
+  const newest = newestStates(dates, stateOf);
   const recovered = newest.indexOf('recovered');
   const sinceRecovery = recovered < 0 ? newest : newest.slice(0, recovered);
   return (
