@@ -409,6 +409,7 @@ test("a link to the section in the address opens it again without a history entr
   await expect
     .poll(() => placeOf(page, "action-plan"))
     .toBe("below the header");
+  await settledScroll(page);
   await expect(page).toHaveURL("/apps/app-1/audit#action-plan");
   expect(await historyLength(page)).toBe(entries);
 });
