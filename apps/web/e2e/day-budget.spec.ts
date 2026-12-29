@@ -65,19 +65,29 @@ test("settings keeps the plan card and names each card the day refused", async (
   await expect(page.getByText("Settings could not be loaded")).toHaveCount(0);
 });
 
-test("settings names the capacity card the day refused to the operator", async ({
+test("an operator keeps the plan card and gets the refused capacity card back", async ({
   page,
+  context,
 }) => {
   await page.goto("/settings");
-
-  await expect(refusal(page, "Capacity could not be loaded")).toContainText(
-    "in 9 hours",
-  );
+  const capacity = refusal(page, "Capacity could not be loaded");
+  await expect(capacity).toContainText("in 9 hours");
   await expect(
     page
       .getByRole("region", { name: "Plan" })
       .getByRole("button", { name: "Manage billing" }),
   ).toBeVisible();
+  const retry = await hydrated(
+    capacity.getByRole("button", { name: "Try again" }),
+  );
+
+  await context.clearCookies({ name: DAY_BUDGET_SPENT_COOKIE });
+  await retry.click();
+
+  await expect(
+    page.getByRole("heading", { name: "Daily request budget" }),
+  ).toBeVisible();
+  await expect(capacity).toHaveCount(0);
 });
 
 test("settings loads the refused cards once the day allows them again", async ({
