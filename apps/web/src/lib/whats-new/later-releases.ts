@@ -83,6 +83,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "AI settings in Admin",
         text: "If you run your own instance, a new AI tab in Admin lets the instance operator save an encrypted API key, optional base URL and model without restarting the server. A Test connection button checks the saved settings without spending any workspace allowance, and setting the provider key, base URL or model in the server environment keeps all three fields locked.",
       },
+      {
+        kind: "improved",
+        title: "A big comparison table no longer freezes the page",
+        text: "On the Competitors page, the table that compares your positions with every competitor now draws only the rows on screen when you track many keywords, so a large workspace opens without freezing the browser. Above fifty rows it scrolls inside its own box with the headings and the totals kept in view. Searching, sorting and the CSV export work as before.",
+      },
     ],
   },
   {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import {
   flexRender,
   useTable,
@@ -19,6 +19,10 @@ import {
   dataTableFeatures,
   type DataTableFeatures,
 } from "@/components/data-table/table-features";
+import {
+  useVirtualRows,
+  VirtualRowSpacer,
+} from "@/components/data-table/useVirtualRows";
 import { useStoredColumnVisibility } from "@/components/data-table/useStoredColumnVisibility";
 import { useUrlSorting } from "@/components/data-table/useUrlSorting";
 import {
@@ -50,6 +54,8 @@ import { useOpenBreakdown } from "./breakdown-opener";
 import { SECTION_BODY, SECTION_SHEET } from "./section-layout";
 
 const TOTALS_CELL = "h-9 align-middle";
+
+const INITIAL_BOX_HEIGHT = 600;
 
 const MARKET_PIN = "w-24 min-w-24 max-w-24 bg-inherit md:sticky md:left-0";
 
@@ -84,10 +90,25 @@ function MatrixSheet({
   multiMarket: boolean;
   onClear: () => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
+  const { virtualize, visible, before, after, measureElement } = useVirtualRows(
+    {
+      rows,
+      scrollRef,
+      initialHeight: INITIAL_BOX_HEIGHT,
+    },
+  );
+  const columnCount = table.getVisibleLeafColumns().length;
   return (
     <div className={SECTION_SHEET}>
-      <Table aria-rowcount={rows.length + (rows.length > 0 ? 2 : 1)}>
+      <Table
+        aria-rowcount={rows.length + (rows.length > 0 ? 2 : 1)}
+        containerRef={scrollRef}
+        containerClassName={
+          virtualize ? "max-h-[70svh] overflow-y-auto" : undefined
+        }
+      >
         <TableCaption className="sr-only">
           Your keyword positions compared with each tracked competitor. Gap rows
           are keywords a competitor ranks for and you do not.
@@ -95,7 +116,7 @@ function MatrixSheet({
             ? " The market column names the storefront of each row."
             : null}
         </TableCaption>
-        <TableHeader>
+        <TableHeader className={virtualize ? "sticky top-0 z-20" : undefined}>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="bg-card">
               {headerGroup.headers.map((header) => (
@@ -117,7 +138,7 @@ function MatrixSheet({
         <TableBody>
           {rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={table.getVisibleLeafColumns().length}>
+              <TableCell colSpan={columnCount}>
                 <FilteredEmpty
                   title="No keywords match these filters"
                   onClear={onClear}
@@ -125,9 +146,12 @@ function MatrixSheet({
               </TableCell>
             </TableRow>
           ) : null}
-          {rows.map((row, index) => (
+          <VirtualRowSpacer height={before} columnCount={columnCount} />
+          {visible.map(({ index, row }) => (
             <TableRow
               key={row.id}
+              ref={virtualize ? measureElement : undefined}
+              data-index={index}
               aria-rowindex={index + 2}
               data-gap={row.original.gap || undefined}
               className="bg-card"
@@ -143,6 +167,7 @@ function MatrixSheet({
               ))}
             </TableRow>
           ))}
+          <VirtualRowSpacer height={after} columnCount={columnCount} />
         </TableBody>
         {rows.length > 0 ? (
           <DataTableFooter
