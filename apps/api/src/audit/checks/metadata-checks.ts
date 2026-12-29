@@ -334,7 +334,19 @@ const removalSentence = (placement: KeywordPlacement): string =>
 
 export const SUBTITLE_COVERAGE_SAMPLE = 5;
 
+const unreadSubtitleCheck = (): RubricCheck =>
+  check({
+    id: 'subtitle-read',
+    label: 'Subtitle',
+    source: 'store',
+    weight: 1,
+    score: null,
+    detail:
+      'The subtitle could not be read from the App Store, so it is not scored. The next refresh tries again.',
+  });
+
 export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
+  if (context.subtitleUnread) return [unreadSubtitleCheck()];
   const subtitle = context.subtitle ?? '';
   const empty = subtitle.trim().length === 0;
   const chars = countChars(subtitle);

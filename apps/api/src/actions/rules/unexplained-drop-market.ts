@@ -29,7 +29,7 @@ import {
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
-import { dateDaysAgo, windowStart, withinWindow } from './window';
+import { dateBefore, dateDaysAgo, windowStart, withinWindow } from './window';
 
 export const UNEXPLAINED_WINDOW_DAYS = 14;
 export const UNEXPLAINED_RECENT_DAYS = 3;
@@ -185,7 +185,7 @@ export function judgedDetection(
   market: Market,
   judged: Judged,
 ): DetectedAction {
-  const { app, country, active, rankDropThreshold, now } = market;
+  const { app, country, active, rankDropThreshold } = market;
   const delta = round1(judged.before - judged.after);
   const volatility = meanVolatility(app, country);
   const baseConfidence =
@@ -205,7 +205,7 @@ export function judgedDetection(
     droppedKeywords: droppedSince(
       app,
       active,
-      dateDaysAgo(now, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
+      dateBefore(judged.since, UNEXPLAINED_KEYWORD_LOOKBACK_DAYS),
       rankDropThreshold,
     ),
     meanVolatility: volatility,

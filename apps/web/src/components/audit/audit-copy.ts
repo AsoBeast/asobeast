@@ -3,6 +3,7 @@ import type {
   AuditCheckStatus,
   AuditEffort,
   AuditFactorAvailability,
+  AuditFactorResult,
   AuditGrade,
   AuditGroupId,
   AuditImpact,
@@ -133,6 +134,17 @@ export const availabilityLabel = (
   }
   return availability === "awaiting-input" ? "Waiting for input" : null;
 };
+
+export function unscoredNote(
+  { availability, checks }: AuditFactorResult,
+  store: Store,
+): string | null {
+  const reason =
+    availability === "awaiting-input" && !checks.some((check) => check.unlock)
+      ? checks[0]?.detail
+      : undefined;
+  return reason ?? availabilityLabel(availability, store);
+}
 
 export const liftLabel = (lift: number | undefined): string =>
   lift === undefined ? "Lift not estimated" : `+${lift} points`;

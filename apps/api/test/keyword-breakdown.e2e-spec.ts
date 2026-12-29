@@ -104,6 +104,7 @@ describe('KeywordsController breakdown (e2e)', () => {
     title: string,
     extra: {
       subtitle?: string;
+      subtitleUnread?: boolean;
       summary?: string;
       description?: string;
       ratingCount?: number;
@@ -116,6 +117,7 @@ describe('KeywordsController breakdown (e2e)', () => {
         appId,
         title,
         subtitle: extra.subtitle,
+        subtitleUnread: extra.subtitleUnread,
         summary: extra.summary,
         description: extra.description ?? 'A listing',
         ratingAvg: 4.5,
@@ -286,6 +288,31 @@ describe('KeywordsController breakdown (e2e)', () => {
       depth: 200,
       resultCount: null,
     });
+  });
+
+  it('claims nothing about words an unread subtitle could hold', async () => {
+    const own = await createApp({ storeAppId: '500', name: 'Unread App' });
+    const above = await createApp({
+      storeAppId: '600',
+      name: 'Above App',
+      primaryAppId: own.id,
+    });
+    await snapshot(own.id, 'Unread App', { subtitleUnread: true });
+    await snapshot(above.id, 'Water Reminder');
+    const keyword = await trackedKeyword(own.id, 'water reminder', 'us');
+    await ranking(own.id, keyword, 40);
+    await ranking(above.id, keyword, 2);
+
+    const result = await breakdown(own.id, keyword);
+    const subtitleOf = (appId: string) =>
+      listingOf(appOf(result, appId), 'en-US').fields.find(
+        ({ field }) => field === 'subtitle',
+      );
+
+    expect(subtitleOf(own.id)).toMatchObject({ unread: true });
+    expect(subtitleOf(above.id)).not.toHaveProperty('unread');
+    expect(appOf(result, above.id).insight).toBeNull();
+    expect(result.standing).toMatchObject({ above: 1, missingWords: [] });
   });
 
   it('judges your title, subtitle and keyword field', async () => {

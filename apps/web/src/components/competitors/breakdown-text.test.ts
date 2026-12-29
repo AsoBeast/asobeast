@@ -55,6 +55,12 @@ describe("fieldVerdict", () => {
     expect(fieldVerdict(field(["exact", "exact"], true))).toBe("Whole phrase");
   });
 
+  it("says not read instead of no match", () => {
+    expect(fieldVerdict({ ...field(["none", "none"]), unread: true })).toBe(
+      "Not read",
+    );
+  });
+
   it("says every word without the phrase", () => {
     expect(fieldVerdict(field(["exact", "exact"]))).toBe("Every word");
   });

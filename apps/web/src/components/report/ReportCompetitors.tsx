@@ -112,14 +112,23 @@ function Standing({
   );
 }
 
-function ListingText({ line: { label, text, count } }: { line: ListingLine }) {
+function ListingText({
+  line: { label, text, count, unread },
+}: {
+  line: ListingLine;
+}) {
+  const missing = unread ? (
+    <span className="text-muted-foreground">Not read</span>
+  ) : (
+    <Missing label={`No ${label.toLowerCase()} recorded`} />
+  );
   return (
     <div className="flex items-baseline gap-3">
       <span className="w-14 shrink-0 text-caption text-muted-foreground">
         {label}
       </span>
       <span dir="auto" className="min-w-0 flex-1 wrap-anywhere">
-        {text ?? <Missing label={`No ${label.toLowerCase()} recorded`} />}
+        {text ?? missing}
       </span>
       <span className="numeric text-muted-foreground">{count}</span>
     </div>

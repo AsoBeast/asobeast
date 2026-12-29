@@ -24,6 +24,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-2";
 
+const COVERAGE_ROW =
+  "grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3";
+
 const PERCENT = 100;
 
 function CoverageField({
@@ -32,12 +35,22 @@ function CoverageField({
   tracked,
 }: {
   label: string;
-  found: number;
+  found: number | null;
   tracked: number;
 }) {
+  if (found === null) {
+    return (
+      <div className={COVERAGE_ROW}>
+        <dt className="text-label text-muted-foreground">{label}</dt>
+        <dd className="col-span-2 text-right text-dense text-muted-foreground">
+          Not read
+        </dd>
+      </div>
+    );
+  }
   const share = tracked === 0 ? 0 : Math.min(found / tracked, 1);
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3">
+    <div className={COVERAGE_ROW}>
       <dt className="text-label text-muted-foreground">{label}</dt>
       <dd className="contents">
         <span
@@ -70,7 +83,12 @@ export function CoverageCard({ id }: { id: string }) {
   const fields = [
     { label: "Title", found: coverage.inTitle },
     ...(detail.store === "APP_STORE"
-      ? [{ label: "Subtitle", found: coverage.inSubtitle }]
+      ? [
+          {
+            label: "Subtitle",
+            found: coverage.subtitleUnread ? null : coverage.inSubtitle,
+          },
+        ]
       : []),
     { label: "Description", found: coverage.inDescription },
   ];
@@ -96,7 +114,13 @@ export function CoverageCard({ id }: { id: string }) {
           ))}
         </dl>
         {coverage.uncoveredHighOpportunity.length === 0 ? (
-          <EmptyState title="Your metadata covers your top opportunities." />
+          <EmptyState
+            title={
+              coverage.subtitleUnread
+                ? "The subtitle was not read, so what your metadata misses is not known yet."
+                : "Your metadata covers your top opportunities."
+            }
+          />
         ) : (
           <div className="flex flex-col gap-1">
             <div aria-hidden className={cn(COLUMNS, LIST_HEAD)}>

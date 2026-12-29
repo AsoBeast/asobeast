@@ -545,6 +545,29 @@ describe('subtitleChecks', () => {
     ).toBe('Add a subtitle');
   });
 
+  it('scores and advises nothing on a subtitle that was not read', () => {
+    const checks = subtitleChecks(
+      appStoreContext({
+        title: 'Where Am I?',
+        subtitle: null,
+        subtitleUnread: true,
+        keywords: titleKeywords,
+      }),
+    );
+
+    expect(checks).toEqual([
+      expect.objectContaining({
+        id: 'subtitle-read',
+        score: null,
+        status: 'unanswered',
+        detail:
+          'The subtitle could not be read from the App Store, so it is not scored. The next refresh tries again.',
+        unlock: null,
+        advice: null,
+      }),
+    ]);
+  });
+
   it('never advises a claim for a title or a subtitle', () => {
     const claims = [
       keyword('best puzzle games', 'primary', 90, { uncovered: true }),
