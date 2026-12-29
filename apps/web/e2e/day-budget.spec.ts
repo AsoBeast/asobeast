@@ -1,0 +1,128 @@
+import type { Page } from "@playwright/test";
+import { DAY_BUDGET_SPENT_COOKIE } from "./fixtures.mts";
+import { hydrated } from "./hydrated.mts";
+import { fulfillJson } from "./plan-helpers.mts";
+import { seedCookies } from "./routes.mts";
+import { expect, test } from "./session.mts";
+import { PAID_PLAN, openBilling } from "./trial-plans.mts";
+import { seedViewer } from "./viewer.mts";
+import { MEMBER_BILLING_TITLE } from "../src/lib/plan-choice";
+
+const PORTAL_URL = "http://localhost:4100/stripe-portal";
+const REFUSED_CARDS = [
+  "Delivery could not be loaded",
+  "Webhooks could not be loaded",
+  "Email alerts could not be loaded",
+];
+
+const refusal = (page: Page, title: string) =>
+  page.getByRole("alert").filter({ hasText: title });
+
+test.beforeEach(async ({ page, context }) => {
+  await seedCookies(context, { [DAY_BUDGET_SPENT_COOKIE]: "1" });
+  await openBilling(page, PAID_PLAN);
+  await page.route("**/api/backend/billing/portal", (route) =>
+    route.fulfill(fulfillJson(200, { url: PORTAL_URL })),
+  );
+});
+
+test("an owner out of daily requests reaches the billing portal from the refused dashboard", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "customer");
+  await page.goto("/");
+  await expect(
+    refusal(page, "Your plan's request budget is spent"),
+  ).toBeVisible();
+
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Settings" })
+    .click();
+  const plan = page.getByRole("region", { name: "Plan" });
+  const manage = plan.getByRole("button", { name: "Manage billing" });
+  await (await hydrated(manage)).click();
+
+  await page.waitForURL(PORTAL_URL);
+});
+
+test("settings keeps the plan card and names each card the day refused", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "customer");
+  await page.goto("/settings");
+
+  for (const title of REFUSED_CARDS) {
+    await expect(refusal(page, title)).toContainText("in 9 hours");
+  }
+  const plan = page.getByRole("region", { name: "Plan" });
+  await expect(
+    plan.getByRole("button", { name: "Manage billing" }),
+  ).toBeVisible();
+  await expect(plan.getByRole("link", { name: "Upgrade plan" })).toBeVisible();
+  await expect(page.getByText("Settings could not be loaded")).toHaveCount(0);
+});
+
+test("settings names the capacity card the day refused to the operator", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+
+  await expect(refusal(page, "Capacity could not be loaded")).toContainText(
+    "in 9 hours",
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "Plan" })
+      .getByRole("button", { name: "Manage billing" }),
+  ).toBeVisible();
+});
+
+test("settings loads the refused cards once the day allows them again", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "customer");
+  await page.goto("/settings");
+  const webhooks = refusal(page, "Webhooks could not be loaded");
+  const retry = await hydrated(
+    webhooks.getByRole("button", { name: "Try again" }),
+  );
+
+  await context.clearCookies({ name: DAY_BUDGET_SPENT_COOKIE });
+  await retry.click();
+
+  for (const title of REFUSED_CARDS) {
+    await expect(refusal(page, title)).toHaveCount(0);
+  }
+  await expect(
+    page.getByRole("button", { name: "Add webhook" }).first(),
+  ).toBeVisible();
+});
+
+test("an owner out of daily requests can change the plan on the upgrade page", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "customer");
+  await page.goto("/upgrade?plan=ultimate");
+
+  const change = page.getByRole("button", {
+    name: "Change in the billing portal",
+  });
+  await (await hydrated(change)).click();
+
+  await page.waitForURL(PORTAL_URL);
+});
+
+test("a member out of daily requests is told who can change the plan", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "member");
+  await page.goto("/upgrade");
+
+  await expect(page.getByText(MEMBER_BILLING_TITLE)).toBeVisible();
+});

@@ -2516,6 +2516,7 @@ export const RANKINGS_FAIL_COOKIE = "e2e-fail-rankings";
 export const BUSY_SUMMARY_COOKIE = "e2e-busy-summary";
 export const BUSY_ACTIONS_COOKIE = "e2e-busy-actions";
 export const BUSY_ONCE_COOKIE = "e2e-busy-once";
+export const DAY_BUDGET_SPENT_COOKIE = "e2e-day-budget-spent";
 export const SLOW_PORTFOLIO_COOKIE = "e2e-slow-portfolio";
 
 export const APP_GP_CHANGE_IMPACT: ChangeImpactReport = {
@@ -5289,6 +5290,28 @@ export function rateLimitedEnvelope(path: string): ApiErrorEnvelope {
       upgradeTo: "indie",
     },
     retryAfterSeconds: RATE_LIMIT_RESET_SECONDS,
+  };
+}
+
+const DAY_RESET_SECONDS = 9 * 60 * 60;
+
+export function dayBudgetEnvelope(path: string): ApiErrorEnvelope {
+  const limit = PLAN_LIMITS.indie.apiRequestsPerDay as number;
+  return {
+    statusCode: 429,
+    error: "Too Many Requests",
+    message: `Rate limit reached: the indie plan allows ${limit} requests per day. Wait 9 hours before the next one, because retrying before then will fail.`,
+    path,
+    timestamp: new Date().toISOString(),
+    rateLimit: {
+      window: "day",
+      rateClass: "read",
+      plan: "indie",
+      limit,
+      resetSeconds: DAY_RESET_SECONDS,
+      upgradeTo: "ultimate",
+    },
+    retryAfterSeconds: DAY_RESET_SECONDS,
   };
 }
 

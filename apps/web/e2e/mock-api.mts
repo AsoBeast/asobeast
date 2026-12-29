@@ -297,6 +297,8 @@ import {
   DATABASE_DOWN_RETRY_SECONDS,
   databaseDownAnswer,
   errorEnvelope,
+  DAY_BUDGET_SPENT_COOKIE,
+  dayBudgetEnvelope,
   rateLimitedEnvelope,
   SIMILAR_APPS,
   STORE_SEARCH,
@@ -1384,6 +1386,23 @@ function busyOnce(req: IncomingMessage, pathname: string): boolean {
   if (busyAnswersGiven.has(asked)) return false;
   busyAnswersGiven.add(asked);
   return true;
+}
+
+const SERVED_PAST_THE_DAY = new Set([
+  "/auth/status",
+  "/auth/me",
+  "/auth/plan",
+  "/billing/catalog",
+  "/billing/checkout",
+  "/billing/portal",
+  "/billing/reconcile",
+]);
+
+function refusedByTheDay(req: IncomingMessage, pathname: string): boolean {
+  return (
+    hasCookie(req, DAY_BUDGET_SPENT_COOKIE, "1") &&
+    !SERVED_PAST_THE_DAY.has(pathname)
+  );
 }
 
 const LATE_ANSWER_MS = 500;
@@ -6985,6 +7004,9 @@ const server = createServer(async (req, res) => {
       401,
       errorEnvelope(401, req.url ?? "/", "Not authenticated"),
     );
+  }
+  if (refusedByTheDay(req, pathname)) {
+    return json(res, 429, dayBudgetEnvelope(req.url ?? "/"));
   }
   if (busyOnce(req, pathname)) {
     return json(
