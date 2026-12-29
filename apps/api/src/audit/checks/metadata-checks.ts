@@ -13,9 +13,9 @@ import {
   lintSubtitle,
   lintTitle,
   claimsInTitle,
+  cutClaims,
   readApart,
   titleNameOf,
-  withoutClaims,
   readsAsEnglish,
   STORE_FIELD_LIMITS,
 } from '@asobeast/shared';
@@ -125,16 +125,16 @@ interface CarriedTarget extends AuditKeyword {
   sources: AuditKeyword[];
 }
 
-const carriedText = (
-  { title, ownNames, languages }: AuditContext,
-  keyword: string,
-): string => {
+const carriedText = (context: AuditContext, keyword: string): string => {
+  const { title, ownNames, languages } = context;
   const names = [...ownNames, titleNameOf(title).text];
-  const rest = withoutClaims(keyword, names, languages);
-  const held = [keyword, rest].find(
-    (text) => text !== '' && coversPhrase(title, text),
+  const cut = cutClaims(keyword, names, languages);
+  const held = [keyword, cut.text].find(
+    (text) =>
+      text !== '' && backsKeyword(context, text) && coversPhrase(title, text),
   );
-  return held ?? (claimsInTitle(rest, ownNames) ? '' : rest);
+  if (held !== undefined) return held;
+  return cut.readsAlone && !claimsInTitle(cut.text, ownNames) ? cut.text : '';
 };
 
 const carriedTargets = (context: AuditContext): CarriedTarget[] => {

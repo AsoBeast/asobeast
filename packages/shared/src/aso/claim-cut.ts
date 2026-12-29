@@ -56,47 +56,64 @@ const tiedToClaim = (languages: readonly string[]): TokenTest => {
     isFunctionWord(word);
 };
 
+export interface ClaimCut {
+  text: string;
+  readsAlone: boolean;
+}
+
+const NOTHING_LEFT: ClaimCut = Object.freeze({ text: '', readsAlone: false });
+
 interface EdgeCut {
   rest: string[];
-  beside: string | undefined;
+  readsAlone: boolean;
 }
 
 function cutAtEdge(
   words: readonly string[],
-  term: readonly string[],
-  ownNames: readonly string[],
+  start: number,
+  length: number,
+  isTied: TokenTest,
 ): EdgeCut | null {
-  const start = claimStart(words, term, ownNames);
   if (start === 0) {
-    const rest = words.slice(term.length);
-    return { rest, beside: rest[0] };
+    const rest = words.slice(length);
+    return { rest, readsAlone: rest.length > 0 && !isTied(rest[0]) };
   }
-  const closes =
-    term[0] === 'free' &&
-    start === words.length - 1 &&
-    start >= MIN_WORDS_BEFORE_FREE;
-  return closes
-    ? { rest: words.slice(0, start), beside: words[start - 1] }
-    : null;
+  const closes = words[start] === 'free' && start === words.length - 1;
+  if (!closes) return null;
+  return {
+    rest: words.slice(0, start),
+    readsAlone: start >= MIN_WORDS_BEFORE_FREE && !isTied(words[start - 1]),
+  };
 }
 
-export function withoutClaims(
+export function cutClaims(
   keyword: string,
   ownNames: readonly string[] = [],
   languages: readonly string[] = [],
-): string {
-  if (!claimsInTitle(keyword, ownNames)) return keyword;
+): ClaimCut {
+  if (!claimsInTitle(keyword, ownNames)) {
+    return { text: keyword, readsAlone: true };
+  }
   const isTied = tiedToClaim(languages);
   let words = tokenize(keyword.replace(FIRST_PLACE_SIGN, 'number one '));
+  let readsAlone = true;
   for (;;) {
     const terms = claimTermsOf(words.join(' '), ownNames);
     if (terms.length === 0) break;
     const cut = terms
-      .map((term) => cutAtEdge(words, term, ownNames))
+      .map((term) =>
+        cutAtEdge(
+          words,
+          claimStart(words, term, ownNames),
+          term.length,
+          isTied,
+        ),
+      )
       .find((edge) => edge !== null);
-    if (cut?.beside === undefined || isTied(cut.beside)) return '';
+    if (cut === undefined) return NOTHING_LEFT;
+    readsAlone = readsAlone && cut.readsAlone;
     words = cut.rest;
   }
   const text = words.join(' ');
-  return contentWordsOf(text).length > 0 ? text : '';
+  return contentWordsOf(text).length > 0 ? { text, readsAlone } : NOTHING_LEFT;
 }

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { withoutClaims } from './claim-cut';
+import { cutClaims } from './claim-cut';
 
-describe('withoutClaims', () => {
+const phraseLeftOf = (...cut: Parameters<typeof cutClaims>): string => {
+  const { text, readsAlone } = cutClaims(...cut);
+  return readsAlone ? text : '';
+};
+
+describe('cutClaims', () => {
   it.each([
     ['best puzzle games', 'puzzle games'],
     ['Free Puzzles', 'puzzles'],
@@ -28,7 +33,7 @@ describe('withoutClaims', () => {
     ['best 麻将', '麻将'],
     ['back pain free', 'back pain'],
   ])('leaves %s as %s', (keyword, rest) => {
-    expect(withoutClaims(keyword)).toBe(rest);
+    expect(phraseLeftOf(keyword)).toBe(rest);
   });
 
   it.each([
@@ -61,23 +66,36 @@ describe('withoutClaims', () => {
     'best friend best puzzle',
     'best puzzle best friend best game',
   ])('leaves nothing of %s, whose other words are no phrase', (keyword) => {
-    expect(withoutClaims(keyword)).toBe('');
+    expect(phraseLeftOf(keyword)).toBe('');
+  });
+
+  it.each([
+    ['sudoku free', 'sudoku'],
+    ['free 8 ball pool', '8 ball pool'],
+    ['free of charge sudoku', 'of charge sudoku'],
+    ['top puzzle games for free', 'puzzle games for'],
+    ['best buy best coupons', ''],
+    ['puzzle games free offline', ''],
+    ['free of', ''],
+    ['best', ''],
+  ])('says that what is left of %s does not read alone', (keyword, text) => {
+    expect(cutClaims(keyword)).toEqual({ text, readsAlone: false });
   });
 
   it('reads the small words of the languages of the listing', () => {
-    expect(withoutClaims('top de juegos', [], ['es'])).toBe('');
-    expect(withoutClaims('top juegos de cartas', [], ['es'])).toBe(
+    expect(phraseLeftOf('top de juegos', [], ['es'])).toBe('');
+    expect(phraseLeftOf('top juegos de cartas', [], ['es'])).toBe(
       'juegos de cartas',
     );
-    expect(withoutClaims('spiele für free', [], ['de'])).toBe('');
-    expect(withoutClaims('best ai chat', [], ['en'])).toBe('ai chat');
+    expect(phraseLeftOf('spiele für free', [], ['de'])).toBe('');
+    expect(phraseLeftOf('best ai chat', [], ['en'])).toBe('ai chat');
   });
 
   it('keeps the name of the app whole', () => {
-    expect(withoutClaims('best buy', ['Best Buy'])).toBe('best buy');
-    expect(withoutClaims('best buy deals free', ['Best Buy'])).toBe(
+    expect(phraseLeftOf('best buy', ['Best Buy'])).toBe('best buy');
+    expect(phraseLeftOf('best buy deals free', ['Best Buy'])).toBe(
       'best buy deals',
     );
-    expect(withoutClaims('best buy best deals', ['Best Buy'])).toBe('');
+    expect(phraseLeftOf('best buy best deals', ['Best Buy'])).toBe('');
   });
 });

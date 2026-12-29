@@ -1,5 +1,6 @@
 export { promisesNoAds } from './ad-claims';
-export { withoutClaims } from './claim-cut';
+export { cutClaims } from './claim-cut';
+export type { ClaimCut } from './claim-cut';
 export * from './limits';
 export * from './coverage-preview-limits';
 export { readsAsEnglish } from './english-text';

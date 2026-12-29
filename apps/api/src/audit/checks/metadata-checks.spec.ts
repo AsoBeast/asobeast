@@ -688,6 +688,10 @@ describe('subtitleChecks', () => {
       ['Best Fiends', 'best fiends free', 'best fiends'],
       ['Sudoku Garden', 'sudoku garden free', 'sudoku garden'],
       ['Blocks: Puzzle Games', 'best puzzle games', 'puzzle games'],
+      ['Sudoku', 'sudoku free', 'sudoku'],
+      ['8 Ball Pool', 'free 8 ball pool', '8 ball pool'],
+      ['2048', '2048 free', '2048'],
+      ['Free VPN', 'vpn free', 'vpn'],
     ])('counts in the title %s for %s the words %s', (title, text, counted) => {
       expect(
         titleKeywordOf(
@@ -696,6 +700,36 @@ describe('subtitleChecks', () => {
       ).toMatchObject({
         score: 10,
         detail: `The title contains \u201c${counted}\u201d, a primary keyword.`,
+      });
+    });
+
+    it('never asks for another keyword when the title holds what a claim leaves', () => {
+      expect(
+        titleKeywordOf(
+          appStoreContext({
+            title: 'Sudoku',
+            keywords: [
+              keyword('sudoku free', 'primary', 90),
+              keyword('brain games', 'primary', 80),
+            ],
+          }),
+        ),
+      ).toMatchObject({ score: 10, advice: null });
+    });
+
+    it('counts for a paid app the words its title may carry', () => {
+      expect(
+        titleKeywordOf(
+          appStoreContext({
+            title: 'Flow: Puzzle Games Free',
+            paid: true,
+            keywords: [keyword('puzzle games free', 'primary', 90)],
+          }),
+        ),
+      ).toMatchObject({
+        score: 10,
+        detail:
+          'The title contains \u201cpuzzle games\u201d, a primary keyword.',
       });
     });
 
