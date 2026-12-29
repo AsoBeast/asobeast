@@ -153,6 +153,14 @@ describe.each(RULES)('an open $rule action', ({ changedOn, shown, rule }) => {
       expect(bad.days.at(-1)?.[0].named).toEqual(FALLEN.slice(1));
     });
 
+    it('opens without the keywords only one check shows down', () => {
+      const { days } = from(daysFrom(6, 8), {
+        positionOn: missingOn([6], fellTo(9), ['kw_9', 'kw_10']),
+      });
+
+      expect(figuresOf(days)).toEqual(daysFrom(6, 8).map(() => [shown]));
+    });
+
     it('never names a keyword added after the fall', () => {
       const added: PositionOn = (dropDay, keywordId) => {
         if (keywordId === 'kw_new') return dropDay < 7 ? undefined : 40;
@@ -314,6 +322,33 @@ describe('a small unexplained fall', () => {
       ]);
     },
   );
+
+  it('is held while one check could still make three keywords down', () => {
+    const back: Record<string, number> = { kw_1: 7, kw_3: 10 };
+    const { days } = replay({
+      positionOn: missingOn(
+        [10],
+        (dropDay, keywordId) =>
+          dropDay >= (back[keywordId] ?? Number.POSITIVE_INFINITY)
+            ? 7
+            : positionOn(dropDay, keywordId),
+        ['kw_1'],
+      ),
+      runs: daysFrom(6, 12),
+    });
+
+    expect(
+      days.map((actions) => actions.map(({ reported }) => reported)),
+    ).toEqual([
+      ['live'],
+      ['live'],
+      ['live'],
+      ['live'],
+      ['held'],
+      ['missed'],
+      [],
+    ]);
+  });
 
   it('holds the advice of the keywords it names on the bad day alone', () => {
     const scenario = { positionOn: missingOn([BAD_DAY], positionOn), runs };

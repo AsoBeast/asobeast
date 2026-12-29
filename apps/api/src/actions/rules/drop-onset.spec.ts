@@ -50,7 +50,9 @@ const inputOf = (positions: RankedPositions, minDrop: number) => {
 const onsetOf = (positions: RankedPositions, minDrop = 5): string | null =>
   dropOnset(inputOf(positions, minDrop));
 
-const four = (positions: readonly (number | undefined)[]): RankedPositions => ({
+const four = (
+  positions: readonly (number | null | undefined)[],
+): RankedPositions => ({
   kw_1: positions,
   kw_2: positions,
   kw_3: positions,
@@ -327,6 +329,33 @@ describe('keywordsOnset', () => {
 });
 
 describe('keywordsFallConfirmed', () => {
+  it('never takes a search that listed no apps for the second day', () => {
+    const series = rankedSeries(
+      'us',
+      four([...row([]).slice(0, DAYS - 2), null, 30]),
+      FROM,
+    );
+    const confirmedOver = (resultCount: number | null): boolean =>
+      keywordsFallConfirmed({
+        keywords: series.trackedKeywords,
+        rankingDays: new Map(
+          [...series.rankingDaysByKeyword].map(([keywordId, days]) => [
+            keywordId,
+            days.map((day) =>
+              day.position === null ? { ...day, resultCount } : day,
+            ),
+          ]),
+        ),
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
+      });
+
+    expect(confirmedOver(null)).toBe(true);
+    expect(confirmedOver(0)).toBe(false);
+  });
+
   it('needs more than half of the fallen keywords on a day that missed some', () => {
     const confirmedWith = (checked: number): boolean => {
       const series = rankedSeries('us', missedOnNewestDay(checked), FROM);

@@ -141,6 +141,22 @@ describe('a keyword resumed while a drop after your change is open', () => {
     expect(reportsOf(result)).toEqual(daysFrom(4, 16).map(() => LIVE));
   });
 
+  it('opens one action when the resumed keyword first makes the fall large enough', () => {
+    const small = KEYWORDS.slice(0, 2);
+    const { opened } = replay({
+      ...resumed({
+        day: 10,
+        comesBack: 9,
+        positionOn: (dropDay, keywordId) =>
+          dropDay >= 5 && small.includes(keywordId) ? 9 : 3,
+      }),
+      changedOn: [0],
+      runs: daysFrom(4, 18),
+    });
+
+    expect(opened).toEqual([{ rule: 'rank.investigate_drop', day: 11 }]);
+  });
+
   it('keeps the one action when the resumed keyword is not checked again', () => {
     const result = replay({
       positionOn: (dropDay, keywordId) =>
