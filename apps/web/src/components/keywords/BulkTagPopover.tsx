@@ -23,7 +23,7 @@ import { matchesSearch } from "@/lib/search-text";
 const keywordsCount = (count: number) =>
   `${count} keyword${count === 1 ? "" : "s"}`;
 
-function showTabbedTag({ key, target }: KeyboardEvent<HTMLElement>) {
+function showTabTarget({ key, target }: KeyboardEvent<HTMLElement>) {
   if (key === "Tab" && target instanceof Element) {
     target.scrollIntoView({ block: "nearest" });
   }
@@ -54,6 +54,7 @@ export function BulkTagPopover({
   const suggestions = tagSuggestions([], marketTags).filter((suggestion) =>
     matchesSearch([suggestion], query),
   );
+  const unmatched = suggestions.length === 0;
 
   function apply(action: KeywordTagAction, keywordIds: string[]) {
     onApply(action, keywordIds, tag);
@@ -83,7 +84,8 @@ export function BulkTagPopover({
         side="top"
         align="start"
         aria-label="Tag keywords"
-        className="max-h-(--radix-popover-content-available-height) gap-2 overflow-y-auto"
+        onKeyUp={showTabTarget}
+        className="max-h-(--radix-popover-content-available-height) scroll-py-2.5 gap-2 overflow-y-auto"
       >
         <Label htmlFor={inputId}>Tag to add or remove</Label>
         <Input
@@ -95,12 +97,11 @@ export function BulkTagPopover({
             setQuery(event.target.value);
           }}
         />
-        {suggestions.length > 0 ? (
+        {unmatched ? null : (
           <div
             role="group"
             aria-label="Suggested tags"
-            onKeyUp={showTabbedTag}
-            className="-m-0.5 flex max-h-46 min-h-7 flex-wrap gap-1 overflow-y-auto overscroll-contain p-0.5"
+            className="-m-0.5 flex max-h-46 min-h-7 scroll-py-0.5 flex-wrap gap-1 overflow-y-auto overscroll-contain p-0.5"
           >
             {suggestions.map((suggestion) => (
               <Button
@@ -115,16 +116,14 @@ export function BulkTagPopover({
               </Button>
             ))}
           </div>
-        ) : null}
+        )}
         <p
           role="status"
           className={
-            suggestions.length > 0
-              ? "sr-only"
-              : "text-caption text-muted-foreground"
+            unmatched ? "text-caption text-muted-foreground" : "sr-only"
           }
         >
-          {suggestions.length > 0 ? null : "No matching tags"}
+          {unmatched ? "No matching tags" : null}
         </p>
         {valid && atLimit.length > 0 ? (
           <p className="text-caption text-muted-foreground">
