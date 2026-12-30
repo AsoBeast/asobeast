@@ -1,4 +1,6 @@
 export { promisesNoAds } from './ad-claims';
+export { cutClaims } from './claim-cut';
+export type { ClaimCut } from './claim-cut';
 export * from './limits';
 export * from './coverage-preview-limits';
 export { readsAsEnglish } from './english-text';
@@ -16,7 +18,6 @@ export {
   policyClaims,
   UNPROVABLE_TERMS,
   unprovableClaims,
-  withoutClaims,
 } from './policy-claims';
 export * from './price-terms';
 export * from './scores';
