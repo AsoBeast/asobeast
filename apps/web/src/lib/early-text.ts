@@ -1,41 +1,44 @@
-const TYPED_EARLY = "asobeastTypedEarly";
+const EARLY_TEXT = "asobeastEarlyText";
 
 export const EARLY_TEXT_RECORD = `{
-  const typed = window.${TYPED_EARLY} = new WeakMap();
-  const record = (field) => {
-    const { value, selectionStart, selectionEnd, selectionDirection } = field;
-    typed.set(field, { value, selectionStart, selectionEnd, selectionDirection });
+  const early = window.${EARLY_TEXT} = new WeakMap();
+  const record = (field, typed) => {
+    const { selectionStart, selectionEnd, selectionDirection } = field;
+    early.set(field, { typed, selectionStart, selectionEnd, selectionDirection });
   };
+  const ownedByReact = (field) =>
+    Object.keys(field).some((key) => key.startsWith("__react"));
   addEventListener("input", ({ target }) => {
-    if (target instanceof HTMLTextAreaElement) record(target);
+    if (target instanceof HTMLTextAreaElement) record(target, target.value);
   }, { capture: true, passive: true });
   document.addEventListener("selectionchange", () => {
     const field = document.activeElement;
-    if (typed.has(field) && typed.get(field).value === field.value) record(field);
+    if (field instanceof HTMLTextAreaElement && !ownedByReact(field))
+      record(field, early.get(field)?.typed ?? null);
   });
 }`;
 
 type EarlyText = Pick<
   HTMLTextAreaElement,
-  "value" | "selectionStart" | "selectionEnd" | "selectionDirection"
->;
+  "selectionStart" | "selectionEnd" | "selectionDirection"
+> & { typed: string | null };
 
 type EarlyTexts = {
-  [TYPED_EARLY]?: WeakMap<HTMLTextAreaElement, EarlyText>;
+  [EARLY_TEXT]?: WeakMap<HTMLTextAreaElement, EarlyText>;
 };
 
 export function restoreEarlyText(
   field: HTMLTextAreaElement | null,
 ): string | null {
-  const typed = field && (window as EarlyTexts)[TYPED_EARLY]?.get(field);
-  if (!typed) return null;
-  field.value = typed.value;
+  const early = field && (window as EarlyTexts)[EARLY_TEXT]?.get(field);
+  if (!early) return null;
+  if (early.typed !== null) field.value = early.typed;
   if (document.activeElement === field) {
     field.setSelectionRange(
-      typed.selectionStart,
-      typed.selectionEnd,
-      typed.selectionDirection,
+      early.selectionStart,
+      early.selectionEnd,
+      early.selectionDirection,
     );
   }
-  return typed.value;
+  return early.typed;
 }

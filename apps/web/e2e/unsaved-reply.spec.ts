@@ -1,7 +1,8 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { APP_GP_TYPING_ID, APP_TYPING_ID } from "./fixtures.mts";
-import { holdRequest } from "./held-request.mts";
+import { holdRequest, pressFromKeyboard } from "./held-request.mts";
+import { collectPageErrors } from "./page-errors.mts";
 import { seedCookies } from "./routes.mts";
 import { hydrated } from "./hydrated.mts";
 
@@ -36,12 +37,22 @@ const savedReply = (page: Page) =>
 const changedDialog = (page: Page) =>
   page.getByRole("alertdialog", { name: "The saved reply was changed" });
 
-const reopen = (page: Page) =>
+const replyButton = (page: Page) =>
   page
     .getByRole("article")
     .filter({ hasText: "Please add dark mode." })
-    .getByRole("button", { name: /^(Edit reply|Reply)/ })
-    .click();
+    .getByRole("button", { name: /^(Edit reply|Reply)/ });
+
+const reopen = (page: Page) => pressFromKeyboard(replyButton(page));
+
+async function openListFrom(page: Page, place: string): Promise<void> {
+  await page.goto(`/apps/${APP_TYPING_ID}/${place}`);
+  const reviews = page
+    .getByRole("navigation", { name: "App sections" })
+    .getByRole("link", { name: "Reviews" });
+  await (await hydrated(reviews)).click();
+  await expect(page).toHaveURL(LIST);
+}
 
 async function saveAsTeammate(context: BrowserContext, text: string) {
   const other = await context.newPage();
@@ -53,13 +64,24 @@ async function saveAsTeammate(context: BrowserContext, text: string) {
   await other.close();
 }
 
+for (const place of ["changes", "changes#anywhere"]) {
+  test(`a reply pressed with the mouse opens without a page error after ${place}`, async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    await openListFrom(page, place);
+    const reply = replyButton(page);
+    await reply.scrollIntoViewIfNeeded();
+
+    await reply.click({ delay: 80 });
+
+    await expect(field(page)).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+}
+
 test("saves the typed reply when the browser goes back", async ({ page }) => {
-  await page.goto(`/apps/${APP_TYPING_ID}/changes`);
-  const reviews = page
-    .getByRole("navigation", { name: "App sections" })
-    .getByRole("link", { name: "Reviews" });
-  await (await hydrated(reviews)).click();
-  await expect(page).toHaveURL(LIST);
+  await openListFrom(page, "changes");
   await reopen(page);
   await field(page).fill(MINE);
   const saved = savedReply(page);
@@ -134,6 +156,32 @@ test("typing goes on where it was when the scripts arrive", async ({
 
   await expect(field(page)).toHaveValue("Hello Jo. Thanks for asking.");
 });
+
+for (const [place, keys, continued] of [
+  ["the selected text", ["ControlOrMeta+a"], "Sure."],
+  [
+    "the text at the caret",
+    ["ControlOrMeta+Home", "ArrowRight", "ArrowRight"],
+    "ThSure.anks for asking.",
+  ],
+] as const) {
+  test(`typing goes on from ${place} of a reply the page had not taken over yet`, async ({
+    page,
+    context,
+  }) => {
+    await saveAsTeammate(context, "Thanks for asking.");
+    const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+    await page.goto(UNANSWERED, { waitUntil: "commit" });
+    for (const key of keys) await field(page).press(key);
+
+    scripts.release();
+    await hydrated(field(page));
+    await hydrated(composer(page).getByRole("button", { name: "Copy" }));
+    await page.keyboard.type("Sure.");
+
+    await expect(field(page)).toHaveValue(continued);
+  });
+}
 
 test("a discarded reply stays gone when the list is sorted", async ({
   page,
