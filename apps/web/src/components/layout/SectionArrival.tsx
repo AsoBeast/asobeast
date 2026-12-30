@@ -3,7 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { returnedToTop } from "@/lib/early-scroll";
-import { openSection } from "./open-section";
+import { forgetSectionOfFirstRoute } from "./first-route";
+import { openSection, reopenSection } from "./open-section";
 
 function documentOpenedByLink(): boolean {
   const [entry] = performance.getEntriesByType("navigation");
@@ -16,6 +17,13 @@ export function SectionArrival() {
   const pathname = usePathname();
   const documentPath = useRef<string | null>(pathname);
   const traversedTo = useRef<string | null>(null);
+
+  useLayoutEffect(forgetSectionOfFirstRoute, []);
+
+  useEffect(() => {
+    window.addEventListener("click", reopenSection);
+    return () => window.removeEventListener("click", reopenSection);
+  }, []);
 
   useEffect(() => {
     const noteTraversal = () => {
