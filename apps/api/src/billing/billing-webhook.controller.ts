@@ -2,6 +2,7 @@ import { Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 import { ApiExcludeEndpoint } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
+import { QueuesWork } from '../redis/queues-work.decorator';
 import { BillingEventQueue } from './billing-event-queue';
 import { BillingWebhookService } from './billing-webhook.service';
 
@@ -14,6 +15,7 @@ export class BillingWebhookController {
 
   @Post('webhook')
   @Public()
+  @QueuesWork()
   @HttpCode(200)
   @ApiExcludeEndpoint()
   async receive(
