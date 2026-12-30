@@ -27,13 +27,14 @@ import {
 import { lintErrorPoints, snapshotLintField } from './action-lint-trend';
 import { isSettledOn } from './action-outcome';
 import { panelVisibilityPoints } from './rules/comparable-visibility';
+import { confirmedRankings } from './rules/confirmed-checks';
 import type { ActionRankingDay, ActionVisibilityPoint } from './action-context';
 import { defaultListingLanguages } from '../keywords/listing-languages';
 import { HOME_LISTING, listingIn } from '../apps/listing';
 import { finalThrough, marketFunnelScope } from '../store-connect/store-funnel';
 
 function panelPointsOf(rows: readonly TrackedRow[]): ActionVisibilityPoint[] {
-  const days = new Map<string, ActionRankingDay[]>(
+  const checks = new Map<string, ActionRankingDay[]>(
     rows.map((row) => [
       row.keywordId,
       row.keyword.rankings.map((ranking) => ({
@@ -46,6 +47,7 @@ function panelPointsOf(rows: readonly TrackedRow[]): ActionVisibilityPoint[] {
     keywordId: row.keywordId,
     traffic: row.keyword.metrics.at(0)?.traffic ?? null,
   }));
+  const days = confirmedRankings(checks, keywords);
   const dates = [
     ...new Set([...days.values()].flat().map((day) => day.date)),
   ].sort();

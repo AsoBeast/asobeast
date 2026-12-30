@@ -46,7 +46,7 @@ Selecting a row opens the action in a sheet without leaving the queue. The sheet
 
 - **Why this** lists the evidence as graded facts and lists, with one sentence summarizing it.
 - **How to fix** gives the steps for this rule and store, ending with how AsoBeast confirms the fix.
-- **Trend** charts the rule's metric from at least 14 days before the action first appeared, with markers where it opened and where you marked it done.
+- **Trend** charts the rule's metric from at least 14 days before the action first appeared, with markers where it opened and where you marked it done. A visibility trend [waits for a second check](#outcomes) before it shows a fall, as the points of a rank drop do.
 - **Outcome** appears once you marked the action done. See [Outcomes](#outcomes).
 - **History** lists every recorded transition. See [History](#history).
 - **Note** keeps a note on the action that everyone in the workspace sees.
@@ -157,7 +157,7 @@ Once you mark an action done, AsoBeast measures what happened to the rule's metr
 | Days since the last store update | `listing.ship_update` | Lower |
 | Conversion in the action's market, or of the named product page | `conversion.investigate_drop`, `listing.cpp_underperforms` | Higher |
 
-A visibility outcome is measured over the keywords that were checked near both ends of the measured window, and each day reads every one of them at its last check on or before that day, so a missed check or a keyword you started tracking later never reads as a fall.
+A visibility outcome is measured over the keywords that were checked near both ends of the measured window, and each day reads every one of them at its last check on or before that day, so a missed check or a keyword you started tracking later never reads as a fall. One bad check of the store does not read as one either: a keyword that is lower on a single check keeps the level of the checks around it, on the trend and in the outcome, and a real fall shows from its first day once a second check confirms it. A recovery shows at once.
 
 The home audit never reads a market listing, so a listing text problem in another market is measured by that listing alone: the error level problems the lint finds on the field in the newest listing captured each day. The keyword field of a market keeps no history, so a market keyword field action shows no trend and no outcome.
 
