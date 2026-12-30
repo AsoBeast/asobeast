@@ -2,6 +2,7 @@ import { type OnApplicationShutdown } from '@nestjs/common';
 import { Redis, ReplyError, type RedisOptions } from 'ioredis';
 import { RedisOutageLog } from './redis-outage-log';
 import { RedisUnavailableError } from './redis.errors';
+import { probeWrite, refusedWriteOf } from './refused-write';
 import { MAX_RECONNECT_DELAY_MS, reconnectDelay } from './reconnect-delay';
 
 export const FAIL_FAST_COMMAND_TIMEOUT_MS = 500;
@@ -38,10 +39,22 @@ export class FailFastRedis implements OnApplicationShutdown {
     try {
       return await work(this.client);
     } catch (error) {
-      if (error instanceof ReplyError) throw error;
-      this.outage.report(error);
-      throw new RedisUnavailableError(FAIL_FAST_RETRY_AFTER_SECONDS);
+      if (!(error instanceof ReplyError)) {
+        this.outage.report(error);
+        throw new RedisUnavailableError(FAIL_FAST_RETRY_AFTER_SECONDS);
+      }
+      const refusal = refusedWriteOf(error);
+      if (refusal === undefined) throw error;
+      this.outage.reportRefusedWrite(refusal);
+      throw new RedisUnavailableError(
+        FAIL_FAST_RETRY_AFTER_SECONDS,
+        'Redis accepts no writes',
+      );
     }
+  }
+
+  async takesWrites(): Promise<void> {
+    await this.run(probeWrite);
   }
 
   async runOpen<T>(
