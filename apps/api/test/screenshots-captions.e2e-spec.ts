@@ -217,13 +217,15 @@ describe('Caption changes (e2e)', () => {
   });
 
   it('records the caption change beside a screenshot the cdn never delivers', async () => {
-    registry.screenshots = [appleShot(1), appleShot(2), appleShot(3)];
+    registry.screenshots = [1, 2, 3, 4, 5].map(appleShot);
     engineRead
       .mockResolvedValueOnce(lines('Track habits'))
       .mockResolvedValueOnce(lines('Plan your week'))
+      .mockResolvedValueOnce(lines('Share meals'))
+      .mockResolvedValueOnce(lines('Cook from photos'))
       .mockResolvedValueOnce(lines('Sleep better'));
     const appId = await importAndRead();
-    registry.screenshots = [appleShot(1), appleShot(8), appleShot(9)];
+    registry.screenshots = [1, 2, 8, 4, 9].map(appleShot);
     const png = await solidPng();
     read.mockImplementation((url: string) =>
       url === appleShot(8)
@@ -245,15 +247,22 @@ describe('Caption changes (e2e)', () => {
       where: { snapshotId: latest.id },
       orderBy: { position: 'asc' },
     });
-    expect(rows.map((row) => row.status)).toEqual(['read', 'failed', 'read']);
+    expect(rows.map((row) => row.status)).toEqual([
+      'read',
+      'read',
+      'failed',
+      'read',
+      'read',
+    ]);
     expect(
       read.mock.calls.filter(([url]) => url === appleShot(8)),
     ).toHaveLength(READ_SCREENSHOTS_JOB_OPTIONS.attempts);
     const captions = await events(appId, 'screenshotCaptions');
     expect(captions).toHaveLength(1);
     expect(captions[0]).toMatchObject({
-      before: 'Track habits | Sleep better',
-      after: 'Track habits | Wake up rested',
+      before: 'Track habits | Plan your week | Cook from photos | Sleep better',
+      after:
+        'Track habits | Plan your week | Cook from photos | Wake up rested',
       detail: { added: ['Wake up rested'], removed: ['Sleep better'] },
     });
   });

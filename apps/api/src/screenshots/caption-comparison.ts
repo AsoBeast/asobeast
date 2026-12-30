@@ -40,14 +40,73 @@ const comparable = (
 const captionsOf = (rows: SettledScreenshot[]): string[] =>
   rows.flatMap((row) => (row.caption === null ? [] : [row.caption]));
 
-const placesOnlyIn = (
+const without = (captions: string[], dropped: string[]): string[] => {
+  const left = [...dropped];
+  return captions.filter((caption) => {
+    const index = left.indexOf(caption);
+    if (index !== -1) left.splice(index, 1);
+    return index === -1;
+  });
+};
+
+const isEmptied = (captions: string[], known: string[]): boolean =>
+  captions.length > 0 && known.length === 0;
+
+const lists = (rows: SettledScreenshot[], assetKey: string): boolean =>
+  rows.some((row) => row.assetKey === assetKey);
+
+const showsSame = (one: SettledScreenshot, other: SettledScreenshot): boolean =>
+  one.assetKey === other.assetKey ||
+  (one.caption !== null &&
+    other.caption !== null &&
+    includesCaption([one.caption], other.caption));
+
+const hasMoved = (
+  before: SettledScreenshot[],
+  after: SettledScreenshot[],
+): boolean =>
+  after.some((row) => {
+    const same = before.filter((other) => showsSame(other, row));
+    return (
+      same.length > 0 && !same.some((other) => other.position === row.position)
+    );
+  });
+
+const unchangedPlaces = (
+  before: SettledScreenshot[],
+  after: SettledScreenshot[],
+): number[] =>
+  hasMoved(before, after)
+    ? []
+    : before
+        .filter((row) =>
+          after.some(
+            (other) =>
+              other.position === row.position &&
+              other.assetKey === row.assetKey,
+          ),
+        )
+        .map((row) => row.position);
+
+const uncertainCaptions = (
   rows: SettledScreenshot[],
   other: SettledScreenshot[],
-): number[] => {
-  const listed = new Set(other.map((row) => row.assetKey));
-  return rows
-    .filter((row) => isUnread(row) && !listed.has(row.assetKey))
-    .map((row) => row.position);
+  unchanged: number[],
+): Set<string> => {
+  const stretchOf = (row: SettledScreenshot): number =>
+    unchanged.filter((place) => place < row.position).length;
+  const unread = other.filter(isUnread);
+  const unreadStretches = new Set(
+    unread.filter((row) => !lists(rows, row.assetKey)).map(stretchOf),
+  );
+  return new Set(
+    captionsOf(
+      rows.filter(
+        (row) =>
+          lists(unread, row.assetKey) || unreadStretches.has(stretchOf(row)),
+      ),
+    ),
+  );
 };
 
 export function compareCaptions(
@@ -55,28 +114,30 @@ export function compareCaptions(
   after: SettledScreenshot[],
 ): CaptionComparison | null {
   if (!comparable(before, after)) return null;
-  const images = new Set(
-    [...before, ...after].filter(isUnread).map((row) => row.assetKey),
-  );
-  const places = new Set([
-    ...placesOnlyIn(before, after),
-    ...placesOnlyIn(after, before),
-  ]);
-  if (places.size > 0 && before.length !== after.length) return null;
-
-  const isLeftOut = (row: SettledScreenshot): boolean =>
-    images.has(row.assetKey) || places.has(row.position);
-  const captions = {
-    before: captionsOf(before.filter((row) => !isLeftOut(row))),
-    after: captionsOf(after.filter((row) => !isLeftOut(row))),
-  };
+  const captions = { before: captionsOf(before), after: captionsOf(after) };
   const { added, removed } = diffCaptions(captions.before, captions.after);
-  const moved =
-    captionsOf(before.filter(isLeftOut)).some((caption) =>
-      includesCaption(added, caption),
-    ) ||
-    captionsOf(after.filter(isLeftOut)).some((caption) =>
-      includesCaption(removed, caption),
-    );
-  return moved ? null : { ...captions, added, removed };
+  const unchanged = unchangedPlaces(before, after);
+  const uncertain = {
+    added: uncertainCaptions(after, before, unchanged),
+    removed: uncertainCaptions(before, after, unchanged),
+  };
+  const unknownNew = added.filter((caption) => uncertain.added.has(caption));
+  const unknownGone = removed.filter((caption) =>
+    uncertain.removed.has(caption),
+  );
+  const known = {
+    before: without(captions.before, unknownGone),
+    after: without(captions.after, unknownNew),
+  };
+  if (
+    isEmptied(captions.before, known.before) ||
+    isEmptied(captions.after, known.after)
+  ) {
+    return null;
+  }
+  return {
+    ...known,
+    added: without(added, unknownNew),
+    removed: without(removed, unknownGone),
+  };
 }

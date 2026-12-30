@@ -148,8 +148,16 @@ describe('CaptionChangeRecorder.record', () => {
 
   it('records the change beside a screenshot that failed to read', async () => {
     const { recorder, recordCaptionChange } = build({
-      previous: [row('read', 'Plan your week'), row('read', 'Keep this')],
-      current: [row('read', 'Plan your day'), row('failed', null)],
+      previous: [
+        row('read', 'Plan your week'),
+        row('read', 'Keep this'),
+        row('read', 'Share meals'),
+      ],
+      current: [
+        row('read', 'Plan your day'),
+        row('read', 'Keep this'),
+        row('failed', null),
+      ],
     });
 
     await recorder.record(snapshot);
@@ -158,8 +166,8 @@ describe('CaptionChangeRecorder.record', () => {
       appId: 'app_1',
       listing: HOME,
       since: CAPTURED,
-      before: ['Plan your week'],
-      after: ['Plan your day'],
+      before: ['Plan your week', 'Keep this'],
+      after: ['Plan your day', 'Keep this'],
       added: ['Plan your day'],
       removed: ['Plan your week'],
     });
