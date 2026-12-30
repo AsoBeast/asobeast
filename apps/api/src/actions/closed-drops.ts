@@ -35,7 +35,7 @@ const closedAtOf = (row: ClosedDrop): Date | null =>
     ? (row.events[0]?.occurredAt ?? row.firstSeenAt)
     : row.closedAt;
 
-function lastToldDay(closedAt: Date, runs: readonly FinishedRun[]): string {
+function lastShownDay(closedAt: Date, runs: readonly FinishedRun[]): string {
   const seen = runs.filter(
     ({ completedAt }) => completedAt !== null && completedAt <= closedAt,
   );
@@ -80,7 +80,7 @@ export async function loadClosedDrops(
     const closedAt = closedAtOf(row);
     if (closedAt === null) continue;
     const drops = byApp.get(row.appId) ?? new Map<string, string>();
-    drops.set(row.fingerprint, lastToldDay(closedAt, runs));
+    drops.set(row.fingerprint, lastShownDay(closedAt, runs));
     byApp.set(row.appId, drops);
   }
   return byApp;
