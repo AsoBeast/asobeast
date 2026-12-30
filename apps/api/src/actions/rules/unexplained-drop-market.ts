@@ -15,7 +15,6 @@ import {
   dropConfirmed,
   dropOnset,
   keywordsFallConfirmed,
-  keywordsOnset,
   OnsetInput,
   Onset,
 } from './drop-onset';
@@ -239,20 +238,6 @@ const onsetInput = (
 
 export const onsetIn = (market: Market, shift: VisibilityShift): Onset | null =>
   dropOnset(onsetInput(market, shift));
-
-export const keywordsFellOn = (
-  { app, active, rankDropThreshold }: Market,
-  { laterDates }: VisibilityShift,
-  since: string,
-): string | null =>
-  keywordsOnset({
-    keywords: active,
-    rankingDays: app.rankingDaysByKeyword,
-    beforeDates: [since],
-    laterDates: laterDates.filter((date) => date > since),
-    threshold: rankDropThreshold,
-    minKeywords: UNEXPLAINED_MIN_DROPPED_KEYWORDS,
-  });
 
 export function fallConfirmed(
   market: Market,

@@ -7,7 +7,9 @@ import {
 import type { ActionRankingDay } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
 import { searchChangedSince } from '../search-change-window';
+import { comparableVisibility } from './comparable-visibility';
 import { confirmedDays, DROP_CONFIRMING_DAYS } from './confirmed-checks';
+import { droppedSince } from './dropped-keywords';
 import {
   blamedChangeDay,
   REGRESSION_MEAN_DAYS,
@@ -23,7 +25,12 @@ import {
   ownChangeDays,
   visibilityShift,
 } from './unexplained-drop-market';
-import { daysBetween, windowStart } from './window';
+import { dateBefore, dateDaysAgo, daysBetween, windowStart } from './window';
+
+const DROP_SHOWN_DAYS = 7;
+
+const lastToldDay = (changedOn: string): string =>
+  dateBefore(changedOn, DROP_SHOWN_DAYS - REGRESSION_WINDOW_DAYS - 1);
 
 interface SinceChange {
   keywordId: string;
@@ -141,13 +148,6 @@ function dropAfterChange(market: Market, changedOn: string): DropAfterChange {
   };
 }
 
-export interface FreshFall {
-  comparedFrom: string;
-  fellOn: string | null;
-  mayHaveStartedEarlier: boolean;
-  dropped: readonly ActionDroppedKeyword[];
-}
-
 function crossesSearchChange(
   { app, country, searchChanges, now }: Market,
   changedOn: string,
@@ -163,20 +163,13 @@ function crossesSearchChange(
   );
 }
 
-function agedChangeDay(
-  market: Market,
-  { fellOn, mayHaveStartedEarlier }: FreshFall,
-): string | null {
-  if (fellOn === null) return null;
+function agedChangeDay(market: Market): string | null {
   const start = windowStart(market.now, REGRESSION_WINDOW_DAYS);
-  const lastShownDays = REGRESSION_WINDOW_DAYS - DROP_CONFIRMING_DAYS;
   return (
     ownChangeDays(market.app, market.country)
       .filter(
         (day) =>
           day < start &&
-          (mayHaveStartedEarlier ||
-            daysBetween(day, fellOn) <= lastShownDays) &&
           !crossesSearchChange(market, day) &&
           dropAfterChange(market, day).passes,
       )
@@ -184,13 +177,11 @@ function agedChangeDay(
   );
 }
 
-function closedBefore(
+const closingDay = (
   { app, country }: Market,
   changedOn: string,
-  { comparedFrom, fellOn, mayHaveStartedEarlier }: FreshFall,
-): boolean {
-  const startedNoEarlierThan = mayHaveStartedEarlier ? comparedFrom : fellOn;
-  const closedOn = app.closedDrops.get(
+): string | undefined =>
+  app.closedDrops.get(
     actionFingerprint({
       rule: 'rank.investigate_drop',
       appId: app.id,
@@ -200,9 +191,39 @@ function closedBefore(
       discriminator: changedOn,
     }),
   );
+
+const lastConfirmed = (
+  checks: readonly ActionRankingDay[],
+): ActionRankingDay | undefined => confirmedDays(checks).at(-1);
+
+function fellSince(market: Market, toldOn: string): boolean {
+  const { app, active, now, rankDropThreshold } = market;
+  const today = dateDaysAgo(now, 0);
+  const rankingDays = new Map<string, ActionRankingDay[]>();
+  for (const { keywordId } of active) {
+    const checks = app.rankingDaysByKeyword.get(keywordId) ?? [];
+    const told = lastConfirmed(checks.filter(({ date }) => date <= toldOn));
+    const current = lastConfirmed(checks);
+    if (told && current) {
+      rankingDays.set(keywordId, [
+        { ...told, date: toldOn },
+        { ...current, date: today },
+      ]);
+    }
+  }
+  const levels = comparableVisibility(active, rankingDays, [toldOn], [today]);
   return (
-    closedOn !== undefined &&
-    (startedNoEarlierThan === null || closedOn < startedNoEarlierThan)
+    levels === null ||
+    fellEnough(
+      levels,
+      droppedSince({
+        checks: 'seen',
+        keywords: active,
+        rankingDays,
+        since: toldOn,
+        threshold: rankDropThreshold,
+      }),
+    )
   );
 }
 
@@ -223,11 +244,22 @@ function withoutPositions(
   };
 }
 
-export function deepensEarlierDrop(market: Market, fall: FreshFall): boolean {
-  const changedOn = blamedChangeDay(market) ?? agedChangeDay(market, fall);
-  if (changedOn === null || closedBefore(market, changedOn, fall)) {
-    return false;
-  }
+function toldByEarlierDrop(market: Market): string | null {
+  const blamed = blamedChangeDay(market);
+  const changedOn = blamed ?? agedChangeDay(market);
+  if (changedOn === null) return null;
+  const toldOn =
+    closingDay(market, changedOn) ??
+    (blamed === null ? lastToldDay(changedOn) : null);
+  return toldOn !== null && fellSince(market, toldOn) ? null : changedOn;
+}
+
+export function deepensEarlierDrop(
+  market: Market,
+  dropped: readonly ActionDroppedKeyword[],
+): boolean {
+  const changedOn = toldByEarlierDrop(market);
+  if (changedOn === null) return false;
   const { keywordIds } = dropAfterChange(market, changedOn);
   const others = visibilityShift(
     withoutPositions(market, keywordIds),
@@ -237,6 +269,6 @@ export function deepensEarlierDrop(market: Market, fall: FreshFall): boolean {
   if (!others) return false;
   return !fellEnough(
     others,
-    fall.dropped.filter(({ keywordId }) => !keywordIds.has(keywordId)),
+    dropped.filter(({ keywordId }) => !keywordIds.has(keywordId)),
   );
 }
