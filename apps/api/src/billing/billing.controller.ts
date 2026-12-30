@@ -20,6 +20,7 @@ import type {
 } from '@asobeast/shared';
 import { AllowUnentitled } from '../auth/decorators/allow-unentitled.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { SessionOnly } from '../auth/decorators/session-only.decorator';
 import { OwnerGuard } from '../auth/guards/owner.guard';
 import type { AccountUser } from '../auth/auth.types';
 import { BillingService } from './billing.service';
@@ -47,11 +48,16 @@ export class BillingController {
 
   @Post('checkout')
   @AllowUnentitled()
+  @SessionOnly()
   @SkipDayBudget()
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(200)
-  @ApiOperation({ summary: 'Start a Stripe Checkout session for a plan' })
+  @ApiOperation({
+    summary: 'Start a Stripe Checkout session for a plan',
+    description:
+      'Owner only, through a signed in session. A personal API token answers 403.',
+  })
   checkout(
     @CurrentUser() user: AccountUser,
     @Body() dto: CheckoutDto,
@@ -61,12 +67,15 @@ export class BillingController {
 
   @Post('portal')
   @AllowUnentitled()
+  @SessionOnly()
   @SkipDayBudget()
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(200)
   @ApiOperation({
     summary: 'Open the Stripe customer portal for this workspace',
+    description:
+      'Owner only, through a signed in session. A personal API token answers 403.',
   })
   @ApiConflictResponse({
     description: 'The workspace has no billing account Stripe knows yet',

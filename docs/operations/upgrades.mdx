@@ -117,6 +117,10 @@ From 2.3.0 the API logs an error when the daily run is still working four hours 
 
 From 2.4.0 the platform operator can set the AI provider in **Admin**, on the **AI** tab. An `apps/api/.env` copied from an older example sets `AI_MODEL`, and that alone locks the tab. To keep the settings in the file, change nothing. To use the tab, set `STORE_CONNECT_ENCRYPTION_KEY` first if it is empty, because the tab cannot save a key without it. Then empty the variables that lock the tab, listed under [Optional AI](/configuration/reference#optional-ai), recreate the API container, because a restart keeps the old values, and enter the key on the tab.
 
+## A token no longer opens billing
+
+From 2.4.0 `POST /billing/checkout` and `POST /billing/portal` need a signed in browser session and answer a personal API token with `403`, whatever its scope. If a script of yours calls one of them, open **Upgrade**, or **Manage billing** on the plan card in settings, in a browser instead. `GET /billing/catalog` and `POST /billing/reconcile` still take a token.
+
 ## The migration login needs to see every row
 
 On your own PostgreSQL the user in `DATABASE_URL` has to be a superuser or have `BYPASSRLS`. The user of the Compose stack is a superuser. To check yours, run:

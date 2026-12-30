@@ -167,14 +167,36 @@ describe('Session routes past the day budget (e2e)', () => {
     },
   );
 
-  it('holds an api token that opens the portal to the day', async () => {
+  it('holds an api token that reconciles to the day', async () => {
     await spendTheDay();
 
     expectDayRefusal(
       await withToken(
-        request(harness.app.getHttpServer()).post('/billing/portal'),
+        request(harness.app.getHttpServer()).post('/billing/reconcile'),
       ),
     );
+  });
+
+  it.each(['/billing/portal', '/billing/checkout'])(
+    'opens %s for a session and never for an api token',
+    async (path) => {
+      const body = { priceId: 'price_TestUltimateMonthly' };
+
+      const refused = await withToken(
+        request(harness.app.getHttpServer()).post(path).send(body),
+      ).expect(403);
+
+      expect((refused.body as ApiErrorEnvelope).message).toContain(
+        'needs a signed in session',
+      );
+      await harness.owner.post(path).send(body).expect(200);
+    },
+  );
+
+  it('still reconciles for an api token with write scope', async () => {
+    await withToken(
+      request(harness.app.getHttpServer()).post('/billing/reconcile'),
+    ).expect(200);
   });
 
   it('serves a token that comes beside a session as the session', async () => {
