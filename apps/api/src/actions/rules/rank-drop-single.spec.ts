@@ -514,6 +514,34 @@ describe('a drop after your change that gets deeper', () => {
     },
   );
 
+  it('opens a fall that began after you closed the first one although the days before your change are gone', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 9], [33, null]),
+      changedOn: [0],
+      onDay: closedOn(26, 0),
+      runs: daysFrom(4, 40),
+    });
+
+    expect(opened).toEqual([
+      { rule: AFTER_CHANGE, day: 4 },
+      { rule: UNEXPLAINED, day: 34 },
+    ]);
+  });
+
+  it('opens a new fall to the level you closed after a recovery the stored days still show', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 9], [20, null], [23, 3], [28, null]),
+      changedOn: [0],
+      onDay: closedOn(22, 0),
+      runs: daysFrom(4, 40),
+    });
+
+    expect(opened).toEqual([
+      { rule: AFTER_CHANGE, day: 4 },
+      { rule: UNEXPLAINED, day: 30 },
+    ]);
+  });
+
   it('opens a new fall to the level you closed once the keywords had been back', () => {
     const { opened } = replay({
       positionOn: steps(FALLEN, [1, 9], [25, null], [28, 3], [36, null]),

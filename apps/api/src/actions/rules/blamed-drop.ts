@@ -184,7 +184,7 @@ function agedChangeDay(market: Market): string | null {
   );
 }
 
-const closingDay = (
+const toldUntilClosing = (
   { app, country }: Market,
   changedOn: string,
 ): string | undefined =>
@@ -255,43 +255,43 @@ function toldByEarlierDrop(market: Market): string | null {
   const changedOn = blamed ?? agedChangeDay(market);
   if (changedOn === null) return null;
   const toldOn =
-    closingDay(market, changedOn) ??
+    toldUntilClosing(market, changedOn) ??
     (blamed === null ? lastToldDay(changedOn) : null);
   return toldOn !== null && fellSince(market, toldOn) ? null : changedOn;
 }
 
-function closingDaysOutOfReach(market: Market): string[] {
+function toldDaysOutOfReach(market: Market): string[] {
   const lastAge = REGRESSION_WINDOW_DAYS + UNEXPLAINED_WINDOW_DAYS;
-  const closed: string[] = [];
+  const told: string[] = [];
   for (let age = REGRESSION_WINDOW_DAYS; age < lastAge; age += 1) {
     const changedOn = dateDaysAgo(market.now, age);
-    const closedOn = closingDay(market, changedOn);
+    const toldOn = toldUntilClosing(market, changedOn);
     const measured = market.active.some(
       (keyword) => sinceChange(market, changedOn)(keyword).length > 0,
     );
-    if (closedOn !== undefined && !measured) closed.push(closedOn);
+    if (toldOn !== undefined && !measured) told.push(toldOn);
   }
-  return closed;
+  return told;
 }
 
 function toldBeforeClosing(market: Market): boolean {
   const { app, active, country, now } = market;
-  const closed = closingDaysOutOfReach(market);
-  const shift = closed.length === 0 ? null : visibilityShift(app, country, now);
+  const told = toldDaysOutOfReach(market);
+  const shift = told.length === 0 ? null : visibilityShift(app, country, now);
   if (shift === null) return false;
   const rankings = confirmedRankings(app.rankingDaysByKeyword, active);
   const recentDates = shift.laterDates.slice(-UNEXPLAINED_RECENT_DAYS);
-  const fellAfter = (closedOn: string) =>
+  const fellAfter = (toldOn: string) =>
     droppedBy(
       comparableVisibility(
         active,
         rankings,
-        shift.baselineDates.filter((date) => date > closedOn),
+        shift.baselineDates.filter((date) => date > toldOn),
         recentDates,
       ),
     );
-  return closed.some(
-    (closedOn) => !fellSince(market, closedOn) && !fellAfter(closedOn),
+  return told.some(
+    (toldOn) => !fellSince(market, toldOn) && !fellAfter(toldOn),
   );
 }
 
