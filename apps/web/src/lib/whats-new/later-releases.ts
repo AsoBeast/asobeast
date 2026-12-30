@@ -16,7 +16,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "No more advice to make claims you cannot keep",
-        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject. AI drafts for the App Store now avoid calling your app the best, the top or number one too, and a title or subtitle that still does so in English cannot be used. For a keyword such as best puzzle games, the audit looks for puzzle games instead.",
+        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject. AI drafts for the App Store now avoid calling your app the best, the top or number one too, and a title or subtitle that still does so in English cannot be used. For a keyword such as best puzzle games, the audit looks for puzzle games instead. It asks for no words from a keyword such as top 40 radio, because radio alone means something else.",
       },
       {
         kind: "fixed",
@@ -36,7 +36,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "One ranking drop stays one action",
-        text: "An action about a small, unexplained ranking drop now stays open for up to two weeks while three or more of its keywords are still down. Before, it closed after two days and could come back with a second email. While an action about a drop is open, a deeper fall after your own change or a keyword you resume no longer opens a second one for it. A few days without checks no longer close the action and bring it back, and one day of failed checks no longer changes its points, its keywords or its chart.",
+        text: "An action about a small, unexplained ranking drop now stays open for up to two weeks while three or more of its keywords are still down. Before, it closed after two days and could come back with a second email. While an action about a drop is open, a deeper fall after your own change or a keyword you resume no longer opens a second one for it. If you marked that action done, dismissed it or snoozed it before the rankings fell further, a new one can still open. A few days without checks no longer close the action and bring it back, and one day of failed checks no longer changes its points, its keywords or its chart.",
       },
       {
         kind: "fixed",
@@ -81,7 +81,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "One bad screenshot no longer hides the other captions",
-        text: "When the store cannot deliver one screenshot, or one takes too long to read, the captions of the others are now still read. A change to one of those captions shows in the timeline too.",
+        text: "When the store cannot deliver one screenshot, or one takes too long to read, the captions of the others are now still read. Changes to them show in the timeline too, unless the missing one makes them uncertain.",
       },
       {
         kind: "fixed",
