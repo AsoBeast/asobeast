@@ -56,7 +56,7 @@ Revoke rather than rotate `AUTH_SECRET` when a single token leaks. Rotating the 
 
 ## What a token cannot do
 
-A token, whatever its scope, cannot manage credentials or the workspace itself. These routes need a signed in browser session and answer a token with `403` and the message `This needs a signed in session. A personal API token cannot do it.`
+A token, whatever its scope, cannot manage credentials, billing or the workspace itself. These routes need a signed in browser session and answer a token with `403` and the message `This needs a signed in session. A personal API token cannot do it.`
 
 | Cannot be done with a token | Route |
 | --- | --- |
@@ -64,6 +64,7 @@ A token, whatever its scope, cannot manage credentials or the workspace itself. 
 | Change the password | `POST /auth/password` |
 | Schedule or cancel the deletion of the workspace | `POST /account/deletion`, `DELETE /account/deletion` |
 | Invite a member, revoke an invitation or remove a member | `POST /workspace/invites`, `DELETE /workspace/invites/{id}`, `DELETE /workspace/members/{id}` |
+| Open the billing portal or start a checkout | `POST /billing/portal`, `POST /billing/checkout` |
 | Change the time zone or the clock of the account | `PATCH /auth/me/preferences` |
 | Post a review reply to its store or withdraw it | `POST /apps/{id}/reviews/{reviewId}/reply/post`, `DELETE /apps/{id}/reviews/{reviewId}/reply/post` |
 | Connect, verify, sync or remove a store console | `PUT /store-connections/{store}`, `POST /store-connections/{store}/verify`, `POST /store-connections/{store}/sync`, `DELETE /store-connections/{store}` |

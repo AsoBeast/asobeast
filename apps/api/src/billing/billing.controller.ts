@@ -20,6 +20,7 @@ import type {
 } from '@asobeast/shared';
 import { AllowUnentitled } from '../auth/decorators/allow-unentitled.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { SessionOnly } from '../auth/decorators/session-only.decorator';
 import { OwnerGuard } from '../auth/guards/owner.guard';
 import type { AccountUser } from '../auth/auth.types';
 import { BillingService } from './billing.service';
@@ -47,6 +48,7 @@ export class BillingController {
 
   @Post('checkout')
   @AllowUnentitled()
+  @SessionOnly()
   @SkipDayBudget()
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -61,6 +63,7 @@ export class BillingController {
 
   @Post('portal')
   @AllowUnentitled()
+  @SessionOnly()
   @SkipDayBudget()
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
