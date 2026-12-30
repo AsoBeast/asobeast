@@ -2104,6 +2104,52 @@ test("every form that sets a password states the rule beside the field", async (
   );
 });
 
+test("signing out of a session that already ended opens the sign in page", async ({
+  page,
+}) => {
+  await seedSession(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Account menu" }).click();
+  const signOut = page.getByRole("menuitem", { name: "Sign out" });
+  await expect(signOut).toBeVisible();
+
+  await page.context().addCookies([
+    {
+      name: SESSION_COOKIE,
+      value: "stale",
+      domain: "localhost",
+      path: "/",
+    },
+  ]);
+  await signOut.click();
+
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("a sign out the server refuses keeps the page and says so", async ({
+  page,
+}) => {
+  await seedSession(page);
+  await page.route("**/api/backend/auth/logout", (route) =>
+    route.fulfill(
+      fulfillJson(500, {
+        statusCode: 500,
+        error: "Internal Server Error",
+        message: "Internal server error",
+        path: "/auth/logout",
+        timestamp: new Date().toISOString(),
+      }),
+    ),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+
+  await expect(page.getByText("Could not sign out.")).toBeVisible();
+  await expect(page).toHaveURL("/");
+});
+
 test("the change password dialog states the rule beside the new password", async ({
   page,
 }) => {
