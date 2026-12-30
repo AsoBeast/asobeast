@@ -243,6 +243,24 @@ describe('a drop after your change that gets deeper', () => {
     },
   );
 
+  it('reports three keywords that fell further from day 24 although another slipped on the last told day', () => {
+    const few = KEYWORDS.slice(0, 3);
+    const { opened } = replay({
+      positionOn: both(
+        steps(few, [1, 14], [24, 60]),
+        ['kw_5'],
+        steps(['kw_5'], [20, 4], [23, 3]),
+      ),
+      changedOn: [0],
+      runs: daysFrom(4, 34),
+    });
+
+    expect(opened).toEqual([
+      { rule: AFTER_CHANGE, day: 4 },
+      { rule: UNEXPLAINED, day: 27 },
+    ]);
+  });
+
   it('reports keywords unranked from day 25 after a first fall too small to open anything', () => {
     const few = KEYWORDS.slice(0, 3);
     const { opened } = replay({

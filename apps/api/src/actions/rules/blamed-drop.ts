@@ -20,6 +20,7 @@ import {
   REGRESSION_WINDOW_DAYS,
 } from './rank-investigate-drop';
 import {
+  droppedBy,
   fellEnough,
   Market,
   ownChangeDays,
@@ -212,18 +213,17 @@ function fellSince(market: Market, toldOn: string): boolean {
     }
   }
   const levels = comparableVisibility(active, rankingDays, [toldOn], [today]);
+  const dropped = droppedSince({
+    checks: 'seen',
+    keywords: active,
+    rankingDays,
+    since: toldOn,
+    threshold: rankDropThreshold,
+  });
   return (
     levels === null ||
-    fellEnough(
-      levels,
-      droppedSince({
-        checks: 'seen',
-        keywords: active,
-        rankingDays,
-        since: toldOn,
-        threshold: rankDropThreshold,
-      }),
-    )
+    droppedBy(levels) ||
+    dropped.length >= REGRESSION_MIN_DROPPED_KEYWORDS
   );
 }
 
