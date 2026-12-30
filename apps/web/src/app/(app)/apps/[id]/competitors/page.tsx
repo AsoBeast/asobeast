@@ -11,26 +11,20 @@ import { getQueryClient } from "@/lib/get-query-client";
 import { LEDE_CHANGE_DAYS } from "@/components/competitors/competitor-lede";
 import {
   changesOptions,
-  comparisonOptions,
   competitorsOptions,
   discoveryOptions,
 } from "@/lib/queries";
-import { discoveryDaysParser, onlyGapsParser } from "@/lib/search-params";
+import { discoveryDaysParser } from "@/lib/search-params";
 
 export default async function CompetitorsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{
-    onlyGaps?: string | string[];
-    days?: string | string[];
-  }>;
+  searchParams: Promise<{ days?: string | string[] }>;
 }) {
   const { id } = await params;
-  const query = await searchParams;
-  const onlyGaps = onlyGapsParser.parseServerSide(query.onlyGaps);
-  const days = discoveryDaysParser.parseServerSide(query.days);
+  const days = discoveryDaysParser.parseServerSide((await searchParams).days);
 
   const collapsed = parseCollapsed(
     (await cookies()).get(COLLAPSED_COOKIE_NAME)?.value,
@@ -44,9 +38,6 @@ export default async function CompetitorsPage({
   await Promise.all([
     queryClient.prefetchQuery(competitorsOptions(id)),
     queryClient.prefetchQuery(changesOptions(id, LEDE_CHANGE_DAYS)),
-    collapsed.has(COMPETITOR_SECTION.matrix)
-      ? null
-      : queryClient.prefetchQuery(comparisonOptions(id, onlyGaps)),
   ]);
 
   return (

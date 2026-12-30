@@ -32,6 +32,7 @@ import { AcceptInviteDto } from './dto/accept-invite.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { OwnerGuard } from './guards/owner.guard';
 import { WorkspaceTeamService } from './workspace-team.service';
+import { SkipDayBudget } from './rate-limit/rate-class';
 import { RetryAfterThrottlerGuard } from './rate-limit/retry-after-throttler.guard';
 
 @ApiTags('auth')
@@ -44,6 +45,7 @@ export class WorkspaceTeamController {
 
   @Get('team')
   @AllowUnentitled()
+  @SkipDayBudget()
   @ApiOperation({ summary: 'Members of this workspace and pending invites' })
   list(): Promise<WorkspaceTeam> {
     return this.team.team();
@@ -71,6 +73,7 @@ export class WorkspaceTeamController {
   }
 
   @Delete('members/:id')
+  @SkipDayBudget()
   @SessionOnly()
   @UseGuards(OwnerGuard)
   @HttpCode(204)

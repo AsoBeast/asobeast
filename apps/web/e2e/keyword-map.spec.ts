@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { keepRunClock } from "./clocked.mts";
 import { contrastViolations, THEMES } from "./contrast-check.mts";
 import { holdRequest } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
@@ -737,6 +738,7 @@ test.describe("zones and thresholds", () => {
     expect(page.url()).not.toMatch(/popularity|difficulty|threshold/i);
 
     const fresh = await browser.newContext();
+    await keepRunClock(fresh);
     await fresh.addCookies(await page.context().cookies());
     const other = await fresh.newPage();
     await other.goto(page.url());
