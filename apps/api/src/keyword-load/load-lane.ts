@@ -5,6 +5,8 @@ export interface KeywordLoad {
   keywords: number;
 }
 
+export const SHARE_HOLD_MS = 60_000;
+
 export type EndLoad = () => void;
 
 interface Waiter {
@@ -24,6 +26,7 @@ export class LoadLane {
   private readonly running = new Set<KeywordLoad>();
   private readonly waiting = new Set<Waiter>();
   private readonly servedAt = new Map<string, number>();
+  private readonly askedAt = new Map<string, number>();
   private turns = 0;
 
   constructor(
@@ -36,6 +39,7 @@ export class LoadLane {
     left: AbortSignal,
     waitMs: number,
   ): Promise<EndLoad> {
+    this.noteAsker(load);
     if (!this.waitsBehind(load) && this.fits(load)) {
       return Promise.resolve(this.start(load));
     }
@@ -90,6 +94,14 @@ export class LoadLane {
     }
   }
 
+  private noteAsker({ workspaceId }: KeywordLoad): void {
+    const now = Date.now();
+    for (const [asker, at] of this.askedAt) {
+      if (now - at >= SHARE_HOLD_MS) this.askedAt.delete(asker);
+    }
+    this.askedAt.set(workspaceId, now);
+  }
+
   private waitsBehind({ workspaceId }: KeywordLoad): boolean {
     return this.firstOfEach().has(workspaceId) || this.next() !== undefined;
   }
@@ -112,6 +124,8 @@ export class LoadLane {
   }
 
   private withinShare(load: KeywordLoad): boolean {
+    const alone = this.askedAt.size < 2;
+    if (alone) return true;
     const own = [...this.running].filter(
       ({ workspaceId }) => workspaceId === load.workspaceId,
     );

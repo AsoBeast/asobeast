@@ -46,6 +46,7 @@ describe('KeywordLoadGate', () => {
   });
 
   it('keeps room for another workspace beside one that loads all it may', async () => {
+    await enter(1_000, 'ws_other');
     await enter(1_000);
     await enter(1_000);
 
