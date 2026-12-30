@@ -15,7 +15,7 @@ export class QueueReachableGuard implements CanActivate {
       QUEUES_WORK_KEY,
       [context.getHandler(), context.getClass()],
     );
-    if (queuesWork === true) await this.redis.run((client) => client.ping());
+    if (queuesWork === true) await this.redis.takesWrites();
     return true;
   }
 }

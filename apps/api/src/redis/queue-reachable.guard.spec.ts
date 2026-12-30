@@ -16,36 +16,42 @@ function contextWith(metadata: Record<string, unknown>): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-function guardWith(run: jest.Mock): QueueReachableGuard {
+function guardWith(takesWrites: jest.Mock): QueueReachableGuard {
   return new QueueReachableGuard(new Reflector(), {
-    run,
+    takesWrites,
   } as unknown as FailFastRedis);
 }
 
 describe('QueueReachableGuard', () => {
   it('lets a route that queues nothing through without asking redis', async () => {
-    const run = jest.fn();
+    const takesWrites = jest.fn();
 
-    await expect(guardWith(run).canActivate(contextWith({}))).resolves.toBe(
-      true,
-    );
-    expect(run).not.toHaveBeenCalled();
+    await expect(
+      guardWith(takesWrites).canActivate(contextWith({})),
+    ).resolves.toBe(true);
+    expect(takesWrites).not.toHaveBeenCalled();
   });
 
   it('asks redis before a route that queues work', async () => {
-    const run = jest.fn().mockResolvedValue('PONG');
+    const takesWrites = jest.fn().mockResolvedValue(undefined);
 
     await expect(
-      guardWith(run).canActivate(contextWith({ [QUEUES_WORK_KEY]: true })),
+      guardWith(takesWrites).canActivate(
+        contextWith({ [QUEUES_WORK_KEY]: true }),
+      ),
     ).resolves.toBe(true);
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(takesWrites).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a route that queues work while redis cannot be reached', async () => {
-    const run = jest.fn().mockRejectedValue(new RedisUnavailableError(5));
+    const takesWrites = jest
+      .fn()
+      .mockRejectedValue(new RedisUnavailableError(5));
 
     await expect(
-      guardWith(run).canActivate(contextWith({ [QUEUES_WORK_KEY]: true })),
+      guardWith(takesWrites).canActivate(
+        contextWith({ [QUEUES_WORK_KEY]: true }),
+      ),
     ).rejects.toBeInstanceOf(RedisUnavailableError);
   });
 });

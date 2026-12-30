@@ -4,11 +4,7 @@ import { Logger } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 import { Queue, Worker } from 'bullmq';
 import { RedisOutageLog } from '../redis/redis-outage-log';
-import {
-  isRedisFull,
-  isRedisUnreachable,
-  QueueErrorReporter,
-} from './queue-error-reporter';
+import { isRedisUnreachable, QueueErrorReporter } from './queue-error-reporter';
 
 function unconnected<T extends EventEmitter>(type: { prototype: object }): T {
   const emitter = Object.create(type.prototype) as T;
@@ -83,23 +79,6 @@ describe('isRedisUnreachable', () => {
   });
 });
 
-describe('isRedisFull', () => {
-  it.each([
-    ['a refused write', refusedWrite()],
-    ['a scheduler that cannot add its next run', refusedNextIteration()],
-  ])('treats %s as a full redis', (_name, error) => {
-    expect(isRedisFull(error)).toBe(true);
-  });
-
-  it.each([
-    ['a lost job lock', new Error('Missing lock for job 1. moveToFinished')],
-    ['another redis reply', new Error('WRONGTYPE Operation against a key')],
-    ['a refused connection', coded('ECONNREFUSED')],
-  ])('does not treat %s as a full redis', (_name, error) => {
-    expect(isRedisFull(error)).toBe(false);
-  });
-});
-
 describe('QueueErrorReporter', () => {
   const refused = () =>
     Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' });
@@ -163,11 +142,26 @@ describe('QueueErrorReporter', () => {
       queue.emit('error', refusedWrite());
     }
 
-    expect(failed.mock.calls).toEqual([
-      ['redis is full, so queued work waits until memory is freed'],
-    ]);
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(failed).toHaveBeenCalledWith(
+      expect.stringMatching(/^redis refuses writes with OOM/),
+    );
     expect(warned).not.toHaveBeenCalled();
     expect(printed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['READONLY', "READONLY You can't write against a read only replica."],
+    ['MISCONF', 'MISCONF Redis is configured to save RDB snapshots'],
+  ])('names %s once in the log', (reply, message) => {
+    reporter.onApplicationBootstrap();
+
+    worker.emit('error', new Error(message));
+    worker.emit('error', new Error(message));
+
+    expect(failed.mock.calls).toEqual([
+      [expect.stringContaining(`with ${reply},`)],
+    ]);
   });
 
   it('still logs a worker fault while redis is full', () => {
