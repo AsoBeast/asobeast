@@ -1,4 +1,11 @@
-const EARLY_SCROLL = "asobeastEarlyScroll";
+declare global {
+  interface Window {
+    asobeastEarlyScroll?: {
+      place: "unmoved" | "away" | "returned";
+      stop: () => void;
+    };
+  }
+}
 
 export const EARLY_SCROLL_RECORD = `if (location.hash) {
   const page = document.documentElement;
@@ -7,7 +14,7 @@ export const EARLY_SCROLL_RECORD = `if (location.hash) {
     if (early.place === "away" && page.scrollHeight <= page.clientHeight)
       early.place = "unmoved";
   });
-  const early = window.${EARLY_SCROLL} = {
+  const early = window.asobeastEarlyScroll = {
     place: "unmoved",
     stop() {
       listening.abort();
@@ -24,20 +31,13 @@ export const EARLY_SCROLL_RECORD = `if (location.hash) {
   }, { passive: true, signal: listening.signal });
 }`;
 
-type EarlyScroll = {
-  [EARLY_SCROLL]?: {
-    place: "unmoved" | "away" | "returned";
-    stop: () => void;
-  };
-};
-
 export function returnedToTop(): boolean {
-  const place = (window as EarlyScroll)[EARLY_SCROLL]?.place ?? "unmoved";
+  const place = window.asobeastEarlyScroll?.place ?? "unmoved";
   if (window.scrollY > 0 || place === "unmoved") return false;
   const { scrollHeight, clientHeight } = document.documentElement;
   return place === "returned" || scrollHeight > clientHeight;
 }
 
 export function stopEarlyScrollRecord(): void {
-  (window as EarlyScroll)[EARLY_SCROLL]?.stop();
+  window.asobeastEarlyScroll?.stop();
 }
