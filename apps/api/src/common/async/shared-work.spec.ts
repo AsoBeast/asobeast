@@ -50,4 +50,15 @@ describe('SharedWork', () => {
     ]);
     await expect(shared.run('a', work)).resolves.toBe(2);
   });
+
+  it('keeps nothing of a work that throws at once', async () => {
+    const shared = new SharedWork<number>();
+
+    await expect(
+      shared.run('a', () => {
+        throw new Error('refused at once');
+      }),
+    ).rejects.toThrow('refused at once');
+    await expect(shared.run('a', () => Promise.resolve(2))).resolves.toBe(2);
+  });
 });
