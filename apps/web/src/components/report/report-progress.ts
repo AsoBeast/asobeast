@@ -82,10 +82,12 @@ export function progressPollInterval(
   keywords: readonly TrackedKeywordItem[] | undefined,
   awaited: boolean,
 ): number | false {
-  if (!data) return false;
-  const quietPolls = awaited || status === "error" ? 0 : data.quietPolls;
-  const failures = errorUpdateCount - data.failures;
+  const failed = status === "error";
+  if (!data && !failed) return false;
+  const quietPolls = awaited || failed ? 0 : (data?.quietPolls ?? 0);
+  const failures = errorUpdateCount - (data?.failures ?? 0);
   if (quietPolls + failures < FAST_POLLS) return FIRST_RUN_POLL_MS;
+  if (!data) return false;
   if (collectingNow(data.firstRun)) return LONG_QUEUE_POLL_MS;
   return keywordsPollInterval(keywords, dataUpdateCount + errorUpdateCount);
 }

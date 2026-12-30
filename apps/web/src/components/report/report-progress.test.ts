@@ -197,19 +197,20 @@ describe("progressPollInterval", () => {
     expect(awaited(FAST_POLLS)).toBe(false);
   });
 
-  it("waits for the first answer", () => {
-    expect(
+  it("waits for the first answer, and asks again when it failed", () => {
+    const unanswered = (
+      status: "pending" | "error",
+      errorUpdateCount: number,
+    ) =>
       progressPollInterval(
-        {
-          data: undefined,
-          status: "error",
-          dataUpdateCount: 0,
-          errorUpdateCount: 1,
-        },
+        { data: undefined, status, dataUpdateCount: 0, errorUpdateCount },
         unchecked,
         true,
-      ),
-    ).toBe(false);
+      );
+
+    expect(unanswered("pending", 0)).toBe(false);
+    expect(unanswered("error", 1)).toBe(FIRST_RUN_POLL_MS);
+    expect(unanswered("error", FAST_POLLS)).toBe(false);
   });
 });
 
@@ -486,6 +487,23 @@ describe("reportProgressOptions", () => {
   describe("in the browser", () => {
     beforeEach(() => environmentManager.setIsServer(() => false));
     afterEach(() => environmentManager.setIsServer(() => isServer));
+
+    it("tries again when a figure fails before the first status is known", async () => {
+      const report = setUp();
+      report.summary.mockRejectedValueOnce(new Error("down"));
+      answerRun(run(TOTAL));
+      const stop = new QueryObserver(report.client, {
+        ...report.options,
+        refetchInterval: ({ state }) => progressPollInterval(state, [], false),
+      }).subscribe(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(report.shown()).toEqual(OLD);
+
+      await vi.advanceTimersByTimeAsync(FIRST_RUN_POLL_MS);
+
+      expect(report.shown()).toEqual(NEW);
+      stop();
+    });
 
     it("reads the figures again when the server could not read the status", async () => {
       const report = setUp();
