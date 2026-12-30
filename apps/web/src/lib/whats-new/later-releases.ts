@@ -16,7 +16,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "No more advice to make claims you cannot keep",
-        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject. AI drafts for the App Store now avoid calling your app the best, the top or number one too, and a title or subtitle that still does so in English cannot be used. For a keyword such as best puzzle games, the audit looks for puzzle games instead. It asks for no words from a keyword such as top 40 radio, because radio alone means something else.",
+        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject. AI drafts for the App Store now avoid calling your app the best, the top or number one too, and you see a warning when a title or subtitle still does so in English. For a keyword such as best puzzle games, the audit looks for puzzle games instead. It asks for no words from a keyword such as top 40 radio, because radio alone means something else.",
       },
       {
         kind: "fixed",
@@ -86,7 +86,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Chinese, Japanese and Arabic commas in keyword fields",
-        text: "A keyword field typed with Chinese, Japanese or Arabic commas is now saved as separate keywords. If yours was saved as one long phrase, type it again. A field imported from App Store Connect corrects itself with the next daily sync.",
+        text: "A keyword field typed with Chinese, Japanese or Arabic commas is now saved as separate keywords. If yours was saved as one long phrase, type it again. A field imported from App Store Connect corrects itself with the next daily sync, as long as your plan has room for the extra keywords.",
       },
       {
         kind: "fixed",
