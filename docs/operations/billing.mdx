@@ -79,6 +79,8 @@ The endpoint is the one billing route that is public, because Stripe has no sess
 
 A refused delivery is logged. Look for `rejected a webhook delivery` in the API log, which names the reason, and check the endpoint's own delivery history in the Stripe dashboard. Stripe retries a failed delivery, so a secret you fix within the retry window costs nothing.
 
+While Redis is [unreachable or takes no writes](/api-reference/rate-limits#when-redis-is-unreachable), every delivery is answered `503` before its signature is read, and nothing is stored. The API log then names the Redis outage instead of `rejected a webhook delivery`. Stripe [repeats a failed delivery](https://docs.stripe.com/webhooks#automatic-retries) for up to three days in live mode, on its own schedule, so a renewal or a plan change can reach the workspace some time after Redis is back. To have it at once, resend the event from the Stripe dashboard or [reconcile the workspace](/operations/runbooks/billing-incident#containment).
+
 ### When the pinned API version moves
 
 The API pins one Stripe API version, `STRIPE_API_VERSION` in `apps/api/src/billing/stripe.client.ts`, and the endpoint should send events in that version. Stripe renders each event in the version of the endpoint that delivers it and never changes the version of an existing endpoint, so a release that moves the pin needs a new endpoint:
