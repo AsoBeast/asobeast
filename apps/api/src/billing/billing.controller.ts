@@ -53,7 +53,11 @@ export class BillingController {
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(200)
-  @ApiOperation({ summary: 'Start a Stripe Checkout session for a plan' })
+  @ApiOperation({
+    summary: 'Start a Stripe Checkout session for a plan',
+    description:
+      'Owner only, through a signed in session. A personal API token answers 403.',
+  })
   checkout(
     @CurrentUser() user: AccountUser,
     @Body() dto: CheckoutDto,
@@ -70,6 +74,8 @@ export class BillingController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Open the Stripe customer portal for this workspace',
+    description:
+      'Owner only, through a signed in session. A personal API token answers 403.',
   })
   @ApiConflictResponse({
     description: 'The workspace has no billing account Stripe knows yet',

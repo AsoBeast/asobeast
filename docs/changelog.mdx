@@ -16,7 +16,7 @@ Every release line takes normal feature work, constrained by the compatibility p
 
 ## What does a release line promise?
 
-Compatibility for three surfaces throughout a major version: the HTTP contract, the `@asobeast/shared` contract types and the MCP tool surface. Breaking any of them requires the next major version, and its release notes name what broke.
+Compatibility for three surfaces throughout a major version: the HTTP contract, the `@asobeast/shared` contract types and the MCP tool surface. Breaking any of them requires the next major version, and its release notes name what broke. A security fix is the one exception: it may narrow what a route accepts within a major version, and [Upgrades](/operations/upgrades) names the route.
 
 Environment variables, the database schema and internal modules are outside that promise, and every schema change ships as a forward Prisma migration. See [Upgrade and roll back](/install/upgrade).
 
