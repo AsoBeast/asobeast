@@ -866,6 +866,7 @@ test("the top 10 trend sits level with its figure", async ({ page }) => {
   const value = tile(page, "Keywords in top 10")
     .locator(":scope > span")
     .nth(1);
+  await expect(value).toBeVisible();
   await expect(value).toContainText("30d");
 
   expect(await trendOffset(value)).toBeLessThanOrEqual(2);
@@ -875,6 +876,7 @@ test("the visibility trend sits level with its figure", async ({ page }) => {
   await page.goto("/");
 
   const value = tile(page, "Visibility").locator(":scope > span").nth(1);
+  await expect(value).toBeVisible();
   await expect(value).toContainText("30d");
 
   expect(await trendOffset(value)).toBeLessThanOrEqual(2);

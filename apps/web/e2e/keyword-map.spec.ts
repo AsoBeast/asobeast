@@ -337,6 +337,7 @@ test.describe("the opportunity map", () => {
       mapCard(page).getByText(title, { exact: true }).locator("..");
 
     await page.goto("/apps/app-tags/keywords?view=map");
+    await expect(notice("Too few scored keywords")).toBeVisible();
     await expect(notice("Too few scored keywords")).toContainText("3 of 4");
     expect(await boxHeight(notice("Too few scored keywords"))).toBe(
       CHART_HEIGHT_PX,

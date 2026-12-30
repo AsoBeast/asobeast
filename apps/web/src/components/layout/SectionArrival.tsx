@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { returnedToTop } from "@/lib/early-scroll";
+import { returnedToTop, stopEarlyScrollRecord } from "@/lib/early-scroll";
 import { forgetSectionOfFirstRoute } from "./first-route";
 import { openSection, reopenSection } from "./open-section";
 
@@ -45,6 +45,8 @@ export function SectionArrival() {
     if (!onDocumentLoad) window.scrollTo(0, 0);
     return openSection(hash);
   }, [pathname]);
+
+  useLayoutEffect(stopEarlyScrollRecord, []);
 
   return null;
 }

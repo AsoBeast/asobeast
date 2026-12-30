@@ -1,21 +1,30 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
-import { APP_GP_TYPING_ID, APP_TYPING_ID } from "./fixtures.mts";
-import { holdRequest } from "./held-request.mts";
+import { TYPING_APPS } from "./fixtures.mts";
+import { holdRequest, pressFromKeyboard } from "./held-request.mts";
+import { collectPageErrors } from "./page-errors.mts";
 import { seedCookies } from "./routes.mts";
 import { hydrated } from "./hydrated.mts";
 
 const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
-const LIST = `/apps/${APP_TYPING_ID}/reviews`;
-const UNANSWERED = `${LIST}?reply=rep-3`;
-const PLAY_REVIEW = `/apps/${APP_GP_TYPING_ID}/reviews?reply=gp-rev-2`;
 const MINE = "We are adding a dark theme.";
 const THEIRS = "Dark mode ships next week.";
 
 test.describe.configure({ mode: "serial" });
 
-test.beforeEach(async ({ request }) => {
-  for (const id of [APP_TYPING_ID, APP_GP_TYPING_ID]) {
+let app: string;
+let list: string;
+let unanswered: string;
+let playReview: string;
+
+test.beforeEach(async ({ request, browserName }) => {
+  const { appStore, googlePlay } =
+    TYPING_APPS[browserName === "webkit" ? "webkit" : "chromium"];
+  app = `/apps/${appStore}`;
+  list = `${app}/reviews`;
+  unanswered = `${list}?reply=rep-3`;
+  playReview = `/apps/${googlePlay}/reviews?reply=gp-rev-2`;
+  for (const id of [appStore, googlePlay]) {
     await request.post(`${MOCK_API_URL}/__reset/review-replies/${id}`, {
       failOnStatusCode: true,
     });
@@ -36,16 +45,26 @@ const savedReply = (page: Page) =>
 const changedDialog = (page: Page) =>
   page.getByRole("alertdialog", { name: "The saved reply was changed" });
 
-const reopen = (page: Page) =>
+const replyButton = (page: Page) =>
   page
     .getByRole("article")
     .filter({ hasText: "Please add dark mode." })
-    .getByRole("button", { name: /^(Edit reply|Reply)/ })
-    .click();
+    .getByRole("button", { name: /^(Edit reply|Reply)/ });
+
+const reopen = (page: Page) => pressFromKeyboard(replyButton(page));
+
+async function openListFrom(page: Page, place: string): Promise<void> {
+  await page.goto(`${app}/${place}`);
+  const reviews = page
+    .getByRole("navigation", { name: "App sections" })
+    .getByRole("link", { name: "Reviews" });
+  await (await hydrated(reviews)).click();
+  await expect(page).toHaveURL(list);
+}
 
 async function saveAsTeammate(context: BrowserContext, text: string) {
   const other = await context.newPage();
-  await other.goto(UNANSWERED);
+  await other.goto(unanswered);
   await (await hydrated(field(other))).fill(text);
   const saved = savedReply(other);
   await field(other).blur();
@@ -53,13 +72,24 @@ async function saveAsTeammate(context: BrowserContext, text: string) {
   await other.close();
 }
 
+for (const place of ["changes", "changes#anywhere"]) {
+  test(`a reply pressed with the mouse opens without a page error after ${place}`, async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    await openListFrom(page, place);
+    const reply = replyButton(page);
+    await reply.scrollIntoViewIfNeeded();
+
+    await reply.click({ delay: 80 });
+
+    await expect(field(page)).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+}
+
 test("saves the typed reply when the browser goes back", async ({ page }) => {
-  await page.goto(`/apps/${APP_TYPING_ID}/changes`);
-  const reviews = page
-    .getByRole("navigation", { name: "App sections" })
-    .getByRole("link", { name: "Reviews" });
-  await (await hydrated(reviews)).click();
-  await expect(page).toHaveURL(LIST);
+  await openListFrom(page, "changes");
   await reopen(page);
   await field(page).fill(MINE);
   const saved = savedReply(page);
@@ -67,20 +97,20 @@ test("saves the typed reply when the browser goes back", async ({ page }) => {
   await page.goBack();
 
   await saved;
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await expect(field(page)).toHaveValue(MINE);
 });
 
 test("saves the typed reply when the page is loaded again", async ({
   page,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await (await hydrated(field(page))).fill(MINE);
 
   await page.reload();
 
   await expect(async () => {
-    await page.goto(UNANSWERED);
+    await page.goto(unanswered);
     await expect(field(page)).toHaveValue(MINE, { timeout: 1000 });
   }).toPass();
 });
@@ -96,7 +126,7 @@ for (const [reply, saved] of [
     if (saved !== null) await saveAsTeammate(context, saved);
     const typed = `${saved ?? ""} ${MINE}`.trim();
     const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
-    await page.goto(UNANSWERED, { waitUntil: "commit" });
+    await page.goto(unanswered, { waitUntil: "commit" });
     await expect(field(page)).toHaveValue(saved ?? "");
     await field(page).press("ControlOrMeta+End");
     await page.keyboard.type(saved === null ? MINE : ` ${MINE}`);
@@ -121,7 +151,7 @@ test("typing goes on where it was when the scripts arrive", async ({
 }) => {
   await saveAsTeammate(context, "Thanks for asking.");
   const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
-  await page.goto(UNANSWERED, { waitUntil: "commit" });
+  await page.goto(unanswered, { waitUntil: "commit" });
   await field(page).press("ControlOrMeta+Home");
   await page.keyboard.type("Hello. ");
   await page.keyboard.press("ArrowLeft");
@@ -135,10 +165,36 @@ test("typing goes on where it was when the scripts arrive", async ({
   await expect(field(page)).toHaveValue("Hello Jo. Thanks for asking.");
 });
 
+for (const [place, keys, continued] of [
+  ["the selected text", ["ControlOrMeta+a"], "Sure."],
+  [
+    "the text at the caret",
+    ["ControlOrMeta+Home", "ArrowRight", "ArrowRight"],
+    "ThSure.anks for asking.",
+  ],
+] as const) {
+  test(`typing goes on from ${place} of a reply the page had not taken over yet`, async ({
+    page,
+    context,
+  }) => {
+    await saveAsTeammate(context, "Thanks for asking.");
+    const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+    await page.goto(unanswered, { waitUntil: "commit" });
+    for (const key of keys) await field(page).press(key);
+
+    scripts.release();
+    await hydrated(field(page));
+    await hydrated(composer(page).getByRole("button", { name: "Copy" }));
+    await page.keyboard.type("Sure.");
+
+    await expect(field(page)).toHaveValue(continued);
+  });
+}
+
 test("a discarded reply stays gone when the list is sorted", async ({
   page,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   const saved = savedReply(page);
   await (await hydrated(field(page))).pressSequentially(MINE);
   await field(page).blur();
@@ -174,7 +230,7 @@ test("a reload sends the newest text beside a save that is still running", async
       return send(input, init);
     };
   });
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await (await hydrated(field(page))).fill("One");
   await field(page).blur();
   const sentBodies = () =>
@@ -196,7 +252,7 @@ test("keeps an unsaved text when the reply closes during an AI draft", async ({
   context,
 }) => {
   await seedCookies(context, { e2e_metadata_ai: "1" });
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await page.route(/\/reply$/, (route) =>
     route.request().method() === "PATCH"
       ? route.fulfill({ status: 500, json: {} })
@@ -225,7 +281,7 @@ test("keeps an unsaved text when the reply closes during an AI draft", async ({
 
 test("keeps a reply that is too long to save and says so", async ({ page }) => {
   const long = "a".repeat(351);
-  await page.goto(PLAY_REVIEW);
+  await page.goto(playReview);
   await (await hydrated(field(page))).fill(long);
 
   await composer(page).getByRole("button", { name: "Close" }).click();
@@ -246,7 +302,7 @@ test("keeps a reply that is too long to save and says so", async ({ page }) => {
 test("keeps the text when the save fails while the reply closes", async ({
   page,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await (await hydrated(field(page))).fill(MINE);
   await page.route("**/reply", (route) => route.abort());
 
@@ -269,7 +325,7 @@ test("asks before it saves over a teammate's draft", async ({
   page,
   context,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await hydrated(field(page));
   await saveAsTeammate(context, THEIRS);
   await field(page).fill(MINE);
@@ -303,12 +359,12 @@ test("typing early after browser Back goes on from a teammate's newer draft", as
   page,
   context,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await (await hydrated(field(page))).fill(MINE);
   const mine = savedReply(page);
   await field(page).blur();
   await mine;
-  await page.goto(`/apps/${APP_TYPING_ID}/changes`);
+  await page.goto(`${app}/changes`);
   await saveAsTeammate(context, THEIRS);
   const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
   await page.goBack({ waitUntil: "commit" });
@@ -330,7 +386,7 @@ test("takes the teammate's draft instead and saves nothing", async ({
   page,
   context,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await hydrated(field(page));
   await saveAsTeammate(context, THEIRS);
   await field(page).fill(MINE);
@@ -350,11 +406,11 @@ test("asks before it marks a reply the page did not show", async ({
   page,
   context,
 }) => {
-  await page.goto(`${LIST}?reply=rep-2`);
+  await page.goto(`${list}?reply=rep-2`);
   await hydrated(field(page));
   const mine = await field(page).inputValue();
   const other = await context.newPage();
-  await other.goto(`${LIST}?reply=rep-2`);
+  await other.goto(`${list}?reply=rep-2`);
   await (await hydrated(field(other))).fill(THEIRS);
   const theirs = savedReply(other);
   await field(other).blur();
@@ -376,7 +432,7 @@ test("asks before it marks a reply the page did not show", async ({
 });
 
 test("a queue of saves starts each from the one before", async ({ page }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await (await hydrated(field(page))).fill("One");
   const bodies: unknown[] = [];
   page.on("request", (request) => {
@@ -398,7 +454,7 @@ test("a queue of saves starts each from the one before", async ({ page }) => {
 test("a reply reopened while it is being saved goes on from that save", async ({
   page,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await (await hydrated(field(page))).fill("One");
   const held = await holdRequest(page, /\/reply$/, "PATCH");
   await composer(page).getByRole("button", { name: "Close" }).click();
@@ -425,7 +481,7 @@ test("saves yours over another draft with a variable still in it", async ({
   page,
   context,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await hydrated(field(page));
   await saveAsTeammate(context, THEIRS);
   await field(page).fill("Hi {author}, soon.");
@@ -444,7 +500,7 @@ test("asks again when the saved reply changed while it was asking", async ({
   page,
   context,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await hydrated(field(page));
   await saveAsTeammate(context, THEIRS);
   await field(page).fill(MINE);
@@ -462,7 +518,7 @@ test("Escape keeps the typed text and asks again when the field is left", async 
   page,
   context,
 }) => {
-  await page.goto(UNANSWERED);
+  await page.goto(unanswered);
   await hydrated(field(page));
   await saveAsTeammate(context, THEIRS);
   await field(page).fill(MINE);
@@ -473,6 +529,7 @@ test("Escape keeps the typed text and asks again when the field is left", async 
 
   await expect(changedDialog(page)).toBeHidden();
   await expect(field(page)).toHaveValue(MINE);
+  await expect(field(page)).toBeFocused();
   await field(page).blur();
   await expect(changedDialog(page)).toBeVisible();
 });
