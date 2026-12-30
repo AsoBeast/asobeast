@@ -59,12 +59,13 @@ export function reportReads(
 ) {
   const figures = reportFigures(app, day);
   const actions = figureOf(figures.actions);
+  const audit = figureOf(figures.audit);
   return {
     ...figures,
     progress: reportProgressOptions(
       app.id,
       [
-        figureOf(figures.audit),
+        audit,
         figureOf(figures.summary),
         figureOf(figures.visibility),
         figureOf(figures.keywords),
@@ -75,7 +76,7 @@ export function reportReads(
         figureOf(figures.themes),
         actions,
       ],
-      actions,
+      { actions, audit },
     ),
   };
 }

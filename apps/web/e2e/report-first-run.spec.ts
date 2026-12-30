@@ -4,10 +4,12 @@ import {
   APP_1_DETAIL,
   APP_1_VISIBILITY,
   APP_2_SUMMARY,
+  APP_AUDIT,
   APP_NEW_KEYWORDS,
   FIRST_RUN_MID,
 } from "./fixtures.mts";
 import { holdRequest } from "./held-request.mts";
+import { hydrated } from "./hydrated.mts";
 import { AUDIT_ACTIONS } from "./report-fixtures.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
@@ -41,6 +43,7 @@ const RANKED = APP_NEW_KEYWORDS.map((row, index) => ({
 }));
 
 const RANKED_ANSWERS = {
+  audit: { ...APP_AUDIT, appId: APP, overall: 91 },
   "first-run": withReady({ rankings: TRACKED }),
   keywords: RANKED,
   summary: {
@@ -98,6 +101,11 @@ const keywordTable = (page: Page): Locator =>
     name: "Most popular keywords",
   });
 
+const score = (page: Page, value: number): Locator =>
+  section(page, "Summary").getByRole("img", {
+    name: new RegExp(`^ASO score ${value}`),
+  });
+
 const rankCounts = (page: Page): Locator =>
   section(page, "Keywords").getByRole("list", {
     name: "Where your keywords rank",
@@ -108,6 +116,7 @@ async function expectCollecting(page: Page): Promise<void> {
   await expect(keywords.getByText(COLLECTING)).toBeVisible();
   await expect(keywords.getByText(NO_VISIBILITY)).toBeVisible();
   await expect(rankCounts(page)).toHaveCount(0);
+  await expect(score(page, 74)).toBeVisible();
   await expect(keywordTable(page).getByText(NOT_CHECKED)).not.toHaveCount(0);
 }
 
@@ -117,6 +126,7 @@ async function expectCollected(page: Page): Promise<void> {
   await expect(keywordTable(page).getByText(NOT_CHECKED)).toHaveCount(0);
   await expect(rankCounts(page)).toHaveText("#11#2–32#4–105");
   await expect(keywords.getByText("Latest visibility")).toBeVisible();
+  await expect(score(page, 91)).toBeVisible();
 }
 
 test("every figure follows the first run without a reload", async ({
@@ -300,6 +310,54 @@ test("a refresh of a finished app tries a failed figure again", async ({
   await expect(async () => {
     await page.clock.fastForward(NEXT_POLL_MS);
     await expect(counts).toHaveText("#11#2–32#4–105", { timeout: 1_000 });
+  }).toPass();
+});
+
+test("a finished app follows an audit that is still running", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { e2e_ai_run: "queued" });
+  await openReport(page, APP_1_DETAIL.id);
+  await expect(score(page, 74)).toBeVisible();
+
+  await page.clock.fastForward(NEXT_POLL_MS);
+
+  await expect(score(page, 77)).toBeVisible();
+});
+
+test("a keyword added after the report was opened reaches it", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto(`/apps/${APP_1_DETAIL.id}/keywords`);
+  const added = await holdRequest(
+    page,
+    readOf("keywords", APP_1_DETAIL.id),
+    "POST",
+    (route) => route.fulfill({ status: 201, json: [] }),
+  );
+  await (
+    await hydrated(page.getByRole("button", { name: "Add keywords" }))
+  ).click();
+  const dialog = page.getByRole("dialog", { name: "Add keywords" });
+  await dialog.getByLabel("Keywords", { exact: true }).fill("night timer");
+  await dialog.getByRole("button", { name: "Add keywords" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  const opened = page.waitForResponse(readOf("actions", APP_1_DETAIL.id));
+  await page.getByRole("link", { name: "Full report" }).click();
+  await expect(rankCounts(page)).toBeVisible();
+  await opened;
+  await answerWith(page, { summary: RANKED_ANSWERS.summary }, APP_1_DETAIL.id);
+
+  added.release();
+
+  await expect(async () => {
+    await page.clock.fastForward(NEXT_POLL_MS);
+    await expect(rankCounts(page)).toHaveText("#11#2–32#4–105", {
+      timeout: 1_000,
+    });
   }).toPass();
 });
 

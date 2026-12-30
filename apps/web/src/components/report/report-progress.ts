@@ -1,4 +1,5 @@
 import {
+  environmentManager,
   notifyManager,
   QueryClient,
   queryOptions,
@@ -9,12 +10,18 @@ import {
 } from "@tanstack/react-query";
 import type {
   ActionListResult,
+  AppAuditResult,
   FirstRunStatus,
   TrackedKeywordItem,
 } from "@asobeast/shared";
 import { getFirstRun } from "@/lib/api";
 import { keywordsPollInterval } from "@/lib/keyword-checks";
-import { appKeys, collectingNow, FIRST_RUN_POLL_MS } from "@/lib/queries";
+import {
+  appKeys,
+  auditRunActive,
+  collectingNow,
+  FIRST_RUN_POLL_MS,
+} from "@/lib/queries";
 
 export const FAST_POLLS = 40;
 export const LONG_QUEUE_POLL_MS = 60_000;
@@ -23,18 +30,33 @@ export const FIGURES_MAX_AGE_MS = 5 * 60_000;
 export interface ReportProgress {
   firstRun: FirstRunStatus;
   quietPolls: number;
+  failures: number;
 }
 
 interface Figure<T = unknown> {
   queryKey: QueryKey;
-  read: () => Promise<T>;
+  read: (client: QueryClient) => Promise<T>;
+}
+
+interface FollowedRuns {
+  actions: Figure<ActionListResult>;
+  audit: Figure<AppAuditResult>;
+}
+
+const readers = new WeakMap<QueryClient, QueryClient>();
+
+function readerBeside(client: QueryClient): QueryClient {
+  const reader = readers.get(client) ?? new QueryClient();
+  readers.set(client, reader);
+  return reader;
 }
 
 export const figureOf = <T, K extends QueryKey>(
   options: FetchQueryOptions<T, Error, T, K>,
 ): Figure<T> => ({
   queryKey: options.queryKey,
-  read: () => new QueryClient().fetchQuery({ ...options, gcTime: 0 }),
+  read: (client) =>
+    readerBeside(client).fetchQuery({ ...options, staleTime: 0, gcTime: 0 }),
 });
 
 export function firstRunMoved(
@@ -58,10 +80,12 @@ export function progressPollInterval(
     "data" | "status" | "dataUpdateCount" | "errorUpdateCount"
   >,
   keywords: readonly TrackedKeywordItem[] | undefined,
+  awaited: boolean,
 ): number | false {
   if (!data) return false;
-  const quietPolls = status === "error" ? 0 : data.quietPolls;
-  if (quietPolls + errorUpdateCount < FAST_POLLS) return FIRST_RUN_POLL_MS;
+  const quietPolls = awaited || status === "error" ? 0 : data.quietPolls;
+  const failures = errorUpdateCount - data.failures;
+  if (quietPolls + failures < FAST_POLLS) return FIRST_RUN_POLL_MS;
   if (collectingNow(data.firstRun)) return LONG_QUEUE_POLL_MS;
   return keywordsPollInterval(keywords, dataUpdateCount + errorUpdateCount);
 }
@@ -72,16 +96,42 @@ async function actionsRan(
 ): Promise<boolean> {
   const shown = client.getQueryData<ActionListResult>(queryKey);
   return (
-    shown !== undefined && shown.generatedAt !== (await read()).generatedAt
+    shown !== undefined &&
+    shown.generatedAt !== (await read(client)).generatedAt
   );
 }
 
+async function auditFinished(
+  client: QueryClient,
+  { queryKey, read }: Figure<AppAuditResult>,
+): Promise<boolean> {
+  return (
+    auditRunActive(client.getQueryData<AppAuditResult>(queryKey)) &&
+    !auditRunActive(await read(client))
+  );
+}
+
+const invalidated = (
+  client: QueryClient,
+  { queryKey }: Pick<Figure, "queryKey">,
+) => {
+  const state = client.getQueryState(queryKey);
+  return state?.data !== undefined && state.isInvalidated;
+};
+
+export const awaitsFigures = (
+  client: QueryClient,
+  reads: Record<"audit", Pick<Figure, "queryKey">>,
+): boolean =>
+  Object.values(reads).some((read) => invalidated(client, read)) ||
+  auditRunActive(client.getQueryData<AppAuditResult>(reads.audit.queryKey));
+
 const outOfDate = (client: QueryClient, figures: readonly Figure[]): boolean =>
-  figures.some(({ queryKey }) => {
-    const state = client.getQueryState(queryKey);
+  figures.some((figure) => {
+    const state = client.getQueryState(figure.queryKey);
     return (
-      state?.data !== undefined &&
-      (state.isInvalidated ||
+      invalidated(client, figure) ||
+      (state?.data !== undefined &&
         Date.now() - state.dataUpdatedAt > FIGURES_MAX_AGE_MS)
     );
   });
@@ -91,14 +141,18 @@ async function readTogether(
   figures: readonly Figure[],
 ): Promise<(readonly [QueryKey, unknown])[]> {
   await Promise.allSettled(
-    figures.map(
-      ({ queryKey }) => client.getQueryCache().find({ queryKey })?.promise,
+    [client, readerBeside(client)].flatMap((source) =>
+      figures.map(
+        ({ queryKey }) => source.getQueryCache().find({ queryKey })?.promise,
+      ),
     ),
   );
   const answers = await Promise.allSettled(
     figures
       .filter(({ queryKey }) => client.getQueryData(queryKey) !== undefined)
-      .map(async ({ queryKey, read }) => [queryKey, await read()] as const),
+      .map(
+        async ({ queryKey, read }) => [queryKey, await read(client)] as const,
+      ),
   );
   return answers.map((answer) => {
     if (answer.status === "rejected") throw answer.reason;
@@ -110,37 +164,52 @@ const progressReader =
   (
     id: string,
     figures: readonly Figure[],
-    actions: Figure<ActionListResult>,
+    { actions, audit }: FollowedRuns,
   ): QueryFunction<ReportProgress> =>
   async ({ client, queryKey, signal }) => {
     const previous = client.getQueryData<ReportProgress>(queryKey);
+    const failures = client.getQueryState(queryKey)?.errorUpdateCount ?? 0;
     const firstRun = await getFirstRun(id);
-    if (!previous) {
-      return { firstRun, quietPolls: firstRun.complete ? FAST_POLLS : 0 };
-    }
+    const opened = {
+      firstRun,
+      failures,
+      quietPolls: firstRun.complete ? FAST_POLLS : 0,
+    };
+    if (!previous && environmentManager.isServer()) return opened;
+
+    const shown = previous ?? opened;
     const moved =
-      firstRunMoved(previous.firstRun, firstRun) ||
+      firstRunMoved(shown.firstRun, firstRun) ||
       (await actionsRan(client, actions));
-    const quietPolls = moved ? 0 : previous.quietPolls + 1;
-    if (!moved && !outOfDate(client, figures)) return { firstRun, quietPolls };
+    const next = {
+      firstRun,
+      failures,
+      quietPolls: moved ? 0 : shown.quietPolls + 1,
+    };
+    const upToDate =
+      previous !== undefined &&
+      !moved &&
+      !outOfDate(client, figures) &&
+      !(await auditFinished(client, audit));
+    if (upToDate) return next;
 
     const answers = await readTogether(client, figures);
     const movedMeanwhile = firstRunMoved(firstRun, await getFirstRun(id));
-    if (movedMeanwhile) return { ...previous, quietPolls: 0 };
+    if (movedMeanwhile) return { ...shown, failures, quietPolls: 0 };
     if (!signal.aborted) {
       notifyManager.batch(() => {
         for (const [figure, data] of answers) client.setQueryData(figure, data);
       });
     }
-    return { firstRun, quietPolls };
+    return next;
   };
 
 export const reportProgressOptions = (
   id: string,
   figures: readonly Figure[],
-  actions: Figure<ActionListResult>,
+  runs: FollowedRuns,
 ) =>
   queryOptions({
     queryKey: appKeys.reportProgress(id),
-    queryFn: progressReader(id, figures, actions),
+    queryFn: progressReader(id, figures, runs),
   });

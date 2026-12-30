@@ -1,13 +1,20 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ComponentType } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryState } from "@tanstack/react-query";
 import type { AppDetail } from "@asobeast/shared";
 import { PrintReportButton } from "@/components/app-detail/PrintReportButton";
 import { formatDay } from "@/lib/format";
-import { useCachedQueryData } from "@/lib/use-cached-query-data";
+import {
+  useCachedQueryData,
+  useQueryCacheValue,
+} from "@/lib/use-cached-query-data";
 import { UTC_DAYS_NOTE } from "@/lib/utc-day";
-import { progressPollInterval } from "./report-progress";
+import {
+  awaitsFigures,
+  progressPollInterval,
+  type ReportProgress,
+} from "./report-progress";
 import { reportReads, type ReportReads } from "./report-reads";
 import { ReportCompetitors } from "./ReportCompetitors";
 import { ReportKeywords } from "./ReportKeywords";
@@ -70,12 +77,14 @@ const SECTIONS: Section[] = [
 
 function useReportProgress(reads: ReportReads) {
   const keywords = useCachedQueryData(reads.keywords.queryKey);
+  const awaited = useQueryCacheValue((client) => awaitsFigures(client, reads));
+  const interval = ({ state }: { state: QueryState<ReportProgress> }) =>
+    progressPollInterval(state, keywords, awaited ?? false);
   return useQuery({
     ...reads.progress,
     refetchOnMount: "always",
-    refetchOnWindowFocus: ({ state }) =>
-      progressPollInterval(state, keywords) !== false,
-    refetchInterval: ({ state }) => progressPollInterval(state, keywords),
+    refetchOnWindowFocus: (query) => interval(query) !== false,
+    refetchInterval: interval,
   });
 }
 
