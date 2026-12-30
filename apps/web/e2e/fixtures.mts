@@ -83,6 +83,8 @@ import {
   FIRST_RUN_HISTORY_DAYS,
   FIRST_RUN_STAGES,
   APP_RUN_STAGES,
+  KEYWORD_TAG_MAX_LENGTH,
+  KEYWORD_TAGS_MAX,
   OVERALL_GENRE,
   PLAN_LIMITS,
   RANK_DEPTH,
@@ -4530,6 +4532,38 @@ DATASETS[APP_BULK_FOCUS_ID] = {
   ...DATASETS[APP_TAGS_ID],
   detail: { ...APP_1_DETAIL, id: APP_BULK_FOCUS_ID, name: "Bulk Focus Lab" },
   keywords: structuredClone(DATASETS[APP_TAGS_ID].keywords),
+};
+
+export const APP_MANY_TAGS_ID = "app-many-tags";
+
+const EIGHTY_TAGS = [
+  ...Array.from(
+    { length: 77 },
+    (_, index) => `theme ${String(index + 1).padStart(2, "0")}`,
+  ),
+  "cafe",
+  "café",
+  "漢".repeat(KEYWORD_TAG_MAX_LENGTH),
+];
+
+DATASETS[APP_MANY_TAGS_ID] = {
+  ...DATASETS[APP_TAGS_ID],
+  detail: { ...APP_1_DETAIL, id: APP_MANY_TAGS_ID, name: "Many Tags Lab" },
+  keywords: [
+    ...DATASETS[APP_TAGS_ID].keywords.slice(0, 2),
+    ...Array.from(
+      { length: EIGHTY_TAGS.length / KEYWORD_TAGS_MAX },
+      (_, index) => ({
+        ...DATASETS[APP_TAGS_ID].keywords[2],
+        keywordId: `kw-many-tags-${index + 1}`,
+        text: `tagged keyword ${index + 1}`,
+        tags: EIGHTY_TAGS.slice(
+          index * KEYWORD_TAGS_MAX,
+          (index + 1) * KEYWORD_TAGS_MAX,
+        ),
+      }),
+    ),
+  ],
 };
 
 export const APP_REPLIES_ID = "app-replies";
