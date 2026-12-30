@@ -19,6 +19,11 @@ import { LAST_BILLING_RECONCILE_KEY, QUEUES } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { leavesDunning, NO_DUNNING } from './dunning';
 import { PriceCatalog } from './price-catalog';
+import {
+  ScheduledPlans,
+  scheduledPlanChange,
+  type ScheduledPlanChange,
+} from './scheduled-plan';
 import { isMissingResource } from './stripe-errors';
 import {
   heldForWorkspace,
@@ -59,6 +64,7 @@ export class BillingReconciler {
     private readonly trialStarts: TrialStarts,
     private readonly firstPayment: FirstPayment,
     private readonly unpaidRecovery: UnpaidRecovery,
+    private readonly scheduledPlans: ScheduledPlans,
   ) {}
 
   reconcile(): Promise<BillingReconcileReport> {
@@ -174,11 +180,7 @@ export class BillingReconciler {
   ): Promise<boolean> {
     if (isRefusedTrial(workspace, held)) return false;
     const subscription = await this.unpaidRecovery.settled(held);
-    const drifted = await this.align(workspace, subscription, (desired) =>
-      this.logger.error(
-        `workspace ${workspace.id} drifted from Stripe: local ${workspace.plan}/${workspace.subscriptionStatus ?? 'none'}, Stripe ${desired.plan}/${desired.status}`,
-      ),
-    );
+    const drifted = await this.align(workspace, subscription);
     const settlement = await this.trialStarts.settle(workspace, subscription);
     return drifted || settlement.outcome === 'refused';
   }
@@ -186,25 +188,33 @@ export class BillingReconciler {
   private async align(
     workspace: Workspace,
     subscription: Stripe.Subscription,
-    announce: (desired: SubscriptionState) => void,
   ): Promise<boolean> {
     const firstPaidAt = await this.firstPayment.record(workspace, subscription);
     const desired = stateFrom(subscription, this.prices, firstPaidAt !== null);
-    if (matches(workspace, desired)) return false;
-    announce(desired);
-    await this.project(workspace, desired);
+    const rescheduled = await this.scheduledPlans.changeFor(
+      workspace,
+      subscription,
+      new Date(),
+    );
+    if (matches(workspace, desired) && !rescheduled) return false;
+    this.logger.error(
+      `workspace ${workspace.id} drifted from Stripe: local ${standing(workspace.plan, workspace.subscriptionStatus, workspace.pendingPlan)}, Stripe ${standing(desired.plan, desired.status, (rescheduled ?? workspace).pendingPlan)}`,
+    );
+    await this.project(workspace, desired, rescheduled);
     return true;
   }
 
   private async project(
     workspace: Workspace,
     desired: SubscriptionState,
+    rescheduled: ScheduledPlanChange | null,
   ): Promise<void> {
     const { count } = await this.prisma.workspace.updateMany({
       where: { id: workspace.id, ...notRefusedTrial(desired.subscriptionId) },
       data: {
         ...projectionOf(desired, workspace, new Date()),
         ...(leavesDunning(workspace, desired.status) && NO_DUNNING),
+        ...rescheduled,
       },
     });
     if (count === 0) {
@@ -321,6 +331,7 @@ export class BillingReconciler {
         subscriptionId: null,
         subscriptionStatus: null,
         cancelAtPeriodEnd: false,
+        ...scheduledPlanChange(workspace, null),
       },
     });
     if (revoked.count === 0) {
@@ -387,6 +398,15 @@ function matches(workspace: Workspace, desired: SubscriptionState): boolean {
     workspace.cancelAtPeriodEnd === desired.cancelAtPeriodEnd &&
     sameMoment(workspace.planExpiresAt, desired.planExpiresAt)
   );
+}
+
+function standing(
+  plan: string,
+  status: string | null,
+  pendingPlan: string | null,
+): string {
+  const held = `${plan}/${status ?? 'none'}`;
+  return pendingPlan ? `${held} switching to ${pendingPlan}` : held;
 }
 
 function sameMoment(left: Date | null, right: Date | null): boolean {

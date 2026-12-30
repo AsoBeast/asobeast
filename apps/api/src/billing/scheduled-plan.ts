@@ -4,7 +4,13 @@ import type { PaidPlanName } from '@asobeast/shared';
 import { PriceCatalog } from './price-catalog';
 import { StripeService } from './stripe.service';
 
-export type PriceLookup = (priceId: string) => { plan: PaidPlanName } | null;
+export type PriceLookup = (priceId: string) => { plan: PaidPlanName };
+
+const ENDED_SCHEDULES = new Set<Stripe.SubscriptionSchedule.Status>([
+  'canceled',
+  'completed',
+  'released',
+]);
 
 export interface ScheduledPlanChange {
   pendingPlan: PaidPlanName | null;
@@ -32,10 +38,13 @@ export class ScheduledPlans {
       const schedule = await this.stripe.retrieveSchedule(scheduleId);
       return scheduledPlanChange(
         workspace,
-        nextPhasePlan(schedule, now, (priceId) => this.prices.find(priceId)),
+        nextPhasePlan(schedule, now, (priceId) => this.prices.require(priceId)),
       );
     } catch (error) {
-      this.logger.warn(`could not read stripe schedule ${scheduleId}`, error);
+      this.logger.warn(
+        `could not resolve the scheduled plan from stripe schedule ${scheduleId}, so the recorded one is kept`,
+        error,
+      );
       return null;
     }
   }
@@ -60,10 +69,11 @@ export function nextPhasePlan(
   now: Date,
   lookup: PriceLookup,
 ): PaidPlanName | null {
+  if (ENDED_SCHEDULES.has(schedule.status)) return null;
   const seconds = Math.floor(now.getTime() / 1000);
   const upcoming = schedule.phases.find((phase) => phase.start_date > seconds);
   const priceId = priceIdOf(upcoming?.items[0]);
-  return priceId ? (lookup(priceId)?.plan ?? null) : null;
+  return priceId ? lookup(priceId).plan : null;
 }
 
 function priceIdOf(
