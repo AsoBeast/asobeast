@@ -52,6 +52,8 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 const answered = (error: unknown, statusCode: number): boolean =>
   error instanceof ApiError && error.envelope.statusCode === statusCode;
 
+export const isUnauthorized = (error: unknown): boolean => answered(error, 401);
+
 export const isNotFound = (error: unknown): boolean => answered(error, 404);
 
 export const isConflict = (error: unknown): boolean => answered(error, 409);

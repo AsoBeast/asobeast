@@ -4,7 +4,9 @@ import {
   PLAN_LIMITS,
   SESSION_COOKIE,
   type ApiErrorEnvelope,
+  type WorkspaceTeam,
 } from '@asobeast/shared';
+import * as argon2 from 'argon2';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service';
 import { sha256 } from '../src/auth/password-hash';
@@ -19,7 +21,7 @@ import {
   awaitBurnHeadroom,
   SHORT_BURN_HEADROOM_SECONDS,
 } from './helpers/burn-headroom';
-import { OWNER } from './helpers/session';
+import { OWNER, sessionCookieOf } from './helpers/session';
 import {
   spendDayBudget,
   spendReadBudget,
@@ -38,7 +40,7 @@ const BILLING_WRITES = [
   '/billing/reconcile',
 ];
 
-describe('Billing and sign out past the day budget (e2e)', () => {
+describe('Session routes past the day budget (e2e)', () => {
   jest.setTimeout(30_000);
 
   let harness: BillingHarness;
@@ -292,6 +294,200 @@ describe('Billing and sign out past the day budget (e2e)', () => {
       window: 'minute',
       rateClass: 'read',
       limit: READS_PER_MINUTE,
+    });
+  });
+
+  describe('stopping an api token', () => {
+    const PASSWORD = 'the current password';
+    const NEXT_PASSWORD = 'the password after it';
+    const PASSWORD_ATTEMPTS_PER_MINUTE = 10;
+    const LEAKED_TOKEN = `asob_${'leaked'.padEnd(48, '5')}`;
+    const ROLES = ['owner', 'member'] as const;
+
+    const seedPerson = async (role: (typeof ROLES)[number]) => {
+      const user = await harness.prisma.user.create({
+        data: {
+          workspaceId: WORKSPACE,
+          email: `leaked-${role}@billing.example.com`,
+          passwordHash: await argon2.hash(PASSWORD),
+          role,
+          tokens: {
+            create: {
+              name: 'leaked',
+              scope: 'write',
+              tokenHash: sha256(LEAKED_TOKEN),
+              prefix: LEAKED_TOKEN.slice(0, 12),
+            },
+          },
+        },
+        include: { tokens: true },
+      });
+      const session = await harness.app.get(AuthService).openSession(user);
+      return {
+        id: user.id,
+        tokenId: user.tokens[0].id,
+        cookie: `${SESSION_COOKIE}=${session}`,
+      };
+    };
+
+    const seedColleague = () =>
+      harness.prisma.user.create({
+        data: {
+          workspaceId: WORKSPACE,
+          email: 'leaked-colleague@billing.example.com',
+          passwordHash: 'password-login-unused',
+          role: 'member',
+        },
+      });
+
+    const as = (cookie: string) => {
+      const server = harness.app.getHttpServer();
+      return {
+        get: (path: string) => request(server).get(path).set('Cookie', cookie),
+        post: (path: string) =>
+          request(server).post(path).set('Cookie', cookie),
+        delete: (path: string) =>
+          request(server).delete(path).set('Cookie', cookie),
+      };
+    };
+
+    const withLeakedToken = () => {
+      const server = harness.app.getHttpServer();
+      const authorization = `Bearer ${LEAKED_TOKEN}`;
+      return {
+        get: (path: string) =>
+          request(server).get(path).set('Authorization', authorization),
+        delete: (path: string) =>
+          request(server).delete(path).set('Authorization', authorization),
+      };
+    };
+
+    const changePassword = (cookie: string, current = PASSWORD) =>
+      as(cookie).post('/auth/password').send({ current, next: NEXT_PASSWORD });
+
+    afterEach(() =>
+      harness.prisma.user.deleteMany({
+        where: { email: { startsWith: 'leaked-' } },
+      }),
+    );
+
+    it.each(ROLES)('lets the %s find and revoke it', async (role) => {
+      const { cookie, tokenId } = await seedPerson(role);
+      await spendTheDay();
+
+      const listed = await as(cookie).get('/auth/tokens').expect(200);
+      expect(listed.body).toEqual([expect.objectContaining({ id: tokenId })]);
+      await as(cookie).delete(`/auth/tokens/${tokenId}`).expect(204);
+
+      await withLeakedToken().get('/apps').expect(401);
+    });
+
+    it.each(ROLES)(
+      'lets the %s change the password, which ends every token and session',
+      async (role) => {
+        const { cookie } = await seedPerson(role);
+        await spendTheDay();
+
+        const changed = await changePassword(cookie).expect(200);
+
+        await withLeakedToken().get('/apps').expect(401);
+        await as(cookie).get('/auth/me').expect(401);
+        await as(sessionCookieOf(changed)).get('/auth/me').expect(200);
+      },
+    );
+
+    it('lets the owner remove the member it belongs to', async () => {
+      const { id } = await seedPerson('member');
+      await spendTheDay();
+
+      const team = await harness.owner.get('/workspace/team').expect(200);
+      expect((team.body as WorkspaceTeam).members).toContainEqual(
+        expect.objectContaining({ id }),
+      );
+      await harness.owner.delete(`/workspace/members/${id}`).expect(204);
+
+      await withLeakedToken().get('/apps').expect(401);
+    });
+
+    it('never counts these routes of a session towards the day', async () => {
+      const { cookie, tokenId } = await seedPerson('owner');
+      const colleague = await seedColleague();
+
+      await as(cookie).get('/auth/tokens').expect(200);
+      await as(cookie).delete(`/auth/tokens/${tokenId}`).expect(204);
+      await as(cookie).get('/workspace/team').expect(200);
+      await as(cookie).delete(`/workspace/members/${colleague.id}`).expect(204);
+      await changePassword(cookie).expect(200);
+
+      expect(await spendDayBudget(harness.app, REQUESTS_PER_DAY)).toBe(0);
+    });
+
+    it.each(['/auth/tokens', '/workspace/team'])(
+      'holds the token itself to the day on %s',
+      async (path) => {
+        await seedPerson('owner');
+        await spendTheDay();
+
+        expectDayRefusal(await withLeakedToken().get(path));
+      },
+    );
+
+    it('never lets the token revoke itself or remove a member', async () => {
+      const { id, tokenId } = await seedPerson('owner');
+      await spendTheDay();
+
+      await withLeakedToken().delete(`/auth/tokens/${tokenId}`).expect(403);
+      await withLeakedToken().delete(`/workspace/members/${id}`).expect(403);
+    });
+
+    it('never lets a member remove another person', async () => {
+      const { cookie } = await seedPerson('member');
+      const colleague = await seedColleague();
+      await spendTheDay();
+
+      await as(cookie).delete(`/workspace/members/${colleague.id}`).expect(403);
+    });
+
+    it('keeps refusing a new token and an invitation', async () => {
+      await spendTheDay();
+
+      expectDayRefusal(
+        await harness.owner.post('/auth/tokens').send({ name: 'another' }),
+      );
+      expectDayRefusal(
+        await harness.owner
+          .post('/workspace/invites')
+          .send({ email: 'invited@billing.example.com' }),
+      );
+    });
+
+    it('still holds a revocation to the minute', async () => {
+      await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+      const { cookie, tokenId } = await seedPerson('owner');
+      await harness.owner.post('/billing/reconcile').expect(200);
+      await spendTheDay();
+      expect(await spendWriteBudget(harness.app, WRITES_PER_MINUTE)).toBe(1);
+
+      const refused = await as(cookie)
+        .delete(`/auth/tokens/${tokenId}`)
+        .expect(429);
+
+      expect((refused.body as ApiErrorEnvelope).rateLimit).toMatchObject({
+        window: 'minute',
+        rateClass: 'write',
+        limit: WRITES_PER_MINUTE,
+      });
+    });
+
+    it('still limits the guesses at the current password', async () => {
+      const { cookie } = await seedPerson('owner');
+      await spendTheDay();
+
+      for (let sent = 0; sent < PASSWORD_ATTEMPTS_PER_MINUTE; sent += 1) {
+        await changePassword(cookie, 'a wrong password').expect(401);
+      }
+
+      await changePassword(cookie).expect(429);
     });
   });
 });

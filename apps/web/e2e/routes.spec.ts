@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./clocked.mts";
 import {
   DEV_ONLY_ROUTES,
   ENTRY_STEP_ROUTES,
