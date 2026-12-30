@@ -43,6 +43,7 @@ import type { Env } from '../config/env';
 import { chosenLocale } from '../i18n/interface-locale';
 import { storedClockFormat, storedTimeZone } from './time-preferences';
 import { PrismaService } from '../prisma/prisma.service';
+import { ApiTokenStore } from './api-token-store';
 import { apiToken } from './bearer-token';
 import { isEntitled } from './entitlement';
 import type { ChangePasswordDto } from './dto/change-password.dto';
@@ -69,6 +70,7 @@ export class AuthService {
     private readonly signupGate: SignupGate,
     private readonly verification: EmailVerificationService,
     private readonly sessions: SessionStore,
+    private readonly tokens: ApiTokenStore,
     private readonly trialOffers: TrialOffers,
     private readonly entrySteps: EntrySteps,
     private readonly detectedZones: DetectedTimeZones,
@@ -311,17 +313,9 @@ export class AuthService {
     return this.beforeSignIn(async () => {
       const raw = apiToken(authorization);
       if (!raw) return null;
-      const record = await this.prisma.apiToken.findUnique({
-        where: { tokenHash: sha256(raw) },
-        include: { user: { include: { workspace: true } } },
-      });
+      const record = await this.tokens.find(sha256(raw));
       if (!record || hasExpired(record, now)) return null;
-      await this.prisma.apiToken
-        .update({
-          where: { id: record.id },
-          data: { lastUsedAt: now, usageCount: { increment: 1 } },
-        })
-        .catch(() => undefined);
+      await this.tokens.recordUse(record.id, now);
       return { user: record.user, scope: scopeOf(record) };
     });
   }
