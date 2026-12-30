@@ -52,6 +52,8 @@ const HEADLINE = [
   },
 ];
 
+const FIRST_ATTEMPT = { made: 0, final: false };
+
 const GREY = Buffer.from('grey png');
 const INVERTED = Buffer.from('inverted png');
 
@@ -168,7 +170,7 @@ describe('ScreenshotReader.read', () => {
       found: { status: 'read', caption: 'Cached caption' },
     });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(updated()).toEqual([
       [1, 'read', 'Cached caption'],
@@ -183,7 +185,7 @@ describe('ScreenshotReader.read', () => {
       rows: [pendingRow(1)],
     });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(download).toHaveBeenCalledWith(pendingRow(1).url);
     expect(recognize.mock.calls).toEqual([
@@ -223,7 +225,7 @@ describe('ScreenshotReader.read', () => {
         ),
     );
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(updated()).toEqual([[1, 'read', 'Explore']]);
   });
@@ -236,7 +238,7 @@ describe('ScreenshotReader.read', () => {
       ),
     );
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(find).toHaveBeenCalledWith(asset(1), 'ocr2:eng');
     expect(updated()).toEqual([[1, 'read', 'Track every habit']]);
@@ -248,7 +250,7 @@ describe('ScreenshotReader.read', () => {
     });
     recognize.mockResolvedValue([HEADLINE[1]]);
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(store).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'blank', caption: null }),
@@ -262,7 +264,7 @@ describe('ScreenshotReader.read', () => {
       .mockRejectedValueOnce(new ScreenshotFetchError('gone', false))
       .mockResolvedValueOnce(Buffer.from('bytes'));
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(updated()).toEqual([
       [1, 'failed', undefined],
@@ -270,13 +272,14 @@ describe('ScreenshotReader.read', () => {
     ]);
   });
 
-  it('throws on a download worth retrying and leaves the later rows pending', async () => {
-    const { reader, update, download } = build();
+  it('reads the later rows before it throws on a download worth retrying', async () => {
+    const { reader, updated, updateMany, download } = build();
     download.mockRejectedValueOnce(new ScreenshotFetchError('busy', true));
 
-    await expect(reader.read('snap_1')).rejects.toThrow('busy');
+    await expect(reader.read('snap_1', FIRST_ATTEMPT)).rejects.toThrow('busy');
 
-    expect(update).not.toHaveBeenCalled();
+    expect(updated()).toEqual([[2, 'read', 'Track every habit']]);
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it('treats bytes that are not an image as a failed screenshot', async () => {
@@ -285,7 +288,7 @@ describe('ScreenshotReader.read', () => {
       new Error('Input buffer contains unsupported image format'),
     );
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(updated()).toEqual([[1, 'failed', undefined]]);
   });
@@ -298,7 +301,7 @@ describe('ScreenshotReader.read', () => {
       .mockResolvedValueOnce(HEADLINE)
       .mockRejectedValueOnce(new TimedOutError('too long'));
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(store).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'read', caption: 'Track every habit' }),
@@ -319,7 +322,7 @@ describe('ScreenshotReader.read', () => {
       .mockRejectedValueOnce(new TimedOutError('too long'))
       .mockResolvedValueOnce(HEADLINE);
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(store).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'read', caption: 'Track every habit' }),
@@ -335,7 +338,7 @@ describe('ScreenshotReader.read', () => {
       .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new TimedOutError('too long'));
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(store).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'blank', caption: null }),
@@ -349,7 +352,7 @@ describe('ScreenshotReader.read', () => {
       .mockRejectedValueOnce(new TimedOutError('too long'))
       .mockRejectedValueOnce(new TimedOutError('too long'));
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(updated()).toEqual([
       [1, 'failed', undefined],
@@ -370,7 +373,9 @@ describe('ScreenshotReader.read', () => {
     });
     recognize.mockRejectedValue(new Error('wasm out of memory'));
 
-    await expect(reader.read('snap_1')).rejects.toThrow('wasm out of memory');
+    await expect(reader.read('snap_1', FIRST_ATTEMPT)).rejects.toThrow(
+      'wasm out of memory',
+    );
 
     expect(update).not.toHaveBeenCalled();
   });
@@ -381,7 +386,7 @@ describe('ScreenshotReader.read', () => {
       country: 'jp',
     });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(find).toHaveBeenCalledWith(asset(1), 'ocr2:eng+jpn');
     expect(recognize).toHaveBeenCalledWith(
@@ -398,7 +403,7 @@ describe('ScreenshotReader.read', () => {
       market: 'de',
     });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(find).toHaveBeenCalledWith(asset(1), 'ocr2:eng+deu');
     expect(recognize).toHaveBeenCalledWith(
@@ -416,7 +421,7 @@ describe('ScreenshotReader.read', () => {
       localization: 'nl',
     });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(find).toHaveBeenCalledWith(asset(1), ocrRecipe(['eng']));
     expect(recognize).toHaveBeenCalledWith(
@@ -435,7 +440,7 @@ describe('ScreenshotReader.read', () => {
     const { reader, updateMany, languagesFor, recognize } = build();
     languagesFor.mockReturnValue([]);
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(updateMany).toHaveBeenCalledWith({
       where: { snapshotId: 'snap_1', status: 'pending' },
@@ -447,7 +452,7 @@ describe('ScreenshotReader.read', () => {
   it('does nothing for a snapshot that is gone', async () => {
     const { reader, findMany } = build({ snapshot: false });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(findMany).not.toHaveBeenCalled();
   });
@@ -455,7 +460,7 @@ describe('ScreenshotReader.read', () => {
   it('looks only at pending rows, in order', async () => {
     const { reader, findMany } = build({ rows: [] });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(findMany).toHaveBeenCalledWith({
       where: { snapshotId: 'snap_1', status: 'pending' },
@@ -466,7 +471,7 @@ describe('ScreenshotReader.read', () => {
   it('records caption changes once every pending screenshot is settled', async () => {
     const { reader, captionChanges } = build();
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(captionChanges.record).toHaveBeenCalledTimes(1);
     expect(captionChanges.record).toHaveBeenCalledWith({
@@ -480,7 +485,7 @@ describe('ScreenshotReader.read', () => {
   it('records the caption changes of a market snapshot against its own market', async () => {
     const { reader, captionChanges } = build({ market: 'de' });
 
-    await reader.read('snap_1');
+    await reader.read('snap_1', FIRST_ATTEMPT);
 
     expect(captionChanges.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -489,11 +494,29 @@ describe('ScreenshotReader.read', () => {
     );
   });
 
-  it('does not record a caption change when a read is interrupted', async () => {
+  it('settles the rest and records caption changes when the last attempt is undelivered', async () => {
+    const { reader, updateMany, captionChanges, download } = build();
+    download.mockRejectedValueOnce(new ScreenshotFetchError('busy', true));
+
+    await expect(
+      reader.read('snap_1', { made: 3, final: true }),
+    ).rejects.toThrow('busy');
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { snapshotId: 'snap_1', status: 'pending' },
+      data: { status: 'failed' },
+    });
+    expect(captionChanges.record).toHaveBeenCalledTimes(1);
+    expect(updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      captionChanges.record.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not record a caption change while a download is worth retrying', async () => {
     const { reader, captionChanges, download } = build();
     download.mockRejectedValueOnce(new ScreenshotFetchError('busy', true));
 
-    await expect(reader.read('snap_1')).rejects.toThrow('busy');
+    await expect(reader.read('snap_1', FIRST_ATTEMPT)).rejects.toThrow('busy');
 
     expect(captionChanges.record).not.toHaveBeenCalled();
   });

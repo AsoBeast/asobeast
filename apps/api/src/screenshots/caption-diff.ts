@@ -42,6 +42,11 @@ function bestMatch(candidates: readonly string[], caption: string): number {
   return best;
 }
 
+export const includesCaption = (
+  captions: readonly string[],
+  caption: string,
+): boolean => bestMatch(captions, caption) !== -1;
+
 export function diffCaptions(
   before: readonly string[],
   after: readonly string[],
