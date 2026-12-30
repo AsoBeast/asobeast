@@ -39,3 +39,21 @@ export const filledRankings = (
       filledDays(rankingDays.get(keywordId) ?? [], dates, from),
     ]),
   );
+
+export function lastKnownRankings(
+  rankingDays: RankingDays,
+  lastChecks: RankingDays,
+  keywords: readonly Pick<TrackedKeywordItem, 'keywordId'>[],
+  dates: readonly string[],
+): RankingDays {
+  const unchecked = keywords.filter(
+    ({ keywordId }) =>
+      !(rankingDays.get(keywordId) ?? []).some((day) =>
+        dates.includes(day.date),
+      ),
+  );
+  return new Map([
+    ...rankingDays,
+    ...filledRankings(lastChecks, unchecked, dates, 'last'),
+  ]);
+}

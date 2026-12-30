@@ -982,6 +982,16 @@ describe('PipelineWorker', () => {
     ).toBeLessThan(alertsQueue.add.mock.invocationCallOrder[0]);
   });
 
+  it('generates the actions before it marks the day complete', async () => {
+    const { worker, actions, dailyRunner } = build();
+
+    await worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+    expect(
+      Math.max(...actions.generateForWorkspace.mock.invocationCallOrder),
+    ).toBeLessThan(dailyRunner.complete.mock.invocationCallOrder[0]);
+  });
+
   it('never lets a failing generator hold alert delivery hostage', async () => {
     const { worker, actions, alertsQueue, dailyRunner } = build();
     actions.generateForWorkspace.mockRejectedValueOnce(

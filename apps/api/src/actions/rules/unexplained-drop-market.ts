@@ -44,6 +44,19 @@ export const UNEXPLAINED_TOTAL_SEVERITY_DROP = REGRESSION_TOTAL_SEVERITY_DROP;
 
 export const round1 = (value: number): number => Math.round(value * 10) / 10;
 
+export type Levels = Pick<VisibilityComparison, 'before' | 'after'>;
+
+export const droppedBy = (levels: Levels | null): boolean =>
+  levels !== null &&
+  round1(levels.before - levels.after) >= UNEXPLAINED_MIN_VISIBILITY_DROP;
+
+export const fellEnough = (
+  levels: Levels,
+  fallen: readonly ActionDroppedKeyword[],
+): boolean =>
+  (droppedBy(levels) || fallen.length >= UNEXPLAINED_MIN_DROPPED_KEYWORDS) &&
+  levels.after < levels.before - REGRESSION_RECOVERY_TOLERANCE;
+
 export function ownChangeDays(
   app: ActionContextApp,
   country: string,

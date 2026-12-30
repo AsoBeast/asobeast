@@ -140,6 +140,7 @@ export const contextApp = (
   changeEvents: [],
   keywordFieldSaves: [],
   anchors: new Map(),
+  closedDrops: new Map(),
   visibilityByCountry: new Map(),
   rankingDaysByKeyword: new Map(),
   serpDaysByKeyword: new Map(),
