@@ -4,6 +4,7 @@ import {
   type AccountPlan,
   type BillingReconcileReport,
 } from "@asobeast/shared";
+import { PLAN_FOLLOWS, PLAN_NOT_CHECKED } from "../src/lib/plan-choice";
 import { fulfillJson, seedPlan, seedSession } from "./plan-helpers.mts";
 import { expect, test } from "./reporting.mts";
 import { PAID_PLAN, TRIALING_PLAN, openBilling } from "./trial-plans.mts";
@@ -117,5 +118,92 @@ test.describe("a return from the billing portal", () => {
     await expect(page).toHaveURL(
       `/login?next=${encodeURIComponent(PORTAL_RETURN)}`,
     );
+  });
+});
+
+test.describe("a billing portal return stripe cannot answer", () => {
+  test("says that a payment is safe and checks again on the next load", async ({
+    page,
+  }) => {
+    const reconciles = await visitPortal(page, { after: ULTIMATE_PLAN });
+    let refusals = 0;
+    await page.route(
+      "**/api/backend/billing/reconcile",
+      async (route) => {
+        refusals += 1;
+        await route.fulfill(
+          fulfillJson(503, {
+            statusCode: 503,
+            error: "Service Unavailable",
+            message: "Stripe could not be reached",
+            path: "/billing/reconcile",
+            timestamp: new Date().toISOString(),
+          }),
+        );
+      },
+      { times: 1 },
+    );
+
+    await page.goto(PORTAL_RETURN);
+
+    const notice = toasts(page).filter({ hasText: PLAN_NOT_CHECKED });
+    await expect(notice).toContainText(PLAN_FOLLOWS);
+    await expect(planPanel(page)).toContainText("Indie");
+    await expect(page).toHaveURL(/\/settings\?checkout=portal$/);
+    expect(refusals).toBe(1);
+    expect(reconciles).toHaveLength(0);
+
+    await page.reload();
+
+    await expect(planPanel(page)).toContainText("Ultimate");
+    await expect(page).toHaveURL(/\/settings$/);
+    expect(reconciles).toHaveLength(1);
+    await expect(toasts(page)).toHaveCount(0);
+  });
+
+  test("keeps the notice until the owner dismisses it when the connection breaks", async ({
+    page,
+  }) => {
+    await visitPortal(page, {});
+    let attempts = 0;
+    await page.route("**/api/backend/billing/reconcile", (route) => {
+      attempts += 1;
+      return route.abort("internetdisconnected");
+    });
+    await page.clock.install();
+
+    await page.goto(PORTAL_RETURN);
+
+    const notice = toasts(page).filter({ hasText: PLAN_NOT_CHECKED });
+    await expect(notice).toBeVisible();
+    await page.clock.fastForward("01:00");
+    await expect(notice).toBeVisible();
+
+    await notice.getByRole("button", { name: "Dismiss" }).click();
+
+    await expect(notice).toHaveCount(0);
+    expect(attempts).toBe(1);
+  });
+
+  test("says nothing to a member, who has no billing to check", async ({
+    page,
+  }) => {
+    await visitPortal(page, { viewer: "member" });
+    await page.route("**/api/backend/billing/reconcile", (route) =>
+      route.fulfill(
+        fulfillJson(403, {
+          statusCode: 403,
+          error: "Forbidden",
+          message: "Only the workspace owner can do this.",
+          path: "/billing/reconcile",
+          timestamp: new Date().toISOString(),
+        }),
+      ),
+    );
+
+    await page.goto(PORTAL_RETURN);
+
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(toasts(page)).toHaveCount(0);
   });
 });

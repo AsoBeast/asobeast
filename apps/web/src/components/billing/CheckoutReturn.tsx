@@ -12,6 +12,7 @@ import {
   trialStartedToast,
   urlWithoutReturn,
 } from "@/lib/checkout-return";
+import { PLAN_FOLLOWS, PLAN_NOT_CHECKED } from "@/lib/plan-choice";
 import {
   accountPlanOptions,
   authMeOptions,
@@ -46,6 +47,14 @@ function leaveForTheOwedStep(client: QueryClient): void {
   }
 }
 
+function sayThePlanFollows(client: QueryClient): void {
+  toast.error(PLAN_NOT_CHECKED, {
+    description: PLAN_FOLLOWS,
+    duration: Infinity,
+  });
+  invalidateAuth(client);
+}
+
 export function CheckoutReturn() {
   const client = useQueryClient();
   const zoneNow = useZoneNow();
@@ -74,7 +83,7 @@ export function CheckoutReturn() {
           leaveForTheOwedStep(client);
         },
         async (error: unknown) => {
-          if (!refused(error)) return invalidateAuth(client);
+          if (!refused(error)) return sayThePlanFollows(client);
           try {
             await refetchAuth(client);
           } finally {
@@ -83,7 +92,7 @@ export function CheckoutReturn() {
           }
         },
       )
-      .catch(() => invalidateAuth(client));
+      .catch(() => sayThePlanFollows(client));
   }, [client, zoneNow]);
 
   return null;
