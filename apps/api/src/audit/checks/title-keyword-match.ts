@@ -55,10 +55,13 @@ export const bestTitleMatch = (
 export const titleKeywordDetail = (
   match: TitleMatch,
   primary: AuditKeyword[],
+  tracked: boolean,
 ): string => {
   const { keyword, phrase, present, missing } = match;
   if (primary.length === 0) {
-    return 'No primary keywords tracked to match.';
+    return tracked
+      ? 'None of your primary keywords can be judged in the title.'
+      : 'No primary keywords tracked to match.';
   }
   if (keyword === null) {
     return `None of your primary keywords appear in the title: ${quoteList(

@@ -12,8 +12,27 @@ import { readCaption } from './read-caption';
 import { ScreenshotPolicy } from './screenshot-policy';
 import { type CachedText, ScreenshotTextCache } from './screenshot-text-cache';
 
-const isFinalFailure = (error: unknown): boolean =>
-  !(error instanceof ScreenshotFetchError) || !error.retryable;
+export const MAX_UNDELIVERED = 3;
+
+export interface ReadAttempt {
+  made: number;
+  final: boolean;
+}
+
+const isUndelivered = (error: unknown): error is ScreenshotFetchError =>
+  error instanceof ScreenshotFetchError && error.retryable;
+
+const inTurn = (
+  rows: SnapshotScreenshot[],
+  attemptsMade: number,
+): SnapshotScreenshot[] => {
+  const lastPosition = rows.at(-1)?.position ?? 1;
+  const asked = (attemptsMade * MAX_UNDELIVERED) % lastPosition;
+  return [
+    ...rows.filter((row) => row.position > asked),
+    ...rows.filter((row) => row.position <= asked),
+  ];
+};
 
 @Injectable()
 export class ScreenshotReader {
@@ -28,7 +47,7 @@ export class ScreenshotReader {
     private readonly captionChanges: CaptionChangeRecorder,
   ) {}
 
-  async read(snapshotId: string): Promise<void> {
+  async read(snapshotId: string, attempt: ReadAttempt): Promise<void> {
     const snapshot = await this.prisma.appSnapshot.findFirst({
       where: { id: snapshotId, ...EVERY_LISTING },
       select: {
@@ -64,8 +83,14 @@ export class ScreenshotReader {
       where: { snapshotId, status: 'pending' },
       orderBy: { position: 'asc' },
     });
-    for (const row of pending) {
-      await this.readRow(row, languages, recipe);
+    const undelivered = await this.readRows(
+      inTurn(pending, attempt.made),
+      languages,
+      recipe,
+    );
+    if (undelivered !== null) {
+      if (!attempt.final) throw undelivered;
+      await this.abandon(snapshotId);
     }
     await this.captionChanges.record({
       id: snapshot.id,
@@ -73,6 +98,7 @@ export class ScreenshotReader {
       capturedAt: snapshot.capturedAt,
       listing,
     });
+    if (undelivered !== null) throw undelivered;
   }
 
   async abandon(snapshotId: string): Promise<void> {
@@ -80,6 +106,28 @@ export class ScreenshotReader {
       where: { snapshotId, status: 'pending' },
       data: { status: 'failed' },
     });
+  }
+
+  private async readRows(
+    rows: SnapshotScreenshot[],
+    languages: OcrLanguage[],
+    recipe: string,
+  ): Promise<ScreenshotFetchError | null> {
+    const undelivered: ScreenshotFetchError[] = [];
+    for (const row of rows) {
+      if (undelivered.length === MAX_UNDELIVERED) break;
+      try {
+        await this.readRow(row, languages, recipe);
+      } catch (error) {
+        if (!isUndelivered(error)) throw error;
+        this.logger.warn(
+          `screenshot ${row.position} of snapshot ${row.snapshotId} was not delivered`,
+          error,
+        );
+        undelivered.push(error);
+      }
+    }
+    return undelivered.at(-1) ?? null;
   }
 
   private async readRow(
@@ -142,7 +190,7 @@ export class ScreenshotReader {
     try {
       return await prepareForOcr(await this.source.read(row.url));
     } catch (error) {
-      if (!isFinalFailure(error)) throw error;
+      if (isUndelivered(error)) throw error;
       this.logger.warn(
         `screenshot ${row.position} of snapshot ${row.snapshotId} cannot be read`,
         error,

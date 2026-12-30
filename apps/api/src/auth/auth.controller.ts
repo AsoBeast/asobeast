@@ -48,6 +48,7 @@ import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
+import { SkipDayBudget } from './rate-limit/rate-class';
 import { RetryAfterThrottlerGuard } from './rate-limit/retry-after-throttler.guard';
 import { visitorAddressOf } from './rate-limit/visitor-address';
 import { SignupGate } from './signup-gate';
@@ -106,6 +107,7 @@ export class AuthController {
 
   @Post('logout')
   @AllowUnentitled()
+  @SkipDayBudget()
   @HttpCode(204)
   @ApiOperation({ summary: 'Log out' })
   async logout(
@@ -118,6 +120,7 @@ export class AuthController {
 
   @Get('me')
   @AllowUnentitled()
+  @SkipDayBudget()
   @ApiOperation({ summary: 'Current authenticated user' })
   async me(
     @CurrentUser() user: AccountUser,
@@ -130,6 +133,7 @@ export class AuthController {
 
   @Get('plan')
   @AllowUnentitled()
+  @SkipDayBudget()
   @ApiOperation({ summary: 'Workspace plan, limits and usage against them' })
   async plan(@CurrentUser() user: AccountUser): Promise<AccountPlan> {
     return this.accountPlan.describe(

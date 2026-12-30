@@ -896,6 +896,24 @@ test("copies one field", async ({ page, context }) => {
   );
 });
 
+test("copies a keyword field typed with other commas with plain ones", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/apps/app-1/metadata?mode=draft");
+  await (await hydrated(field(page, "Keyword field"))).fill("写真，加工、動画");
+
+  await editor(page)
+    .getByRole("button", { name: "Copy keyword field" })
+    .click();
+
+  await expect(page.getByText("Keyword field copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "写真,加工,動画",
+  );
+});
+
 test("copies the whole draft for App Store Connect", async ({
   page,
   context,

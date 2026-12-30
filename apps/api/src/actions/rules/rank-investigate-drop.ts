@@ -11,6 +11,7 @@ import type {
 import { NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import {
+  checkedThrough,
   comparableVisibility,
   mean,
   VisibilityComparison,
@@ -25,6 +26,7 @@ import {
   keywordsOnset,
 } from './drop-onset';
 import { droppedSince, FallChecks } from './dropped-keywords';
+import { lastKnownRankings } from './filled-checks';
 import {
   ChangeDay,
   indexedChangeDays,
@@ -201,6 +203,25 @@ function readingOf(
   };
 }
 
+function atLastChecks(
+  market: ChangeMarket,
+  recentDates: readonly string[],
+): ChangeMarket | null {
+  const { app, country } = market;
+  const keywords = activeKeywords(app, country);
+  const seen = app.rankingDaysByKeyword;
+  const everyChecked =
+    checkedThrough(keywords, seen, [recentDates]).length === keywords.length;
+  if (everyChecked) return null;
+  const rankingDaysByKeyword = lastKnownRankings(
+    seen,
+    confirmedRankings(seen, keywords),
+    keywords,
+    recentDates,
+  );
+  return { ...market, app: { ...app, rankingDaysByKeyword } };
+}
+
 interface FallReading {
   onset: string | null;
   confirmed: boolean;
@@ -283,28 +304,30 @@ function detectForChange(
     .slice(-REGRESSION_MEAN_DAYS)
     .map((point) => point.date);
   const unread = thin || crossed;
-  const seen = readingOf(
-    market,
-    change,
-    unread ? null : { beforeDates, recentDates },
-    'seen',
-  );
+  const days = { beforeDates, recentDates };
+  const seen = readingOf(market, change, unread ? null : days, 'seen');
   if (unread || (seen.comparison === null && !keywordsFell(seen))) {
     return {
       detection: waiting(subjectOf(market, change, seen)),
       attributed: false,
     };
   }
-  if (!fell(seen)) return null;
-  return attributed(market, {
-    change,
-    changeDays,
-    beforeDates,
-    laterDates: after.map((point) => point.date),
-    recentDates,
-    observedDays: Math.min(before.length, after.length),
-    seen,
-  });
+  const judge = (reading: Reading) =>
+    fell(reading)
+      ? attributed(market, {
+          ...days,
+          change,
+          changeDays,
+          laterDates: after.map((point) => point.date),
+          observedDays: Math.min(before.length, after.length),
+          seen: reading,
+        })
+      : null;
+  if (fell(seen)) return judge(seen);
+  const filled = atLastChecks(market, recentDates);
+  if (filled === null) return null;
+  const lastKnown = judge(readingOf(filled, change, days, 'seen'));
+  return lastKnown && { ...lastKnown, detection: waiting(lastKnown.detection) };
 }
 
 const subjectOf = (

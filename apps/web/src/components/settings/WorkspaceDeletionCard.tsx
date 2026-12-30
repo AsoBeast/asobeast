@@ -31,6 +31,10 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/components/auth/use-auth";
 import {
+  InlineQueryError,
+  failedRead,
+} from "@/components/layout/InlineQueryError";
+import {
   cancelWorkspaceDeletion,
   scheduleWorkspaceDeletion,
   apiErrorMessage,
@@ -214,14 +218,26 @@ function DeletionControl({ deletion }: { deletion: WorkspaceDeletionStatus }) {
 
 export function WorkspaceDeletionCard() {
   const { user, isOperator, isLoading } = useAuth();
-  const { data: deletion, isPending } = useQuery(workspaceDeletionOptions);
+  const read = useQuery(workspaceDeletionOptions);
+  const deletion = read.data;
+  const isOwner = user?.role === "owner";
 
-  if (isPending || isLoading) {
+  if (isOwner && failedRead(read)) {
+    return (
+      <SettingsPanel as="h2" title="Delete workspace">
+        <PanelBody>
+          <InlineQueryError
+            message="Deletion status could not be loaded."
+            read={read}
+          />
+        </PanelBody>
+      </SettingsPanel>
+    );
+  }
+  if (read.isPending || isLoading) {
     return <PanelSkeleton title="w-36" rows={2} />;
   }
   if (!deletion || !user) return null;
-
-  const isOwner = user.role === "owner";
 
   return (
     <SettingsPanel

@@ -1,3 +1,6 @@
+import { DAY_BUDGET_SPENT_COOKIE } from "./fixtures.mts";
+import { pressFromKeyboard } from "./held-request.mts";
+import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 import { seedViewer } from "./viewer.mts";
 
@@ -200,4 +203,57 @@ test("the operator reads the api refusal and nothing is scheduled", async ({
   await expect(page.getByText(refusal)).toBeVisible();
   await dialog.getByRole("button", { name: "Keep workspace" }).click();
   await expect(section).not.toContainText("It is erased on or after");
+});
+
+test("an owner whose deletion read fails is told so, and Retry brings the card", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "customer");
+  await seedCookies(context, { [DAY_BUDGET_SPENT_COOKIE]: "1" });
+  await page.goto("/settings#workspace");
+
+  const section = page.getByRole("region", { name: "Workspace" });
+  const failure = section.getByRole("alert");
+  const retry = section.getByRole("button", { name: "Retry" });
+  const deleteWorkspace = section.getByRole("button", {
+    name: "Delete workspace",
+  });
+  await expect(failure).toHaveText("Deletion status could not be loaded.");
+  await expect(
+    section.getByRole("heading", { name: "Delete workspace" }),
+  ).toBeVisible();
+  await expect(deleteWorkspace).toHaveCount(0);
+
+  const refusedAgain = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/account/deletion") && response.status() === 429,
+  );
+  await pressFromKeyboard(retry);
+  await refusedAgain;
+  await expect(retry).not.toHaveAttribute("aria-disabled");
+  await expect(failure).toBeVisible();
+  await expect(retry).toBeFocused();
+
+  await context.clearCookies({ name: DAY_BUDGET_SPENT_COOKIE });
+  await page.keyboard.press("Enter");
+
+  await expect(deleteWorkspace).toBeFocused();
+  await expect(failure).toHaveCount(0);
+});
+
+test("a member whose deletion read fails sees no card and no error", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "member");
+  await seedCookies(context, { [DAY_BUDGET_SPENT_COOKIE]: "1" });
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/account/deletion") && response.status() === 429,
+  );
+  await page.goto("/settings#workspace");
+  await refused;
+
+  await expect(page.getByRole("region", { name: "Workspace" })).toBeEmpty();
 });

@@ -57,7 +57,7 @@ async function render(movers: KeywordMover[], firstRunFails = false) {
   } as Partial<VisibilityHistory> as VisibilityHistory);
   if (firstRunFails) {
     await client.prefetchQuery({
-      queryKey: reads.firstRun.queryKey,
+      queryKey: reads.progress.queryKey,
       queryFn: () => Promise.reject(new Error("down")),
       retry: false,
     });

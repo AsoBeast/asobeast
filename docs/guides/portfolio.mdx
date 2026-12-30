@@ -110,6 +110,8 @@ The digest is sent to webhooks and email alerts on `CRON_DIGEST`, which defaults
 
 It has its own schedule and bypasses the batched alert outbox entirely, so it arrives on time regardless of how long the daily pipeline ran. Subscribe a webhook or an email alert to `digest.weekly`. See [Send alerts](/guides/alerts). Its negative review count follows the same rule as the dashboard, over the digest window.
 
+The audit score of each app comes with its move over the week, measured from the same earlier score as on the audit page. Without such a score, as in the week after the scoring rules change, a dash stands in place of the move. See [Run an ASO audit](/guides/aso-audit).
+
 ## Troubleshooting
 
 - **A group refuses a second app.** A group holds one app per store. Two App Store listings cannot share a group.

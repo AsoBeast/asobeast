@@ -13,8 +13,9 @@ import {
   lintSubtitle,
   lintTitle,
   claimsInTitle,
+  cutClaims,
   readApart,
-  withoutClaims,
+  titleNameOf,
   readsAsEnglish,
   STORE_FIELD_LIMITS,
 } from '@asobeast/shared';
@@ -24,6 +25,7 @@ import {
   AuditContext,
   AuditKeyword,
   brandTier,
+  bucketTexts,
   charUsageScore,
   check,
   COMPETITORS_UNLOCK,
@@ -35,6 +37,7 @@ import {
   lintContext,
   lintScore,
   listingTargets,
+  priorityKeywords,
   quoteList,
   RubricCheck,
   safeTargets,
@@ -123,10 +126,38 @@ interface CarriedTarget extends AuditKeyword {
   sources: AuditKeyword[];
 }
 
-const carriedTargets = (context: AuditContext): CarriedTarget[] => {
+type CarryingField = 'title' | 'subtitle';
+
+const carriedText = (
+  context: AuditContext,
+  field: CarryingField,
+  keyword: string,
+): string => {
+  const { title, subtitle, ownNames, languages } = context;
+  const names = [...ownNames, titleNameOf(title).text];
+  const cut = cutClaims(keyword, names, languages);
+  const plain = cutClaims(keyword, ownNames, languages);
+  const heldIn = (words: string, texts: string[]) =>
+    texts.find(
+      (text) =>
+        text !== '' && backsKeyword(context, text) && coversPhrase(words, text),
+    );
+  const held =
+    heldIn(title, [keyword, cut.text, plain.text]) ??
+    (field === 'subtitle'
+      ? heldIn(subtitle ?? '', [cut.text, plain.text, keyword])
+      : undefined);
+  if (held !== undefined) return held;
+  return cut.readsAlone && !claimsInTitle(cut.text, ownNames) ? cut.text : '';
+};
+
+const carriedTargets = (
+  context: AuditContext,
+  field: CarryingField,
+): CarriedTarget[] => {
   const carried = new Map<string, CarriedTarget>();
   for (const keyword of safeTargets(context)) {
-    const text = withoutClaims(keyword.text, context.ownNames);
+    const text = carriedText(context, field, keyword.text);
     if (text === '' || !backsKeyword(context, text)) continue;
     const target = carried.get(text) ?? { ...keyword, text, sources: [] };
     target.sources.push(keyword);
@@ -189,9 +220,10 @@ const policyAdvice = (
 };
 
 export const titleChecks = (context: AuditContext): RubricCheck[] => {
-  const primary = carriedTargets(context).filter(
+  const primary = carriedTargets(context, 'title').filter(
     (keyword) => keyword.bucket === 'primary',
   );
+  const tracksPrimary = bucketTexts(context.keywords, 'primary').length > 0;
   const match = bestTitleMatch(context.title, primary);
   const tier = brandTier(context.ratingCount);
   const chars = countChars(context.title);
@@ -216,8 +248,8 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
           : match.score === 0
             ? BRAND_TITLE_SCORE[tier]
             : match.score,
-      detail: titleKeywordDetail(match, primary),
-      unlock: KEYWORDS_UNLOCK,
+      detail: titleKeywordDetail(match, primary, tracksPrimary),
+      unlock: tracksPrimary ? null : KEYWORDS_UNLOCK,
       advice: titleKeywordAdvice(match, primary[0] ?? null, TITLE_LIMIT),
     }),
     check({
@@ -327,12 +359,22 @@ const unreadSubtitleCheck = (): RubricCheck =>
       'The subtitle could not be read from the App Store, so it is not scored. The next refresh tries again.',
   });
 
+const nothingToLookFor = (
+  tracked: AuditKeyword[],
+  carried: CarriedTarget[],
+): string =>
+  carried.flatMap(({ sources }) => sources).length < tracked.length
+    ? 'None of your priority keywords outside the title can be judged in the subtitle.'
+    : 'No priority keywords outside the title to look for.';
+
 export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
   if (context.subtitleUnread) return [unreadSubtitleCheck()];
   const subtitle = context.subtitle ?? '';
   const empty = subtitle.trim().length === 0;
   const chars = countChars(subtitle);
-  const outsideTitle = carriedTargets(context)
+  const tracked = priorityKeywords(context.keywords);
+  const carried = carriedTargets(context, 'subtitle');
+  const outsideTitle = carried
     .filter((keyword) => !coversPhrase(context.title, keyword.text))
     .slice(0, SUBTITLE_COVERAGE_SAMPLE);
   const covered = outsideTitle.filter((keyword) =>
@@ -364,9 +406,9 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
             : coverageScore(covered.length),
       detail:
         outsideTitle.length === 0
-          ? 'No priority keywords outside the title to look for.'
+          ? nothingToLookFor(tracked, carried)
           : `${covered.length} of ${outsideTitle.length} priority keywords appear in the subtitle.`,
-      unlock: KEYWORDS_UNLOCK,
+      unlock: tracked.length > 0 ? null : KEYWORDS_UNLOCK,
       advice: target
         ? {
             title: `Add ${wordsToWrite(target)} to your subtitle`,
