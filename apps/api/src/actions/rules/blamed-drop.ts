@@ -30,6 +30,7 @@ import {
   ownChangeDays,
   UNEXPLAINED_RECENT_DAYS,
   UNEXPLAINED_WINDOW_DAYS,
+  VisibilityShift,
   visibilityShift,
 } from './unexplained-drop-market';
 import { dateBefore, dateDaysAgo, daysBetween, windowStart } from './window';
@@ -274,24 +275,40 @@ function toldDaysOutOfReach(market: Market): string[] {
   return told;
 }
 
+function fellAgainAfter(
+  { app, active, rankDropThreshold }: Market,
+  { baselineDates, laterDates }: VisibilityShift,
+  toldOn: string,
+): boolean {
+  const before = baselineDates.filter((date) => date > toldOn);
+  const since = before.at(-1);
+  const levels = comparableVisibility(
+    active,
+    confirmedRankings(app.rankingDaysByKeyword, active),
+    before,
+    laterDates.slice(-UNEXPLAINED_RECENT_DAYS),
+  );
+  if (since === undefined || levels === null) return false;
+  const dropped = droppedSince({
+    checks: 'confirmed',
+    keywords: active,
+    rankingDays: app.rankingDaysByKeyword,
+    since,
+    threshold: rankDropThreshold,
+  });
+  return fellEnough(levels, dropped);
+}
+
 function toldBeforeClosing(market: Market): boolean {
-  const { app, active, country, now } = market;
   const told = toldDaysOutOfReach(market);
-  const shift = told.length === 0 ? null : visibilityShift(app, country, now);
+  const shift =
+    told.length === 0
+      ? null
+      : visibilityShift(market.app, market.country, market.now);
   if (shift === null) return false;
-  const rankings = confirmedRankings(app.rankingDaysByKeyword, active);
-  const recentDates = shift.laterDates.slice(-UNEXPLAINED_RECENT_DAYS);
-  const fellAfter = (toldOn: string) =>
-    droppedBy(
-      comparableVisibility(
-        active,
-        rankings,
-        shift.baselineDates.filter((date) => date > toldOn),
-        recentDates,
-      ),
-    );
   return told.some(
-    (toldOn) => !fellSince(market, toldOn) && !fellAfter(toldOn),
+    (toldOn) =>
+      !fellSince(market, toldOn) && !fellAgainAfter(market, shift, toldOn),
   );
 }
 

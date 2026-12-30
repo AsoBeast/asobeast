@@ -542,6 +542,37 @@ describe('a drop after your change that gets deeper', () => {
     ]);
   });
 
+  it.each([
+    { closed: 22, back: 24, again: 32, opens: 34 },
+    { closed: 21, back: 25, again: 29, opens: 35 },
+  ])(
+    'opens a new fall of three keywords on day $again by less than the visibility threshold after you closed the first one on day $closed',
+    ({ closed, back, again, opens }) => {
+      const { opened } = replay({
+        positionOn: steps(KEYWORDS.slice(0, 3), [1, 9], [back, 3], [again, 9]),
+        changedOn: [0],
+        onDay: closedOn(closed, 0),
+        runs: daysFrom(4, 40),
+      });
+
+      expect(opened).toEqual([
+        { rule: AFTER_CHANGE, day: 4 },
+        { rule: UNEXPLAINED, day: opens },
+      ]);
+    },
+  );
+
+  it('keeps three keywords down after you closed their drop in spite of one good day', () => {
+    const { opened } = replay({
+      positionOn: steps(KEYWORDS.slice(0, 3), [1, 9], [27, 3], [28, 9]),
+      changedOn: [0],
+      onDay: closedOn(22, 0),
+      runs: daysFrom(4, 40),
+    });
+
+    expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+  });
+
   it('opens a new fall to the level you closed once the keywords had been back', () => {
     const { opened } = replay({
       positionOn: steps(FALLEN, [1, 9], [25, null], [28, 3], [36, null]),
