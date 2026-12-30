@@ -57,6 +57,7 @@ function matchedWords({ phrase, words }: KeywordBreakdownField): string {
 }
 
 export function fieldVerdict(field: KeywordBreakdownField): string {
+  if (field.unread) return "Not read";
   const verdict = matchedWords(field);
   const folded = field.words.some(({ match }) => match === "folded");
   return folded ? `${verdict}, accents differ` : verdict;

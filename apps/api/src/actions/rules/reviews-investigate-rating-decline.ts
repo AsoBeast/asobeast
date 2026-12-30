@@ -18,7 +18,7 @@ import { ANCHOR_MAX_DAYS, anchorOf, utcDayOf } from '../action-anchors';
 import { clampUnit, NO_TERMS } from '../action-impact';
 import type { ActionDetector, DetectedAction } from '../action-rule';
 import { declineStatistic } from './decline-statistic';
-import { daysBetween } from './drop-onset';
+import { daysBetween } from './window';
 import { detectReviewsInvestigateTheme } from './reviews-investigate-theme';
 
 export const RATING_DECLINE_RECENT_DAYS = 14;

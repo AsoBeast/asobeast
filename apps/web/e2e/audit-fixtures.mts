@@ -1,4 +1,4 @@
-import type { AuditScorePoint } from "@asobeast/shared";
+import type { AppAuditResult, AuditScorePoint } from "@asobeast/shared";
 import { AUDIT_HISTORY_POINTS, utcDaysAgo } from "./fixtures.mts";
 
 const RISING_SCORES = [
@@ -45,3 +45,42 @@ export function auditHistoryFor(
   if (id !== "app-1") return [];
   return provisional ? FALLING_AUDIT_HISTORY : RISING_AUDIT_HISTORY;
 }
+
+export const SUBTITLE_UNREAD_DETAIL =
+  "The subtitle could not be read from the App Store, so it is not scored. The next refresh tries again.";
+
+export const withUnreadSubtitleFactor = (
+  audit: AppAuditResult,
+): AppAuditResult => ({
+  ...audit,
+  factors: audit.factors.map((factor) =>
+    factor.id === "subtitle"
+      ? {
+          ...factor,
+          score: null,
+          needsInput: true,
+          confidence: 0,
+          availability: "awaiting-input",
+          checks: [
+            {
+              id: "subtitle-read",
+              label: "Subtitle",
+              kind: "auto",
+              source: "store",
+              status: "unanswered",
+              score: null,
+              detail: SUBTITLE_UNREAD_DETAIL,
+              weight: 1,
+              unlock: null,
+            },
+          ],
+        }
+      : factor,
+  ),
+  recommendations: {
+    ...audit.recommendations,
+    quickWins: audit.recommendations.quickWins.filter(
+      ({ factorId }) => factorId !== "subtitle",
+    ),
+  },
+});

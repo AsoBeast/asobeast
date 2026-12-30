@@ -59,6 +59,15 @@ describe("weekChange", () => {
     ).toBe(13);
   });
 
+  it("counts the week from the UTC day of the audit, however late", () => {
+    expect(
+      weekChange(
+        [point("2026-11-06", 60), point("2026-11-07", 70)],
+        audit(74, "2026-11-13T23:50:00Z"),
+      ),
+    ).toBe(14);
+  });
+
   it("is the difference of the two rounded figures", () => {
     expect(weekChange([point("2026-11-06", 64.5)], audit(73.4))).toBe(8);
   });

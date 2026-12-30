@@ -161,6 +161,7 @@ export * from './time-zones';
 export * from './iso-date';
 export * from './review-scores';
 export * from './rating-drop';
+export * from './audit-baseline';
 export * from './webhook-channel';
 export * from './auth';
 export * from './brand';

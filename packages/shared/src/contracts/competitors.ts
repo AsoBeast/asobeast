@@ -6,6 +6,7 @@ export interface CompetitorMetadataRow {
   titleChars: number;
   subtitle: string | null;
   subtitleChars: number;
+  subtitleUnread?: boolean;
 }
 
 export const GAP_TOP = 30;

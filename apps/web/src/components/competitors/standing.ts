@@ -32,8 +32,9 @@ export function barShare(visibility: number): number {
 export interface ListingLine {
   label: string;
   text: string | null;
-  count: string;
+  count: string | null;
   over: boolean;
+  unread: boolean;
 }
 
 export function listingLines(
@@ -51,6 +52,7 @@ export function listingLines(
     text: text === null || text === "" ? null : text,
     count: `${chars}/${limit}`,
     over: chars > limit,
+    unread: false,
   });
   return [
     ...(limits.title
@@ -58,12 +60,15 @@ export function listingLines(
       : []),
     ...(limits.subtitle
       ? [
-          line(
-            "Subtitle",
-            row.subtitle,
-            row.subtitleChars,
-            limits.subtitle.limit,
-          ),
+          {
+            ...line(
+              "Subtitle",
+              row.subtitle,
+              row.subtitleChars,
+              limits.subtitle.limit,
+            ),
+            ...(row.subtitleUnread ? { count: null, unread: true } : {}),
+          },
         ]
       : []),
   ];

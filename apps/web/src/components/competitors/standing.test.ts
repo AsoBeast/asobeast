@@ -56,9 +56,36 @@ describe("barShare", () => {
 describe("listingLines", () => {
   it("lists title and subtitle against the App Store limits", () => {
     expect(listingLines(listing, "APP_STORE")).toEqual([
-      { label: "Title", text: "Focus Timer", count: "11/30", over: false },
-      { label: "Subtitle", text: null, count: "0/30", over: false },
+      {
+        label: "Title",
+        text: "Focus Timer",
+        count: "11/30",
+        over: false,
+        unread: false,
+      },
+      {
+        label: "Subtitle",
+        text: null,
+        count: "0/30",
+        over: false,
+        unread: false,
+      },
     ]);
+  });
+
+  it("counts nothing for a subtitle that was not read", () => {
+    const [title, subtitle] = listingLines(
+      { ...listing, subtitleUnread: true },
+      "APP_STORE",
+    );
+    expect(title.count).toBe("11/30");
+    expect(subtitle).toEqual({
+      label: "Subtitle",
+      text: null,
+      count: null,
+      over: false,
+      unread: true,
+    });
   });
 
   it("has no subtitle line on Google Play", () => {
