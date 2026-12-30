@@ -40,6 +40,7 @@ export function pageReturnedFromBilling(
 }
 
 export function checkoutSessionId(search: string): string | undefined {
+  if (billingReturnOf(search) !== CHECKOUT_RETURN_COMPLETE) return undefined;
   return new URLSearchParams(search).get(CHECKOUT_SESSION_PARAM) || undefined;
 }
 

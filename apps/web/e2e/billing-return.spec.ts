@@ -103,11 +103,14 @@ test.describe("a return from the billing portal", () => {
   test("keeps the query and the section of a configured return address", async ({
     page,
   }) => {
-    await visitPortal(page, {});
+    const reconciles = await visitPortal(page, {});
 
-    await page.goto("/settings?from=portal&checkout=portal#plan");
+    await page.goto(
+      "/settings?from=portal&session_id=own&checkout=portal#plan",
+    );
 
     await expect(page).toHaveURL(/\/settings\?from=portal#plan$/);
+    expect(reconciles).toEqual([{}]);
   });
 
   test("asks a signed out owner to sign in and keeps the way back", async ({

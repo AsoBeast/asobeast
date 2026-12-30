@@ -81,6 +81,12 @@ describe("checkoutSessionId", () => {
     expect(checkoutSessionId("?checkout=complete")).toBeUndefined();
   });
 
+  it("answers nothing for a portal return whose address has a session of its own", () => {
+    expect(
+      checkoutSessionId("?session_id=own&checkout=portal"),
+    ).toBeUndefined();
+  });
+
   it("answers nothing for an empty session, which the api would refuse", () => {
     expect(checkoutSessionId("?checkout=complete&session_id=")).toBeUndefined();
   });
