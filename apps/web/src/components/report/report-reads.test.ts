@@ -19,4 +19,19 @@ describe("reportReads", () => {
       "2026-03-01",
     );
   });
+
+  it("leaves no figure to refresh alone", () => {
+    const { progress, ...figures } = reportReads(
+      { id: "app-1", country: "us" },
+      "2026-03-31",
+    );
+
+    for (const figure of Object.values(figures)) {
+      expect(figure).toMatchObject({
+        staleTime: "static",
+        refetchInterval: false,
+      });
+    }
+    expect(progress).not.toHaveProperty("staleTime");
+  });
 });
