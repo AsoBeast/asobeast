@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ActiveWorkspaces } from './active-workspaces';
 import { CheckedToday } from './checked-today';
 import { CollectedWorkspaceReports } from './collected-workspace-reports';
-import { WorkspaceActionRun } from './workspace-action-run';
+import { ScheduledActionRun } from './scheduled-action-run';
 
 const DATE = '2026-12-20';
 
@@ -22,7 +22,7 @@ describe('CollectedWorkspaceReports', () => {
     const here = () => workspace.require('the test');
     const steps: string[] = [];
     const step = (name: string) =>
-      jest.fn(() => {
+      jest.fn<Promise<void>, unknown[]>(() => {
         steps.push(`${name} ${here()}`);
         return Promise.resolve();
       });
@@ -42,14 +42,16 @@ describe('CollectedWorkspaceReports', () => {
         new CrossTenantAccess(workspace),
       ),
       checkedToday as unknown as CheckedToday,
-      actionRun as unknown as WorkspaceActionRun,
+      actionRun as unknown as ScheduledActionRun,
       alertFlush as unknown as AlertFlushService,
     );
     return { reports, steps, checkedToday, actionRun, alertFlush, here };
   };
 
   it('sends a collected workspace its report with the actions in it', async () => {
-    const { reports, steps, checkedToday } = build({ ws_one: true });
+    const { reports, steps, checkedToday, actionRun } = build({
+      ws_one: true,
+    });
 
     await expect(reports.send(DATE)).resolves.toEqual({
       sent: 1,
@@ -59,6 +61,7 @@ describe('CollectedWorkspaceReports', () => {
 
     expect(steps).toEqual(['actions ws_one', 'flush ws_one']);
     expect(checkedToday.allChecked).toHaveBeenCalledWith(new Date(DATE));
+    expect(actionRun.run).toHaveBeenCalledWith(DATE);
   });
 
   it('leaves a workspace that is still collected to the completion', async () => {
