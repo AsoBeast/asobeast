@@ -56,7 +56,12 @@ export const figureOf = <T, K extends QueryKey>(
 ): Figure<T> => ({
   queryKey: options.queryKey,
   read: (client) =>
-    readerBeside(client).fetchQuery({ ...options, staleTime: 0, gcTime: 0 }),
+    readerBeside(client).fetchQuery({
+      ...options,
+      networkMode: "always",
+      staleTime: 0,
+      gcTime: 0,
+    }),
 });
 
 export function firstRunMoved(

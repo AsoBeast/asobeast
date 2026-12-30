@@ -1,5 +1,6 @@
 import {
   environmentManager,
+  onlineManager,
   QueryClient,
   isServer,
   QueryObserver,
@@ -374,6 +375,43 @@ describe("reportProgressOptions", () => {
 
     answers[1].resolve("new summary");
     await reopened;
+    expect(client.getQueryData(SUMMARY)).toBe("new summary");
+  });
+
+  it("recovers when the browser goes offline before the figures are read", async () => {
+    const { client } = setUp();
+    const options = reportProgressOptions(
+      "app-1",
+      [figureOf({ queryKey: SUMMARY, queryFn: fetchSummary })],
+      {
+        actions: { queryKey: ["none"], read: async () => actionsOf("day 1") },
+        audit: { queryKey: ["none"], read: async () => auditOf("completed") },
+      },
+    );
+    async function fetchSummary() {
+      if (!onlineManager.isOnline()) throw new TypeError("Failed to fetch");
+      return "new summary";
+    }
+    const settled = vi.fn();
+    const poll = () =>
+      client.fetchQuery({ ...options, staleTime: 0 }).then(settled, settled);
+    answerRun(run(3));
+    await poll();
+    settled.mockClear();
+    vi.mocked(getFirstRun).mockImplementationOnce(async () => {
+      onlineManager.setOnline(false);
+      return run(TOTAL);
+    });
+    answerRun(run(TOTAL));
+
+    void poll();
+    await vi.advanceTimersByTimeAsync(0);
+    onlineManager.setOnline(true);
+    expect(settled).toHaveBeenCalledWith(new TypeError("Failed to fetch"));
+    expect(client.getQueryData(SUMMARY)).toBe("old summary");
+
+    void poll();
+    await vi.advanceTimersByTimeAsync(0);
     expect(client.getQueryData(SUMMARY)).toBe("new summary");
   });
 
