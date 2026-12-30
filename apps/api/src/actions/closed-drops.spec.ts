@@ -4,8 +4,10 @@ import { loadClosedDrops } from './closed-drops';
 interface DropRow {
   appId: string;
   fingerprint: string;
-  status: 'DISMISSED' | 'DONE';
+  status: 'DISMISSED' | 'DONE' | 'SNOOZED';
   closedAt: Date | null;
+  firstSeenAt: Date;
+  events: { occurredAt: Date }[];
   evidence: unknown;
 }
 
@@ -14,6 +16,8 @@ const drop = (row: Partial<DropRow> = {}): DropRow => ({
   fingerprint: 'fp_drop',
   status: 'DISMISSED',
   closedAt: new Date('2026-07-06T09:00:00.000Z'),
+  firstSeenAt: new Date('2026-07-04T03:00:00.000Z'),
+  events: [],
   evidence: { rule: 'rank.investigate_drop', changedAt: '2026-06-30' },
   ...row,
 });
@@ -26,7 +30,7 @@ const load = async (rows: readonly DropRow[]) => {
 };
 
 describe('loadClosedDrops', () => {
-  it('reads the dismissed and the done, unverified rank drops of the apps', async () => {
+  it('reads the dismissed, the snoozed and the done, unverified rank drops of the apps', async () => {
     const { findMany } = await load([]);
 
     expect(findMany).toHaveBeenCalledWith(
@@ -34,7 +38,10 @@ describe('loadClosedDrops', () => {
         where: {
           appId: { in: ['app_1', 'app_2'] },
           rule: 'rank.investigate_drop',
-          OR: [{ status: 'DISMISSED' }, { status: 'DONE', verifiedAt: null }],
+          OR: [
+            { status: { in: ['DISMISSED', 'SNOOZED'] } },
+            { status: 'DONE', verifiedAt: null },
+          ],
         },
       }),
     );
@@ -74,5 +81,22 @@ describe('loadClosedDrops', () => {
     const { closed } = await load([drop({ closedAt: null })]);
 
     expect(closed.size).toBe(0);
+  });
+
+  const snoozed = (events: DropRow['events']) =>
+    drop({ status: 'SNOOZED', closedAt: null, events });
+
+  it('takes a sleeping drop as last read on the day the snooze was set', async () => {
+    const { closed } = await load([
+      snoozed([{ occurredAt: new Date('2026-07-05T09:00:00.000Z') }]),
+    ]);
+
+    expect(closed.get('app_1')?.get('fp_drop')).toBe('2026-07-05');
+  });
+
+  it('takes the day the drop was first seen when nothing recorded the snooze', async () => {
+    const { closed } = await load([snoozed([])]);
+
+    expect(closed.get('app_1')?.get('fp_drop')).toBe('2026-07-04');
   });
 });

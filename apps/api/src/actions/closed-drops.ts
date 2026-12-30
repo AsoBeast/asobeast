@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { DAY_MS } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
 import { utcDayOf } from './action-anchors';
@@ -7,21 +8,43 @@ import { REGRESSION_WINDOW_DAYS } from './rules/rank-investigate-drop';
 
 export type ClosedDrops = ReadonlyMap<string, string>;
 
-interface ClosedDrop {
-  status: string;
-  closedAt: Date;
-  evidence: unknown;
-}
+const CLOSED_DROP_SELECT = {
+  appId: true,
+  fingerprint: true,
+  status: true,
+  closedAt: true,
+  firstSeenAt: true,
+  evidence: true,
+  events: {
+    where: { type: 'snoozed' },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+    take: 1,
+    select: { occurredAt: true },
+  },
+} satisfies Prisma.ActionItemSelect;
+
+type ClosedDrop = Prisma.ActionItemGetPayload<{
+  select: typeof CLOSED_DROP_SELECT;
+}>;
 
 function returnsInTime({ status, closedAt, evidence }: ClosedDrop): boolean {
   const { changedAt } = eventFactsOf(evidence);
-  if (status !== 'DONE' || changedAt === null) return false;
+  if (status !== 'DONE' || closedAt === null || changedAt === null) {
+    return false;
+  }
   const lastJudgedDay =
     Date.parse(`${changedAt}T00:00:00.000Z`) +
     (REGRESSION_WINDOW_DAYS - 1) * DAY_MS;
   return (
     closedAt.getTime() + ACTION_REOPEN_AFTER_DAYS * DAY_MS <= lastJudgedDay
   );
+}
+
+function setAsideAt(row: ClosedDrop): Date | null {
+  if (row.status === 'SNOOZED') {
+    return row.events[0]?.occurredAt ?? row.firstSeenAt;
+  }
+  return returnsInTime(row) ? null : row.closedAt;
 }
 
 export async function loadClosedDrops(
@@ -32,24 +55,20 @@ export async function loadClosedDrops(
     where: {
       appId: { in: [...appIds] },
       rule: 'rank.investigate_drop',
-      OR: [{ status: 'DISMISSED' }, { status: 'DONE', verifiedAt: null }],
+      OR: [
+        { status: { in: ['DISMISSED', 'SNOOZED'] } },
+        { status: 'DONE', verifiedAt: null },
+      ],
     },
-    select: {
-      appId: true,
-      fingerprint: true,
-      status: true,
-      closedAt: true,
-      evidence: true,
-    },
+    select: CLOSED_DROP_SELECT,
   });
   const byApp = new Map<string, Map<string, string>>();
-  for (const { appId, fingerprint, status, closedAt, evidence } of rows) {
-    if (closedAt === null || returnsInTime({ status, closedAt, evidence })) {
-      continue;
-    }
-    const drops = byApp.get(appId) ?? new Map<string, string>();
-    drops.set(fingerprint, utcDayOf(closedAt));
-    byApp.set(appId, drops);
+  for (const row of rows) {
+    const at = setAsideAt(row);
+    if (at === null) continue;
+    const drops = byApp.get(row.appId) ?? new Map<string, string>();
+    drops.set(row.fingerprint, utcDayOf(at));
+    byApp.set(row.appId, drops);
   }
   return byApp;
 }
