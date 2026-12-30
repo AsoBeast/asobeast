@@ -82,6 +82,11 @@ const pagesSection = (page: Page) =>
 const noteOf = (page: Page, words: string) =>
   pagesSection(page).locator("p").filter({ hasText: words });
 
+const funnelCard = (page: Page) => page.locator("#store-funnel");
+
+const funnelSettled = (page: Page) =>
+  expect(funnelCard(page).locator('[data-slot="skeleton"]')).toHaveCount(0);
+
 test("lists each product page in the order the API answers", async ({
   page,
   context,
@@ -165,9 +170,7 @@ test("shows no product pages table without pages in the answer", async ({
 }) => {
   await page.goto("/apps/app-1");
 
-  await expect(
-    page.getByRole("heading", { name: /^Store funnel/ }),
-  ).toBeVisible();
+  await funnelSettled(page);
   await expect(page.locator("#product-pages")).toHaveCount(0);
 });
 
@@ -233,7 +236,7 @@ test("the caption and the note stay inside the card at a phone width", async ({
   await page.goto("/apps/app-1");
 
   await expect(pagesSection(page).locator("tbody tr")).toHaveCount(3);
-  const card = page.locator("#store-funnel");
+  const card = funnelCard(page);
   const right = await card.evaluate(
     (node) => node.getBoundingClientRect().right,
   );
@@ -266,9 +269,7 @@ test("the caption and the note stay inside the card at a phone width", async ({
 test("shows no product pages table on google play", async ({ page }) => {
   await page.goto("/apps/app-gp");
 
-  await expect(
-    page.getByRole("heading", { name: /^Store funnel/ }),
-  ).toBeVisible();
+  await funnelSettled(page);
   await expect(page.locator("#product-pages")).toHaveCount(0);
 });
 
@@ -282,8 +283,9 @@ test("the weak pages action opens the card when the answer has no pages", async 
   await withPages(page, () => undefined);
   await page.goto("/apps/app-1?market=us#store-funnel");
 
-  const card = page.locator("#store-funnel");
+  const card = funnelCard(page);
   await expect(card).toBeVisible();
+  await funnelSettled(page);
   await expect(page.locator("#product-pages")).toHaveCount(0);
   await expect
     .poll(() =>
@@ -310,8 +312,9 @@ test("the weak pages action opens the card when the store reports nothing", asyn
   );
   await page.goto("/apps/app-1?market=us#store-funnel");
 
-  const card = page.locator("#store-funnel");
+  const card = funnelCard(page);
   await expect(card).toBeVisible();
+  await funnelSettled(page);
   await expect(page.locator("#product-pages")).toHaveCount(0);
   await expect(
     card.getByText("reports nothing for this app yet"),
