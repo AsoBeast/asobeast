@@ -202,7 +202,7 @@ test("the table follows the market switch", async ({ page, context }) => {
   );
   await page.goto("/apps/app-1");
 
-  await expect(pagesSection(page).locator("tbody tr")).toHaveCount(0);
+  await expect(pagesSection(page).locator("tbody tr")).toHaveCount(3);
   await expect(pagesSection(page).getByText("in all markets")).toBeVisible();
 
   await page.getByRole("combobox", { name: "Market" }).click();
