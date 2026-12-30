@@ -5,6 +5,8 @@ export const CHECKOUT_RETURN_PARAM = 'checkout';
 
 export const CHECKOUT_RETURN_COMPLETE = 'complete';
 
+export const CHECKOUT_RETURN_PORTAL = 'portal';
+
 export const CHECKOUT_SESSION_PARAM = 'session_id';
 
 export const BILLING_INTERVALS = ['month', 'year'] as const;

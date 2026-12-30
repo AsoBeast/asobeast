@@ -1,4 +1,5 @@
 import { type Page } from "@playwright/test";
+import { PLAN_FOLLOWS, PLAN_NOT_CHECKED } from "../src/lib/plan-choice";
 import { holdRequest } from "./held-request.mts";
 import { fulfillJson, seedSession } from "./plan-helpers.mts";
 import { expect, test } from "./reporting.mts";
@@ -118,6 +119,11 @@ const refusal = (statusCode: number, error: string, message: string) => ({
   timestamp: new Date().toISOString(),
 });
 
+const planNotice = (page: Page) =>
+  page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: `${PLAN_NOT_CHECKED}${PLAN_FOLLOWS}` });
+
 async function returnFromCheckout(
   page: Page,
   status: number,
@@ -165,7 +171,7 @@ test.describe("a checkout return the reconcile settles for good", () => {
 });
 
 test.describe("a checkout return the reconcile cannot settle yet", () => {
-  test("keeps the marker after a rate limit so the next load retries", async ({
+  test("says that a payment is safe after a rate limit and lets the next load retry", async ({
     page,
   }) => {
     let reconciled = false;
@@ -183,6 +189,7 @@ test.describe("a checkout return the reconcile cannot settle yet", () => {
 
     await refetched;
     expect(reconciles()).toBe(1);
+    await expect(planNotice(page)).toBeVisible();
     await expect(page).toHaveURL(/\/\?checkout=complete&session_id=cs_e2e$/);
 
     await page.reload();
@@ -191,7 +198,7 @@ test.describe("a checkout return the reconcile cannot settle yet", () => {
     await expect(page).toHaveURL(/\/\?checkout=complete&session_id=cs_e2e$/);
   });
 
-  test("keeps the marker when the plan read fails after a reconcile", async ({
+  test("says that a payment is safe when the plan read fails after a reconcile", async ({
     page,
   }) => {
     await page.route("**/api/backend/auth/plan", (route) =>
@@ -215,5 +222,6 @@ test.describe("a checkout return the reconcile cannot settle yet", () => {
     await planRefused;
     await expect.poll(reconciles).toBe(1);
     await expect(page).toHaveURL(/\/\?checkout=complete&session_id=cs_e2e$/);
+    await expect(planNotice(page)).toBeVisible();
   });
 });
