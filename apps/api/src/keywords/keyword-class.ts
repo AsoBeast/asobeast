@@ -21,6 +21,7 @@ import {
   namedByOwnLeaders,
 } from './leader-brands';
 import { isOwnLeader, OwnIdentity } from './leader-words';
+import { rivalNameFinder } from './rival-names';
 
 export const GENERIC_SERP_RELEVANCE = 0.5;
 export const CATEGORY_NAME_COMPETITORS = 2;
@@ -157,16 +158,20 @@ const namesRival = (keyword: ClassedKeyword): boolean =>
 export function withTrackedRivalNames<T extends ClassedKeyword>(
   keywords: readonly T[],
 ): T[] {
-  const rivalNames = keywords
+  const rivals = keywords
     .filter(namesRival)
     .map(({ country, text }) => ({ country, name: searchWords(text) }))
     .filter(({ name }) => name.length > 0);
-  const holdsRivalName = ({ country, text }: T): boolean => {
-    const words = searchWords(text);
-    return rivalNames.some(
-      (rival) => rival.country === country && containsName(words, rival.name),
-    );
-  };
+  const namesIn = (market: string): BrandName[] =>
+    rivals.filter(({ country }) => country === market).map(({ name }) => name);
+  const finders = new Map(
+    [...new Set(rivals.map(({ country }) => country))].map((market) => [
+      market,
+      rivalNameFinder(namesIn(market)),
+    ]),
+  );
+  const holdsRivalName = ({ country, text }: T): boolean =>
+    finders.get(country)?.(searchWords(text)) ?? false;
   return keywords.map((keyword) =>
     keyword.keywordClassSource === 'detected' &&
     keyword.keywordClass === 'generic' &&
