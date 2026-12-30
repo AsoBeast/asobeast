@@ -1,0 +1,73 @@
+import { createColumnHelper } from "@tanstack/react-table";
+import type { Store } from "@asobeast/shared";
+import type { DataTableFeatures } from "@/components/data-table/table-features";
+import { FUNNEL_GETS_LABEL, formatConversion, formatCount } from "@/lib/funnel";
+import type { FunnelPageRow as Row } from "@/lib/funnel-pages";
+
+const columnHelper = createColumnHelper<DataTableFeatures, Row>();
+
+const NO_CONVERSION = "No product page views";
+const NO_RATIO = "No conversion to compare with the default page";
+
+function Dash({ label }: { label: string }) {
+  return (
+    <span className="text-muted-foreground">
+      <span aria-hidden>—</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+export function funnelPageColumns(store: Store) {
+  return columnHelper.columns([
+    columnHelper.accessor("title", {
+      id: "title",
+      header: "Page",
+      cell: ({ row }) => (
+        <span className="font-medium" dir="auto">
+          {row.original.title}
+        </span>
+      ),
+    }),
+    columnHelper.accessor("pageViews", {
+      id: "pageViews",
+      header: "Product page views",
+      meta: { label: "Product page views", numeric: true },
+      cell: ({ row }) => (
+        <span className="numeric">{formatCount(row.original.pageViews)}</span>
+      ),
+    }),
+    columnHelper.accessor("gets", {
+      id: "gets",
+      header: FUNNEL_GETS_LABEL[store],
+      meta: { label: FUNNEL_GETS_LABEL[store], numeric: true },
+      cell: ({ row }) => (
+        <span className="numeric">{formatCount(row.original.gets)}</span>
+      ),
+    }),
+    columnHelper.accessor("conversion", {
+      id: "conversion",
+      header: "Conversion",
+      meta: { label: "Conversion", numeric: true },
+      cell: ({ row }) =>
+        row.original.conversion === null ? (
+          <Dash label={NO_CONVERSION} />
+        ) : (
+          <span className="numeric">
+            {formatConversion(row.original.conversion)}
+          </span>
+        ),
+    }),
+    columnHelper.accessor("ratioPercent", {
+      id: "ratioPercent",
+      header: "vs default",
+      meta: { label: "vs default", numeric: true },
+      cell: ({ row }) =>
+        row.original.ratioPercent === null ? (
+          <Dash label={NO_RATIO} />
+        ) : (
+          <span className="numeric">{`${row.original.ratioPercent}%`}</span>
+        ),
+    }),
+  ]);
+}

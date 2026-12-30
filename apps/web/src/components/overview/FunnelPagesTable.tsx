@@ -1,15 +1,21 @@
+"use client";
+
+import { useMemo } from "react";
+import { flexRender, useTable } from "@tanstack/react-table";
 import type { Store, StoreFunnelPage } from "@asobeast/shared";
+import { dataTableFeatures } from "@/components/data-table/table-features";
 import {
   Table,
   TableBody,
   TableCaption,
+  TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FUNNEL_GETS_LABEL } from "@/lib/funnel";
 import { funnelPageRows } from "@/lib/funnel-pages";
-import { FunnelPageRow } from "./FunnelPageRow";
+import { numericProps } from "@/lib/table/column-visibility";
+import { funnelPageColumns } from "./funnel-page-columns";
 
 const BLOCK = "border-t border-border px-(--card-spacing) py-3";
 const HEADING_ID = "product-pages";
@@ -23,6 +29,13 @@ export function FunnelPagesTable({
   store: Store;
 }) {
   const rows = funnelPageRows(pages);
+  const columns = useMemo(() => funnelPageColumns(store), [store]);
+  const table = useTable({
+    features: dataTableFeatures,
+    data: rows,
+    columns,
+    getRowId: (row) => row.title,
+  });
   if (rows.length === 0) return null;
   return (
     <section className={BLOCK}>
@@ -39,25 +52,32 @@ export function FunnelPagesTable({
           impressions. The figures cover the last 28 complete days.
         </TableCaption>
         <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Page</TableHead>
-            <TableHead scope="col" className="text-right">
-              Product page views
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              {FUNNEL_GETS_LABEL[store]}
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              Conversion
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              vs default
-            </TableHead>
-          </TableRow>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id}>
+              {headerGroup.headers.map((header) => (
+                <TableHead
+                  key={header.id}
+                  scope="col"
+                  {...numericProps(header.column)}
+                >
+                  {flexRender(
+                    header.column.columnDef.header,
+                    header.getContext(),
+                  )}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
         </TableHeader>
         <TableBody>
-          {rows.map((row) => (
-            <FunnelPageRow key={row.title} row={row} />
+          {table.getRowModel().rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id} {...numericProps(cell.column)}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
           ))}
         </TableBody>
       </Table>
