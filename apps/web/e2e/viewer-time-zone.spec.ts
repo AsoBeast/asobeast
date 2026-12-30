@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { SESSION_COOKIE } from "@asobeast/shared";
 import { expect, test } from "./session.mts";
+import { keepRunClock } from "./clocked.mts";
 import { seedCookies } from "./routes.mts";
 import { collectPageErrors } from "./page-errors.mts";
 import { utcDaysAgo, utcTimestampDaysAgo } from "./fixtures.mts";
@@ -354,35 +355,6 @@ test.describe("a viewer in Los Angeles", () => {
     ).toBeVisible();
   });
 
-  test("chart days and By day columns read the UTC days a UTC browser reads", async ({
-    page,
-    context,
-    browser,
-  }) => {
-    await seedCookies(context, { [VIEWER_ZONE_COOKIE]: LOS_ANGELES });
-    await page.goto("/apps/app-1/rankings?view=days");
-    const grid = page.getByRole("table", { name: /^The position of each/ });
-    await expect(grid.getByRole("columnheader")).toHaveText([
-      "Keyword",
-      ...[0, 1, 2, 3, 4, 6, 7].map((daysAgo) =>
-        formatDayMonth(utcDaysAgo(daysAgo)),
-      ),
-    ]);
-    const localDays = await rankingChartDays(page);
-
-    const utcContext = await browser.newContext({ timezoneId: "UTC" });
-    await seedCookies(utcContext, {
-      [SESSION_COOKIE]: "e2e",
-      [SETUP_SESSION_COOKIE]: randomUUID(),
-      [VIEWER_ZONE_COOKIE]: "UTC",
-    });
-    const utcDays = await rankingChartDays(await utcContext.newPage());
-    await utcContext.close();
-
-    expect(localDays).not.toEqual([]);
-    expect(localDays).toEqual(utcDays);
-  });
-
   test("the alert feed groups by the viewer's day", async ({
     page,
     context,
@@ -521,6 +493,45 @@ test.describe("a viewer in Los Angeles", () => {
     expect(errors).toEqual([]);
   });
 });
+
+for (const [place, timezoneId, cookie] of [
+  ["Los Angeles", "America/Los_Angeles", LOS_ANGELES],
+  ["Kiritimati", "Pacific/Kiritimati", KIRITIMATI],
+] as const) {
+  test.describe(`the days of a chart in ${place}`, () => {
+    test.use({ timezoneId });
+
+    test("chart days and By day columns read the UTC days a UTC browser reads", async ({
+      page,
+      context,
+      browser,
+    }) => {
+      await seedCookies(context, { [VIEWER_ZONE_COOKIE]: cookie });
+      await page.goto("/apps/app-1/rankings?view=days");
+      const grid = page.getByRole("table", { name: /^The position of each/ });
+      await expect(grid.getByRole("columnheader")).toHaveText([
+        "Keyword",
+        ...[0, 1, 2, 3, 4, 6, 7].map((daysAgo) =>
+          formatDayMonth(utcDaysAgo(daysAgo)),
+        ),
+      ]);
+      const localDays = await rankingChartDays(page);
+
+      const utcContext = await browser.newContext({ timezoneId: "UTC" });
+      await keepRunClock(utcContext);
+      await seedCookies(utcContext, {
+        [SESSION_COOKIE]: "e2e",
+        [SETUP_SESSION_COOKIE]: randomUUID(),
+        [VIEWER_ZONE_COOKIE]: "UTC",
+      });
+      const utcDays = await rankingChartDays(await utcContext.newPage());
+      await utcContext.close();
+
+      expect(localDays).not.toEqual([]);
+      expect(localDays).toEqual(utcDays);
+    });
+  });
+}
 
 test.describe("a viewer in Kiritimati", () => {
   test.use({ timezoneId: "Pacific/Kiritimati" });

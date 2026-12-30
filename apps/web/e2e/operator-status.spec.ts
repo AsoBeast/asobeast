@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./clocked.mts";
 import { hoverForTooltip } from "./hover.mts";
 import { databaseDownAnswer } from "./fixtures.mts";
 import { seedSession } from "./plan-helpers.mts";

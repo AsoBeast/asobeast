@@ -61,7 +61,7 @@ jobs:
   e2e-shard:
     name: e2e shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -401,7 +401,7 @@ jobs:
   web-e2e-suite:
     name: web-e2e ${{ matrix.suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --user 1001
