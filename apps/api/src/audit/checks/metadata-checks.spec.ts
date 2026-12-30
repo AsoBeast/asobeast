@@ -728,6 +728,66 @@ describe('subtitleChecks', () => {
       });
     });
 
+    const subtitleKeywordOf = (
+      title: string,
+      subtitle: string,
+      texts: string[],
+    ) =>
+      checkOf(
+        subtitleChecks(
+          appStoreContext({
+            title,
+            subtitle,
+            keywords: texts.map((text, index) =>
+              keyword(text, 'primary', 90 - index),
+            ),
+          }),
+        ),
+        'subtitle-keyword',
+      );
+
+    it.each([
+      ['Sudoku and crossword', ['sudoku free', 'crossword'], 10, '2 of 2'],
+      ['Sudoku for calm minds', ['sudoku free', 'crossword'], 6, '1 of 2'],
+      ['Sudoku for calm minds', ['sudoku free'], 6, '1 of 1'],
+      ['Top 40 radio, always on', ['top 40 radio'], 6, '1 of 1'],
+      ['The 40 radio hits', ['top 40 radio'], 6, '1 of 1'],
+      ['Best puzzle games', ['best puzzle games', 'puzzle games'], 6, '1 of 1'],
+    ])(
+      'counts in the subtitle %s of %j what a claim leaves',
+      (subtitle, texts, score, share) => {
+        expect(subtitleKeywordOf('Zen Garden', subtitle, texts)).toMatchObject({
+          score,
+          detail: `${share} priority keywords appear in the subtitle.`,
+        });
+      },
+    );
+
+    it('gives the subtitle no credit for a claim keyword the title covers', () => {
+      expect(
+        subtitleKeywordOf('Sudoku', 'Free sudoku and more', [
+          'free sudoku',
+          'sudoku free',
+          'crossword',
+        ]),
+      ).toMatchObject({
+        score: 0,
+        detail: '0 of 1 priority keywords appear in the subtitle.',
+      });
+    });
+
+    it('never counts in the title a claim keyword only the subtitle holds', () => {
+      expect(
+        titleKeywordOf(
+          appStoreContext({
+            title: 'Zen Garden',
+            subtitle: 'Sudoku for calm minds',
+            keywords: [keyword('sudoku free', 'primary', 90)],
+          }),
+        ),
+      ).toMatchObject({ score: null, advice: null });
+    });
+
     it('never asks for another keyword when the title holds what a claim leaves', () => {
       expect(
         titleKeywordOf(

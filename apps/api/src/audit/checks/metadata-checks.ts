@@ -125,23 +125,38 @@ interface CarriedTarget extends AuditKeyword {
   sources: AuditKeyword[];
 }
 
-const carriedText = (context: AuditContext, keyword: string): string => {
-  const { title, ownNames, languages } = context;
+type CarryingField = 'title' | 'subtitle';
+
+const carriedText = (
+  context: AuditContext,
+  field: CarryingField,
+  keyword: string,
+): string => {
+  const { title, subtitle, ownNames, languages } = context;
   const names = [...ownNames, titleNameOf(title).text];
   const cut = cutClaims(keyword, names, languages);
   const plain = cutClaims(keyword, ownNames, languages);
-  const held = [keyword, cut.text, plain.text].find(
-    (text) =>
-      text !== '' && backsKeyword(context, text) && coversPhrase(title, text),
-  );
+  const heldIn = (words: string, texts: string[]) =>
+    texts.find(
+      (text) =>
+        text !== '' && backsKeyword(context, text) && coversPhrase(words, text),
+    );
+  const held =
+    heldIn(title, [keyword, cut.text, plain.text]) ??
+    (field === 'subtitle'
+      ? heldIn(subtitle ?? '', [cut.text, plain.text, keyword])
+      : undefined);
   if (held !== undefined) return held;
   return cut.readsAlone && !claimsInTitle(cut.text, ownNames) ? cut.text : '';
 };
 
-const carriedTargets = (context: AuditContext): CarriedTarget[] => {
+const carriedTargets = (
+  context: AuditContext,
+  field: CarryingField,
+): CarriedTarget[] => {
   const carried = new Map<string, CarriedTarget>();
   for (const keyword of safeTargets(context)) {
-    const text = carriedText(context, keyword.text);
+    const text = carriedText(context, field, keyword.text);
     if (text === '' || !backsKeyword(context, text)) continue;
     const target = carried.get(text) ?? { ...keyword, text, sources: [] };
     target.sources.push(keyword);
@@ -204,9 +219,10 @@ const policyAdvice = (
 };
 
 export const titleChecks = (context: AuditContext): RubricCheck[] => {
-  const primary = carriedTargets(context).filter(
+  const primary = carriedTargets(context, 'title').filter(
     (keyword) => keyword.bucket === 'primary',
   );
+  const tracksPrimary = bucketTexts(context.keywords, 'primary').length > 0;
   const match = bestTitleMatch(context.title, primary);
   const tier = brandTier(context.ratingCount);
   const chars = countChars(context.title);
@@ -231,11 +247,7 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
           : match.score === 0
             ? BRAND_TITLE_SCORE[tier]
             : match.score,
-      detail: titleKeywordDetail(
-        match,
-        primary,
-        bucketTexts(context.keywords, 'primary').length > 0,
-      ),
+      detail: titleKeywordDetail(match, primary, tracksPrimary),
       unlock: KEYWORDS_UNLOCK,
       advice: titleKeywordAdvice(match, primary[0] ?? null, TITLE_LIMIT),
     }),
@@ -351,7 +363,7 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
   const subtitle = context.subtitle ?? '';
   const empty = subtitle.trim().length === 0;
   const chars = countChars(subtitle);
-  const outsideTitle = carriedTargets(context)
+  const outsideTitle = carriedTargets(context, 'subtitle')
     .filter((keyword) => !coversPhrase(context.title, keyword.text))
     .slice(0, SUBTITLE_COVERAGE_SAMPLE);
   const covered = outsideTitle.filter((keyword) =>
