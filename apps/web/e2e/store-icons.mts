@@ -1,4 +1,4 @@
-import { test as base } from "@playwright/test";
+import { test as base } from "./clocked.mts";
 import {
   APP_1_CHANGE_ICON_URL,
   APP_2_ICON_URL,
