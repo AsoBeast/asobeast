@@ -52,10 +52,11 @@ function onPrice(priceId: string): Stripe.Subscription {
   return moved;
 }
 
-async function eventually(isDone: () => Promise<boolean>): Promise<void> {
+async function eventually<T>(read: () => Promise<T | false>): Promise<T> {
   const deadline = Date.now() + SETTLE_DEADLINE_MS;
   while (Date.now() < deadline) {
-    if (await isDone()) return;
+    const settled = await read();
+    if (settled) return settled;
     await new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
   }
   throw new Error('the billing job never settled');
@@ -100,18 +101,12 @@ describe('Stripe event retries (e2e)', () => {
     (await prisma.workspace.findUniqueOrThrow({ where: { id: WORKSPACE } }))
       .plan;
 
-  const jobAfterAttempt = async (
-    attempt: number,
-    jobId = JOB_ID,
-  ): Promise<Job> => {
-    let job: Job | undefined;
-    await eventually(async () => {
-      job = (await queue.getJob(jobId)) as Job | undefined;
+  const jobAfterAttempt = (attempt: number, jobId = JOB_ID): Promise<Job> =>
+    eventually(async () => {
+      const job = (await queue.getJob(jobId)) as Job | undefined;
       if (job?.attemptsMade !== attempt) return false;
-      return (await job.isDelayed()) || (await job.isFailed());
+      return ((await job.isDelayed()) || (await job.isFailed())) && job;
     });
-    return job!;
-  };
 
   const retryUntilGivenUp = async (jobId = JOB_ID): Promise<number> => {
     let waited = 0;
@@ -128,7 +123,8 @@ describe('Stripe event retries (e2e)', () => {
     const replayed = (await queue.getJobs()).find(({ id }) =>
       id?.startsWith(`${JOB_ID}~replay-`),
     );
-    return replayed!.id!;
+    if (!replayed?.id) throw new Error('the replay queued no job');
+    return replayed.id;
   };
 
   beforeAll(async () => {
