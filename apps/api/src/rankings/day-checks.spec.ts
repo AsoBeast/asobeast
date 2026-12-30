@@ -41,7 +41,7 @@ describe('dayChecks', () => {
     ]);
   });
 
-  it('compiles no query of its transaction, because compiling outlasts the read', async () => {
+  it('sorts in memory and compiles nothing, for its own transaction only', async () => {
     const { $executeRaw, $queryRaw, withTransaction, prisma } = build();
 
     await dayChecks(prisma, {
@@ -50,8 +50,12 @@ describe('dayChecks', () => {
       days: [day('2026-11-30')],
     });
 
+    const settings = sentSql($executeRaw.mock.calls[0]);
     expect(withTransaction).toHaveBeenCalledTimes(1);
-    expect(sentSql($executeRaw.mock.calls[0]).sql).toBe('SET LOCAL jit = off');
+    expect($executeRaw).toHaveBeenCalledTimes(1);
+    expect(settings.sql).toContain("set_config('jit', 'off', true)");
+    expect(settings.sql).toContain("set_config('work_mem', ");
+    expect(settings.values).toEqual(['32MB']);
     expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
       $queryRaw.mock.invocationCallOrder[0],
     );
