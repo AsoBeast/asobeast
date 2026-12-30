@@ -63,13 +63,12 @@ export class PasswordResetService {
   }
 
   private async issue(email: string, now: Date): Promise<void> {
-    if (!(await this.limiter.claim(email, now))) return;
-
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true, email: true },
     });
     if (!user) return;
+    if (!(await this.limiter.claim(user.email, now))) return;
 
     const token = randomBytes(24).toString('hex');
     await this.prisma.user.update({

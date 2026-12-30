@@ -121,6 +121,7 @@ describe('PasswordResetService', () => {
     await expect(
       build().request('stranger@example.com', NOW),
     ).resolves.toBeUndefined();
+    expect(claim).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
@@ -130,7 +131,8 @@ describe('PasswordResetService', () => {
 
     await build().request(ACCOUNT.email, NOW);
 
-    expect(findUnique).not.toHaveBeenCalled();
+    expect(claim).toHaveBeenCalledWith(ACCOUNT.email, NOW);
+    expect(update).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
