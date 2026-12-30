@@ -34,7 +34,7 @@ export function actionHref(item: ActionItem): string {
     case "conversion.investigate_drop":
       return `/apps/${appId}?market=${country}`;
     case "listing.cpp_underperforms":
-      return `/apps/${appId}?market=${country}#product-pages`;
+      return `/apps/${appId}?market=${country}#store-funnel`;
     case "reviews.investigate_theme":
       return `/apps/${appId}/reviews?score=1`;
     case "reviews.reply_negative":

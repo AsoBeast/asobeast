@@ -4,7 +4,12 @@ import type { StoreFunnelPage } from "@asobeast/shared";
 import { BUSY_ONCE_COOKIE } from "./fixtures.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
-import { APP_1_FUNNEL, APP_1_FUNNEL_PL } from "./store-funnel.mts";
+import {
+  APP_1_FUNNEL,
+  APP_1_FUNNEL_PL,
+  NOT_CONNECTED_FUNNEL,
+} from "./store-funnel.mts";
+import { STORE_CONNECTION_COOKIE } from "./store-connections.mts";
 
 const FUNNEL_ROUTE = /\/apps\/app-1\/funnel\?/;
 
@@ -218,4 +223,50 @@ test("shows no product pages table on google play", async ({ page }) => {
     page.getByRole("heading", { name: /^Store funnel/ }),
   ).toBeVisible();
   await expect(page.locator("#product-pages")).toHaveCount(0);
+});
+
+test("the weak pages action opens the card when the answer has no pages", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => undefined);
+  await page.goto("/apps/app-1?market=us#store-funnel");
+
+  const card = page.locator("#store-funnel");
+  await expect(card).toBeVisible();
+  await expect(page.locator("#product-pages")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      card.evaluate((element) => {
+        const { top } = element.getBoundingClientRect();
+        const header = document.querySelector("header");
+        const { bottom } = header?.getBoundingClientRect() ?? { bottom: 0 };
+        return top >= bottom && window.scrollY > 0;
+      }),
+    )
+    .toBe(true);
+});
+
+test("the weak pages action opens the card when the store reports nothing", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+    [STORE_CONNECTION_COOKIE]: "active",
+  });
+  await page.route(FUNNEL_ROUTE, (route) =>
+    route.fulfill({ json: NOT_CONNECTED_FUNNEL("app-1") }),
+  );
+  await page.goto("/apps/app-1?market=us#store-funnel");
+
+  const card = page.locator("#store-funnel");
+  await expect(card).toBeVisible();
+  await expect(page.locator("#product-pages")).toHaveCount(0);
+  await expect(
+    card.getByText("reports nothing for this app yet"),
+  ).toBeVisible();
 });

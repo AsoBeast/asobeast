@@ -258,7 +258,7 @@ export function FunnelCard({ id, store }: { id: string; store: Store }) {
     : "";
 
   return (
-    <Card className="gap-0 pb-0">
+    <Card id="store-funnel" className="gap-0 pb-0 scroll-mt-20">
       <CardHeader className={cn(PANEL_HEADER, "border-b border-border")}>
         <CardTitle asChild>
           <h2>{`Store funnel${market}`}</h2>
