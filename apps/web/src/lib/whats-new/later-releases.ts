@@ -101,7 +101,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Billing stays open when the requests of the day are used up",
-        text: "The owner of a workspace that has used up its requests of the day can still open the plan page, manage billing and upgrade, instead of waiting until midnight UTC. Everyone in the workspace can still sign out, revoke their own API tokens and change their password, and the owner can remove a member.",
+        text: "The owner of a workspace that has used up its requests of the day can still open the plan page, manage billing and upgrade, instead of waiting until midnight UTC. Everyone in the workspace can still sign out, revoke their own API tokens and change their password, and the owner can remove a member. This also works while a busy script uses up every request of the minute.",
       },
       {
         kind: "improved",

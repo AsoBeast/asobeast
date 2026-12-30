@@ -76,7 +76,7 @@ Changing your password from the account menu ends every other session, by bumpin
 
 ## How are sign in attempts throttled?
 
-The authentication endpoints are rate limited per [client address](/api-reference/rate-limits#limits-are-per-workspace).
+The authentication endpoints are rate limited per [client address](/api-reference/rate-limits#limits-are-per-workspace), and the ones that need a sign in, such as changing a password, per workspace.
 
 | Endpoints | Attempts allowed |
 | --- | --- |

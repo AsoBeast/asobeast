@@ -22,16 +22,18 @@ export function skipsRateLimit(
   );
 }
 
-const SKIP_DAY_BUDGET_KEY = 'rate:skip-day';
+const SKIP_WORKSPACE_BUDGET_KEY = 'rate:skip-workspace';
 
-export const SkipDayBudget = () => SetMetadata(SKIP_DAY_BUDGET_KEY, true);
+export const SkipWorkspaceBudget = () =>
+  SetMetadata(SKIP_WORKSPACE_BUDGET_KEY, true);
 
-export function skipsDayBudget(
+export function skipsWorkspaceBudget(
   reflector: Reflector,
   context: ExecutionContext,
 ): boolean {
   return (
-    reflector.get<boolean>(SKIP_DAY_BUDGET_KEY, context.getHandler()) === true
+    reflector.get<boolean>(SKIP_WORKSPACE_BUDGET_KEY, context.getHandler()) ===
+    true
   );
 }
 
