@@ -4,6 +4,9 @@ import { expect, test } from "./session.mts";
 
 const PAGE = "/apps/app-1/competitors";
 const DISCOVERY = "Apps you don’t track yet";
+const MATRIX = "Your position against every competitor";
+const MATRIX_CAPTION = "compared with each tracked competitor";
+const COMPARE_PATH = "/api/backend/apps/app-1/keywords/compare";
 const COLLAPSED_COOKIE = "asobeast_collapsed";
 const HEIGHT_TOLERANCE = 64;
 
@@ -123,4 +126,55 @@ test("a collapsed discovery card reads nothing until it opens", async ({
     page.getByRole("region", { name: DISCOVERY }).getByRole("table"),
   ).toBeVisible();
   expect(reads).toHaveLength(1);
+});
+
+const matrixOf = (page: Page) =>
+  page.getByRole("table", { name: new RegExp(MATRIX_CAPTION) });
+
+const isComparison = (url: URL) => url.pathname === COMPARE_PATH;
+
+for (const search of ["", "?onlyGaps=true"]) {
+  test(`the server leaves the matrix of ${PAGE}${search} to the browser`, async ({
+    page,
+  }) => {
+    const html = await (await page.request.get(`${PAGE}${search}`)).text();
+    expect(html).toContain(MATRIX);
+    expect(html).not.toContain(MATRIX_CAPTION);
+
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (isComparison(url)) reads.push(url.search);
+    });
+    await page.goto(`${PAGE}${search}`);
+    await expect(matrixOf(page)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(reads).toEqual([search]);
+  });
+}
+
+test("a comparison that fails leaves the rest of the page and loads on retry", async ({
+  page,
+}) => {
+  let failing = true;
+  await page.route(isComparison, (route) =>
+    failing
+      ? route.fulfill({ status: 500, json: { statusCode: 500 } })
+      : route.fallback(),
+  );
+  await page.goto(PAGE);
+
+  const card = page.getByRole("region", { name: MATRIX });
+  await expect(
+    card.getByText("The comparison could not be loaded."),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole("region", { name: DISCOVERY }).getByRole("table"),
+  ).toBeVisible();
+
+  failing = false;
+  await card.getByRole("button", { name: "Retry" }).press("Enter");
+
+  await expect(matrixOf(page)).toBeVisible();
+  await expect(card.locator(":focus")).toHaveCount(1);
 });

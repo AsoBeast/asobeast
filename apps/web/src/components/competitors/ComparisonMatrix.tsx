@@ -2,9 +2,13 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useQueryState } from "nuqs";
 import { CollapsibleCard } from "@/components/layout/CollapsibleCard";
+import {
+  failedRead,
+  InlineQueryError,
+} from "@/components/layout/InlineQueryError";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -19,8 +23,18 @@ import { ComparisonBodySkeleton } from "./skeletons";
 const EMPTY_LINK = "text-dense font-medium link-underline";
 
 function ComparisonBody({ id, onlyGaps }: { id: string; onlyGaps: boolean }) {
-  const { data } = useSuspenseQuery(comparisonOptions(id, onlyGaps));
+  const read = useQuery(comparisonOptions(id, onlyGaps));
   const { data: competitors } = useSuspenseQuery(competitorsOptions(id));
+  if (failedRead(read)) {
+    return (
+      <InlineQueryError
+        message="The comparison could not be loaded."
+        read={read}
+      />
+    );
+  }
+  const { data } = read;
+  if (data === undefined) return <ComparisonBodySkeleton />;
   if (data.competitors.length === 0) {
     return (
       <EmptyState
