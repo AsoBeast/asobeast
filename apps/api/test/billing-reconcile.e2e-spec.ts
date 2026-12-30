@@ -220,9 +220,21 @@ describe('Billing reconcile (e2e)', () => {
         metadata: { [WORKSPACE_METADATA_KEY]: WORKSPACE },
       });
       const [item] = subscription.items.data;
-      item.current_period_end = periodEnd;
-      item.price = { ...item.price, id: 'price_TestUltimateMonthly' };
-      harness.fake.subscriptionStore.set('sub_shrinking', subscription);
+      const held: Stripe.Subscription = {
+        ...subscription,
+        items: {
+          ...subscription.items,
+          data: [
+            {
+              ...item,
+              current_period_end: periodEnd,
+              price: { ...item.price, id: 'price_TestUltimateMonthly' },
+            },
+          ],
+        },
+      };
+      harness.fake.subscriptionStore.set(held.id, held);
+      return held;
     };
 
     const scheduleIndie = (
@@ -295,13 +307,12 @@ describe('Billing reconcile (e2e)', () => {
     });
 
     it('ends with a subscription that was cancelled at once', async () => {
-      await hold(
+      const held = await hold(
         { pendingPlan: 'indie', downgradeWarnedAt: warnedAt },
         SCHEDULE,
       );
       scheduleIndie('canceled');
-      const held = harness.fake.subscriptionStore.get('sub_shrinking')!;
-      harness.fake.subscriptionStore.set('sub_shrinking', {
+      harness.fake.subscriptionStore.set(held.id, {
         ...held,
         status: 'canceled',
       });

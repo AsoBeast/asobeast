@@ -800,6 +800,51 @@ describe('BillingReconciler', () => {
       });
     });
 
+    it('keeps the warning a webhook and the hourly sweep recorded meanwhile', async () => {
+      const { reconciler, record, rows } = build({
+        workspaces: [shrinking({ downgradeWarnedAt: null })],
+        subscription: scheduled(),
+        schedule: toIndie(),
+      });
+      record.mockImplementation(() => {
+        Object.assign(rows[0], {
+          pendingPlan: 'indie',
+          downgradeWarnedAt: warnedAt,
+        });
+        return Promise.resolve(new Date('2026-09-01'));
+      });
+
+      await expect(reconciler.reconcileOne('ws_1')).resolves.toMatchObject({
+        corrected: 0,
+      });
+      expect(rows[0]).toMatchObject({
+        pendingPlan: 'indie',
+        downgradeWarnedAt: warnedAt,
+      });
+    });
+
+    it('writes nothing else over a plan that changed meanwhile', async () => {
+      const { reconciler, record, rows } = build({
+        workspaces: [shrinking()],
+        subscription: scheduled(),
+        schedule: toIndie(),
+      });
+      record.mockImplementation(() => {
+        Object.assign(rows[0], { plan: 'indie', subscriptionId: 'sub_new' });
+        return Promise.resolve(new Date('2026-09-01'));
+      });
+
+      await expect(reconciler.reconcileOne('ws_1')).resolves.toMatchObject({
+        corrected: 0,
+      });
+      expect(rows[0]).toMatchObject({
+        plan: 'indie',
+        subscriptionId: 'sub_new',
+        pendingPlan: null,
+        downgradeWarnedAt: warnedAt,
+      });
+    });
+
     it('goes with the plan of a subscription Stripe has forgotten', async () => {
       const { reconciler, rows } = build({
         workspaces: [shrinking({ pendingPlan: 'indie' })],

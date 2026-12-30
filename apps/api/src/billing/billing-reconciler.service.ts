@@ -196,25 +196,48 @@ export class BillingReconciler {
       subscription,
       new Date(),
     );
-    if (matches(workspace, desired) && !rescheduled) return false;
+    const drifted = !matches(workspace, desired);
+    if (!drifted && !rescheduled) return false;
     this.logger.error(
       `workspace ${workspace.id} drifted from Stripe: local ${standing(workspace.plan, workspace.subscriptionStatus, workspace.pendingPlan)}, Stripe ${standing(desired.plan, desired.status, (rescheduled ?? workspace).pendingPlan)}`,
     );
-    await this.project(workspace, desired, rescheduled);
-    return true;
+    if (drifted) await this.project(workspace, desired);
+    const recorded =
+      rescheduled !== null &&
+      (await this.reschedule(workspace, desired.subscriptionId, rescheduled));
+    return drifted || recorded;
+  }
+
+  private async reschedule(
+    workspace: Workspace,
+    subscriptionId: string,
+    change: ScheduledPlanChange,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.workspace.updateMany({
+      where: {
+        id: workspace.id,
+        subscriptionId,
+        pendingPlan: workspace.pendingPlan,
+      },
+      data: change,
+    });
+    if (count === 0) {
+      this.logger.warn(
+        `workspace ${workspace.id} changed while its scheduled plan was being reconciled; leaving it for the next run`,
+      );
+    }
+    return count > 0;
   }
 
   private async project(
     workspace: Workspace,
     desired: SubscriptionState,
-    rescheduled: ScheduledPlanChange | null,
   ): Promise<void> {
     const { count } = await this.prisma.workspace.updateMany({
       where: { id: workspace.id, ...notRefusedTrial(desired.subscriptionId) },
       data: {
         ...projectionOf(desired, workspace, new Date()),
         ...(leavesDunning(workspace, desired.status) && NO_DUNNING),
-        ...rescheduled,
       },
     });
     if (count === 0) {
