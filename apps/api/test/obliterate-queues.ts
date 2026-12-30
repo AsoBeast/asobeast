@@ -82,7 +82,7 @@ interface RedisKeyspace {
   del(...keys: string[]): Promise<number>;
   set(key: string, value: string, mode: 'KEEPTTL'): Promise<unknown>;
   get(key: string): Promise<string | null>;
-  zadd(key: string, score: number, member: string): Promise<unknown>;
+  zadd(key: string, ...scoreMembers: (number | string)[]): Promise<unknown>;
 }
 
 async function keyspace(app: INestApplication): Promise<RedisKeyspace> {
@@ -139,13 +139,14 @@ export async function holdPlaces(
   holder: string,
 ): Promise<void> {
   const client = await keyspace(app);
-  for (let place = 0; place < places; place += 1) {
-    await client.zadd(
-      `asobeast:concurrency:${holder}`,
-      Date.now(),
+  const now = Date.now();
+  await client.zadd(
+    `asobeast:concurrency:${holder}`,
+    ...Array.from({ length: places }, (_, place) => [
+      now,
       `held-${place}`,
-    );
-  }
+    ]).flat(),
+  );
 }
 
 async function clearKeys(
