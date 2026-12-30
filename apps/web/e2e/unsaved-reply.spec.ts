@@ -85,6 +85,81 @@ test("saves the typed reply when the page is loaded again", async ({
   }).toPass();
 });
 
+for (const [reply, saved] of [
+  ["a review without a reply", null],
+  ["a reply that was saved", "Thanks for asking."],
+] as const) {
+  test(`keeps what was typed into ${reply} before the scripts arrived`, async ({
+    page,
+    context,
+  }) => {
+    if (saved !== null) await saveAsTeammate(context, saved);
+    const typed = `${saved ?? ""} ${MINE}`.trim();
+    const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+    await page.goto(UNANSWERED, { waitUntil: "commit" });
+    await expect(field(page)).toHaveValue(saved ?? "");
+    await field(page).press("ControlOrMeta+End");
+    await page.keyboard.type(saved === null ? MINE : ` ${MINE}`);
+    await expect(field(page)).toHaveValue(typed);
+
+    scripts.release();
+
+    await hydrated(field(page));
+    await expect(
+      composer(page).getByText(`${typed.length} / 2000`),
+    ).toBeVisible();
+    await expect(field(page)).toHaveValue(typed);
+    await expect(field(page)).toBeFocused();
+    const [answer] = await Promise.all([savedReply(page), field(page).blur()]);
+    expect(answer.request().postDataJSON()).toMatchObject({ text: typed });
+  });
+}
+
+test("typing goes on where it was when the scripts arrive", async ({
+  page,
+  context,
+}) => {
+  await saveAsTeammate(context, "Thanks for asking.");
+  const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+  await page.goto(UNANSWERED, { waitUntil: "commit" });
+  await field(page).press("ControlOrMeta+Home");
+  await page.keyboard.type("Hello. ");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+
+  scripts.release();
+  await hydrated(field(page));
+  await expect(composer(page).getByText("25 / 2000")).toBeVisible();
+  await page.keyboard.type(" Jo");
+
+  await expect(field(page)).toHaveValue("Hello Jo. Thanks for asking.");
+});
+
+test("a discarded reply stays gone when the list is sorted", async ({
+  page,
+}) => {
+  await page.goto(UNANSWERED);
+  const saved = savedReply(page);
+  await (await hydrated(field(page))).pressSequentially(MINE);
+  await field(page).blur();
+  await saved;
+  await composer(page).getByRole("button", { name: "Discard" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Discard" })
+    .click();
+  await expect(field(page)).toHaveValue("");
+  const sorted = await holdRequest(page, /\/reviews\?.*sort=lowest/, "GET");
+
+  await page.getByRole("combobox", { name: "Sort reviews" }).click();
+  await page.getByRole("option", { name: "Lowest first" }).click();
+  await expect(composer(page)).toBeHidden();
+  sorted.release();
+
+  await expect(composer(page)).toBeVisible();
+  await expect(field(page)).toHaveValue("");
+});
+
 test("a reload sends the newest text beside a save that is still running", async ({
   page,
 }) => {
@@ -221,6 +296,33 @@ test("asks before it saves over a teammate's draft", async ({
   await field(page).blur();
   expect((await again).request().postDataJSON()).toMatchObject({
     shownText: MINE,
+  });
+});
+
+test("typing early after browser Back goes on from a teammate's newer draft", async ({
+  page,
+  context,
+}) => {
+  await page.goto(UNANSWERED);
+  await (await hydrated(field(page))).fill(MINE);
+  const mine = savedReply(page);
+  await field(page).blur();
+  await mine;
+  await page.goto(`/apps/${APP_TYPING_ID}/changes`);
+  await saveAsTeammate(context, THEIRS);
+  const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+  await page.goBack({ waitUntil: "commit" });
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.type(" Soon.");
+  await expect(field(page)).toHaveValue(`${THEIRS} Soon.`);
+
+  scripts.release();
+  await hydrated(field(page));
+  const [answer] = await Promise.all([savedReply(page), field(page).blur()]);
+
+  expect(answer.request().postDataJSON()).toEqual({
+    text: `${THEIRS} Soon.`,
+    shownText: THEIRS,
   });
 });
 

@@ -141,7 +141,7 @@ function ReplyTextField({
   const counterId = useId();
   const unfilledId = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <form autoComplete="off" className="flex flex-col gap-1">
       <Textarea
         ref={textRef}
         autoFocus
@@ -169,7 +169,7 @@ function ReplyTextField({
         drafting={drafting}
         discardable={discardable}
       />
-    </div>
+    </form>
   );
 }
 
