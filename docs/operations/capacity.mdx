@@ -140,7 +140,7 @@ Nothing was OOM killed at any scale, and the largest workload leaves almost no h
 
 Redis runs with `maxmemory 192mb` and `maxmemory-policy noeviction`, well under its container ceiling.
 
-BullMQ job state is not a cache. Under an eviction policy Redis would silently discard queued work to make room, and the run would simply not happen with nothing to show for it. Under `noeviction` a write past the ceiling fails with `OOM command not allowed when used memory > 'maxmemory'`, the API answers `500` on the affected request, and previously queued state stays readable. Loud and recoverable beats quiet and lost.
+BullMQ job state is not a cache. Under an eviction policy Redis would silently discard queued work to make room, and the run would simply not happen with nothing to show for it. Under `noeviction` a write past the ceiling fails with `OOM command not allowed when used memory > 'maxmemory'` and previously queued state stays readable. The API keeps serving what does not need Redis and answers `503` with `Retry-After` on the rest, as [When Redis is unreachable](/api-reference/rate-limits#when-redis-is-unreachable) lists. Loud and recoverable beats quiet and lost.
 
 Redis checks that ceiling before a transaction starts and not inside one, so one very large transaction could pass it and reach the container's limit. The daily run therefore queues its jobs in batches of 500, each a transaction of its own. That is why Redis refuses writes before the kernel gets involved, however many jobs the day has.
 
@@ -179,8 +179,8 @@ A reading that cannot be taken is left out of the scrape instead of being report
 | A container restarts on its own with no error in its log | The kernel stopped it at its memory ceiling | `docker inspect <container>` and read `State.OOMKilled` |
 | The API restarts and its log ends with `Reached heap limit` | JavaScript used all of `API_HEAP_MB` | See [Sizing the API](#sizing-the-api) |
 | Errors say `the database system is in recovery mode` | The kernel killed a PostgreSQL process at the ceiling. The container stays up, so read its log for `terminated by signal 9` | Raise `POSTGRES_MEMORY_LIMIT`, see [Sizing PostgreSQL](#sizing-postgresql) |
-| Jobs fail with `OOM command not allowed`, or the API logs `redis is full` every 30 seconds | Redis reached `maxmemory` | Check for a retention gap leaving completed jobs behind, then raise the ceiling if the working set is genuinely larger |
-| Redis restarts at the time of the daily run with no error in its log | Redis reached its container's memory limit and the kernel stopped it. Docker can show `OOMKilled: false` after the restart | Upgrade to 2.3.1 or later, or raise the memory limit of the `redis` service |
+| Jobs fail with `OOM command not allowed`, or the API logs `redis refuses writes with OOM` every 30 seconds | Redis reached `maxmemory` | Check for a retention gap leaving completed jobs behind, then raise the ceiling if the working set is genuinely larger |
+| Redis restarts at the time of the daily run with no error in its log | Redis reached its container's memory limit and the kernel stopped it. Docker can show `OOMKilled: false` after the restart | Upgrade to 2.4.0 or later, or raise the memory limit of the `redis` service |
 | Pages that were fast turn slow after the host restarted without stopping Docker | PostgreSQL recovered from an unclean stop, which resets the activity counters autovacuum decides from, so growing tables can go unanalyzed for days | On PostgreSQL 17 or newer, wait ten minutes, because the API looks for such tables and analyzes them. On an older server, run `docker compose exec postgres psql -U asobeast -d asobeast -c "ANALYZE;"`. Stop the stack with `docker compose stop` before a host restart |
 | The API answers but the queue never drains | Not a memory limit. See [Troubleshooting](/operations/troubleshooting) |  |
 

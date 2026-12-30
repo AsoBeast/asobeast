@@ -10,7 +10,7 @@ Limits exist to protect two different things. Request rate protects the API and 
 
 ## Limits are per workspace
 
-Every limit counts against the workspace, never against the token or the client address. Minting a second token buys no extra capacity, and several people behind one office address do not share a bucket.
+Every limit counts against the workspace, never against the token or the client address. Minting a second token buys no extra capacity, and several people behind one office address do not share a bucket. The one exception is a signed in person who [stops a token, pays or signs out](#what-each-plan-allows).
 
 Counters live in Redis, so every API instance sees the same window.
 
@@ -88,7 +88,19 @@ A chart category is one store, storefront, category and device, and its free, pa
 
 A request over the parallel limit waits up to 4 seconds for one of the others to finish, and is refused with a `429` only when none does. It counts against the per minute and per day budgets either way. A request that ends, or whose client disconnects, gives its place back at once. The per minute and per day budgets never wait: a request over one of them is refused straight away.
 
-A workspace that has used its requests of the day can still reach billing, and its people can still sign out. For a signed in browser session, `GET /auth/me`, `GET /auth/plan`, `GET /billing/catalog`, `POST /billing/checkout`, `POST /billing/portal`, `POST /billing/reconcile` and `POST /auth/logout` neither count towards the daily allowance nor are refused by it, so the owner can always pay for a higher limit and nobody stays signed in on a shared computer until 00:00 UTC. Their `RateLimit` headers therefore describe the minute. The per minute and parallel limits still apply to them, and a request with an API token counts towards the day on these endpoints as on every other. A request the day refuses gives its place in the minute back, so a script that keeps sending does not hold the owner out.
+A workspace that has used up its limits can still reach billing, stop an API token and sign out. On these endpoints a signed in browser session does not count towards the limits of the workspace and is not refused by them:
+
+| What stays open | Endpoints |
+| --- | --- |
+| Paying for a higher limit | `GET /auth/me`, `GET /auth/plan`, `GET /billing/catalog`, `POST /billing/checkout`, `POST /billing/portal`, `POST /billing/reconcile` |
+| [Stopping an API token](/security/api-tokens#revoke-a-token) | `GET /auth/tokens`, `DELETE /auth/tokens/{id}`, `POST /auth/password`, `GET /workspace/team`, `DELETE /workspace/members/{id}` |
+| Signing out | `POST /auth/logout` |
+
+So a busy script or a leaked token never keeps the owner from paying for a higher limit or anyone from stopping that token, and nobody stays signed in on a shared computer until a limit reopens.
+
+Each signed in person has a separate allowance for these endpoints instead: the read and write requests per minute and the requests in parallel of the plan, with no daily limit. All browser sessions of one person share it, and one person never uses up the allowance of another. The `RateLimit` headers of these endpoints describe it. Four of these endpoints also have a limit of their own, shared by the workspace: 10 calls a minute to change a password, start a checkout or open the billing portal, and 10 an hour to reconcile billing.
+
+An API token gains nothing. Its requests count towards every limit of the workspace on these endpoints as on every other, and the ones that [need a signed in session](/security/api-tokens#what-a-token-cannot-do) refuse it with `403`. Creating a token and inviting a member wait for the workspace's limits like everything else. A request the day refuses gives its place in the minute back, so a script that keeps sending after the day is spent does not use up the minute as well.
 
 A trialing workspace runs at the limits of the plan it chose, and reports that plan, with the AI allowance at 25 calls until the first charge. A workspace whose plan has lapsed keeps the same read allowance, because its data stays readable and exportable while its capacity does not.
 
@@ -185,7 +197,7 @@ The four endpoints that call OpenAI (`POST /actions/{id}/explain`, `POST /apps/{
 
 ## When Redis is unreachable
 
-Counters live in Redis, and a counter that cannot be read must never make the rest of the API wait for it. A command to Redis is given half a second. After that the request is decided by what the counter was protecting.
+Counters live in Redis, and a counter that cannot be read must never make the rest of the API wait for it. A command to Redis is given half a second. After that the request is decided by what the counter was protecting. The same holds for a Redis that answers but takes no writes, because it is [full](/operations/capacity#why-redis-refuses-instead-of-evicting), read only or cannot save to its disk.
 
 | Counter | While Redis cannot be reached |
 | --- | --- |
@@ -193,9 +205,9 @@ Counters live in Redis, and a counter that cannot be read must never make the re
 | Rejected credential count per address | The credential is checked and not counted |
 | Sign in, register, confirm, recovery and the other authentication endpoints | Answered `503` with `Retry-After`, because an attempt that cannot be counted could be a password guess |
 | Refresh, finding localizations, run daily, score, keyword suggestions, deep search, importing an app, adding a competitor and capturing a top chart | Answered `503` with `Retry-After`, because the allowance they spend is counted in Redis |
-| Every request that queues work: importing an app, refresh, finding localizations, run daily, score, deep search, adding or importing keywords, saving a keyword field, seeding a market, adding a competitor, an AI audit run, an action run and a report flush | Answered `503` with `Retry-After`, because the queue needs Redis too |
+| Every request that queues work: importing an app, refresh, finding localizations, run daily, score, deep search, adding, importing or resuming keywords, saving a keyword field, seeding a market, adding a competitor, an AI audit run, an action run and a report flush | Answered `503` with `Retry-After`, because the queue needs Redis too |
 
-Everything that only reads PostgreSQL keeps working, so a signed in browser session keeps its dashboards and exports through a Redis restart. A client that gets the `503` should wait the seconds in `Retry-After`. The first attempt after Redis returns succeeds within a couple of seconds, with no restart of the API. The API log names the outage in one JSON warning every thirty seconds, for the request path and the queues together, and prints no stack trace for each reconnect attempt. Queued work waits and resumes on its own once Redis is back. The same holds for an API that starts while Redis is already down: it serves requests at once, registers its scheduled jobs when Redis returns, and stops promptly on a shutdown signal either way, within a few seconds, cutting any request still waiting on Redis (see [What a restart does to a job in flight](/operations/upgrades#what-a-restart-does-to-a-job-in-flight)).
+Everything that only reads PostgreSQL keeps working, so a signed in browser session keeps its dashboards and exports through a Redis restart. A client that gets the `503` should wait the seconds in `Retry-After`. The first attempt after Redis returns succeeds within a couple of seconds, with no restart of the API. The API log names the outage in one JSON line every thirty seconds, for the request path and the queues together, and prints no stack trace for each reconnect attempt. Queued work waits and resumes on its own once Redis is back. The same holds for an API that starts while Redis is already down: it serves requests at once, registers its scheduled jobs when Redis returns, and stops promptly on a shutdown signal either way, within a few seconds, cutting any request still waiting on Redis (see [What a restart does to a job in flight](/operations/upgrades#what-a-restart-does-to-a-job-in-flight)).
 
 A self-hosted instance has no plan limits, so the first row and the row about allowances do not apply to it. The other three rows apply to every instance.
 

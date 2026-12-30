@@ -202,18 +202,22 @@ test("the panels read in the order they stack on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(REVIEWS);
 
-  const tops = await Promise.all(
-    [
-      page.getByRole("group", { name: "Ratings figures" }),
-      page.getByRole("tablist", { name: "Reply status" }),
-      page.getByRole("region", { name: "Ratings distribution" }),
-      page.getByRole("region", { name: "Rating by version" }),
-      page.getByRole("region", { name: "What people mention" }),
-    ].map((panel) =>
-      panel.evaluate((node) => node.getBoundingClientRect().top),
-    ),
-  );
-  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  const panels = [
+    page.getByRole("group", { name: "Ratings figures" }),
+    page.getByRole("tablist", { name: "Reply status" }),
+    page.getByRole("region", { name: "Ratings distribution" }),
+    page.getByRole("region", { name: "Rating by version" }),
+    page.getByRole("region", { name: "What people mention" }),
+  ];
+
+  await expect(async () => {
+    const tops = await Promise.all(
+      panels.map((panel) =>
+        panel.evaluate((node) => node.getBoundingClientRect().top),
+      ),
+    );
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  }).toPass();
 });
 
 test("a play app with five reply states fits a 320px phone", async ({

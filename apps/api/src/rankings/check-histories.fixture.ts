@@ -20,7 +20,7 @@ interface AskedHistories {
   to?: string;
 }
 
-const askedOf = (sent: readonly unknown[]): AskedHistories => {
+export const askedOf = (sent: readonly unknown[]): AskedHistories => {
   const [appId, keywordIds, from, to] = sentSql(sent).values;
   return { appId, keywordIds, from, to } as AskedHistories;
 };

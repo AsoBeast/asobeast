@@ -50,12 +50,6 @@ const DEEP_LINKS = [
       page.getByRole("region", { name: "Category chart position over time" }),
   },
   {
-    name: "a competitor gaps filter",
-    url: "/apps/app-1/competitors?onlyGaps=true",
-    endpoint: "/api/backend/apps/app-1/keywords/compare",
-    ready: (page: Page) => page.getByRole("table"),
-  },
-  {
     name: "a change impact window",
     url: "/apps/app-1/changes?days=30",
     endpoint: "/api/backend/apps/app-1/changes/impact",

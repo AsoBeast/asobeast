@@ -55,16 +55,21 @@ export type RateRelease = () => Promise<void>;
 
 export interface RateScope {
   workspaceId: string;
+  personId?: string;
   plan: PlanName;
   limits: PlanLimits;
 }
 
 const PARALLEL_SLOT = 'a parallel request slot';
 
+function holderOf({ workspaceId, personId }: RateScope): string {
+  return personId ? `person:${personId}` : workspaceId;
+}
+
 function keyOf(scope: RateScope, rule: RateRule, now: Date): string {
   return windowKey(
     'rate',
-    scope.workspaceId,
+    holderOf(scope),
     `${rule.budget}:${rule.window}`,
     rule.windowSeconds,
     now,
@@ -177,7 +182,7 @@ export class RequestRateLimiter {
     const limit = scope.limits.apiConcurrentRequests;
     if (limit === null) return null;
 
-    const key = `asobeast:concurrency:${scope.workspaceId}`;
+    const key = `asobeast:concurrency:${holderOf(scope)}`;
     const member = randomUUID();
     const deadline = Date.now() + SLOT_WAIT_MS;
 

@@ -26,6 +26,12 @@ const metered: RateScope = {
   limits: PLAN_LIMITS.indie,
 };
 
+const personal: RateScope = {
+  ...metered,
+  personId: 'user_ada',
+  limits: { ...PLAN_LIMITS.indie, apiRequestsPerDay: null },
+};
+
 const selfHosted: RateScope = {
   workspaceId: 'ws_default',
   plan: 'free',
@@ -130,7 +136,7 @@ describe('RequestRateLimiter', () => {
     ['is out of reach', new Error('connection is closed')],
     [
       'answers with an error',
-      new RedisReplyError('MISCONF Redis cannot save to disk'),
+      new RedisReplyError('WRONGTYPE Operation against a key'),
     ],
   ])(
     'refuses by the day when Redis %s as the minute is given back',
@@ -196,6 +202,20 @@ describe('RequestRateLimiter', () => {
     expect(new Set(incrby.mock.calls.map(([key]) => key)).size).toBe(4);
   });
 
+  it('counts a person apart from the workspace and from everyone else', async () => {
+    await limiter.consume(metered, 'write', NOW);
+    await limiter.consume(personal, 'write', NOW);
+    await limiter.consume({ ...personal, personId: 'user_bob' }, 'write', NOW);
+
+    expect(
+      keysOf(':write:minute:').map((key) => key.replace(/:\d+$/, '')),
+    ).toEqual([
+      'asobeast:rate:ws_acme:write:minute',
+      'asobeast:rate:person:user_ada:write:minute',
+      'asobeast:rate:person:user_bob:write:minute',
+    ]);
+  });
+
   describe('parallel slots', () => {
     beforeEach(() => {
       jest.useFakeTimers({ now: NOW });
@@ -221,6 +241,15 @@ describe('RequestRateLimiter', () => {
       );
       await release?.();
       expect(zrem).toHaveBeenCalled();
+    });
+
+    it('takes and gives back a slot of the person', async () => {
+      const release = await limiter.acquire(personal, HERE);
+      await release?.();
+
+      const key = 'asobeast:concurrency:person:user_ada';
+      expect(evaluate.mock.calls[0][2]).toBe(key);
+      expect(zrem).toHaveBeenCalledWith(key, expect.any(String));
     });
 
     it('waits for a slot to free up instead of refusing', async () => {
@@ -389,7 +418,36 @@ describe('RequestRateLimiter', () => {
 });
 
 describe('RequestRateLimiter while redis refuses writes', () => {
-  const refusal = new RedisReplyError('MISCONF Redis cannot save to disk');
+  const refused = () =>
+    jest.fn().mockRejectedValue(new RedisReplyError('OOM command not allowed'));
+  const limiter = new RequestRateLimiter(
+    new FailFastRedis({
+      incrby: refused(),
+      eval: refused(),
+      zrem: refused(),
+    } as unknown as Redis),
+  );
+
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('serves a request without counting it', async () => {
+    await expect(limiter.consume(metered, 'read', NOW)).resolves.toEqual([]);
+    await expect(limiter.consumeMcp(metered, 1, NOW)).resolves.toBeUndefined();
+  });
+
+  it('admits a request without a parallel slot', async () => {
+    await expect(limiter.acquire(metered, HERE)).resolves.toBeNull();
+  });
+});
+
+describe('RequestRateLimiter while redis answers with an error', () => {
+  const refusal = new RedisReplyError('WRONGTYPE Operation against a key');
   const evaluate = jest.fn();
   const limiter = new RequestRateLimiter(
     new FailFastRedis({

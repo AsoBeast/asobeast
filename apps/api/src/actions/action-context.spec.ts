@@ -13,6 +13,7 @@ import { DEFAULT_WORKSPACE_ID } from '../common/tenancy/default-workspace';
 import { ActionFunnelReader } from './action-funnel';
 import { PrismaService } from '../prisma/prisma.service';
 import { sentSql } from '../prisma/sent-sql.fixture';
+import { askedOf, historyRowsOf } from '../rankings/check-histories.fixture';
 import { KeywordsService } from '../keywords/keywords.service';
 import {
   ActionsMetadataAudit,
@@ -238,6 +239,18 @@ const snapshotDayReads = (prisma: ReturnType<typeof buildPrisma>) =>
     .filter(readsSnapshotDays)
     .map((call) => sentSql(call).values);
 
+const isHistoryRead = (call: unknown[]): boolean =>
+  sentSql(call).sql.includes('FROM "KeywordRanking"');
+
+const answerOf = (data: PrismaStubData, call: unknown[]): unknown[] => {
+  if (readsSnapshotDays(call)) return data.serpDays ?? [];
+  if (!isHistoryRead(call)) return [];
+  return historyRowsOf(data.rankings ?? [], call);
+};
+
+const historyReads = (prisma: ReturnType<typeof buildPrisma>) =>
+  prisma.$queryRaw.mock.calls.filter(isHistoryRead).map(askedOf);
+
 const buildPrisma = (data: PrismaStubData = {}) => ({
   app: { findMany: jest.fn(() => Promise.resolve(data.apps ?? [APP])) },
   keywordRanking: {
@@ -264,7 +277,7 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
   },
   serpEntry: { findMany: jest.fn(() => Promise.resolve([])) },
   $queryRaw: jest.fn((...call: unknown[]) =>
-    Promise.resolve(readsSnapshotDays(call) ? (data.serpDays ?? []) : []),
+    Promise.resolve(answerOf(data, call)),
   ),
   actionItem: {
     findMany: jest.fn((args: { where: HeldWhere }) =>
@@ -580,19 +593,14 @@ describe('ActionContextLoader', () => {
       keyword('kw_de', 'de'),
     ]).load(budget, NOW);
 
-    expect(prisma.keywordRanking.findMany).toHaveBeenCalledTimes(2);
-    expect(prisma.keywordRanking.findMany.mock.calls[1]).toEqual([
-      expect.objectContaining({
-        where: {
-          appId: { in: ['comp_1'] },
-          keywordId: { in: ['kw_top'] },
-          date: {
-            gte: new Date(
-              NOW.getTime() - COMPETITOR_RANKING_WINDOW_DAYS * DAY_MS,
-            ),
-          },
-        },
-      }),
+    expect(historyReads(prisma)).toEqual([
+      {
+        appId: 'comp_1',
+        keywordIds: ['kw_top'],
+        from: new Date(NOW.getTime() - COMPETITOR_RANKING_WINDOW_DAYS * DAY_MS)
+          .toISOString()
+          .slice(0, 10),
+      },
     ]);
   });
 
@@ -626,19 +634,9 @@ describe('ActionContextLoader', () => {
       keyword('kw_2', 'us'),
     ]).load(budget, NOW);
 
-    expect(
-      prisma.keywordRanking.findMany.mock.calls
-        .slice(1)
-        .map(([args]) => (args as { where: object }).where),
-    ).toEqual([
-      expect.objectContaining({
-        appId: { in: ['comp_1'] },
-        keywordId: { in: ['kw_1'] },
-      }),
-      expect.objectContaining({
-        appId: { in: ['comp_2'] },
-        keywordId: { in: ['kw_2'] },
-      }),
+    expect(historyReads(prisma)).toEqual([
+      expect.objectContaining({ appId: 'comp_1', keywordIds: ['kw_1'] }),
+      expect.objectContaining({ appId: 'comp_2', keywordIds: ['kw_2'] }),
     ]);
   });
 

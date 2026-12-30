@@ -7,7 +7,11 @@ import type { Env } from '../../config/env';
 import { AbuseMonitor } from '../abuse/abuse-monitor.service';
 import type { AccountUser, AuthenticatedRequest } from '../auth.types';
 import { planScopeOf } from '../plan-limits';
-import { rateClassOf, skipsDayBudget, skipsRateLimit } from './rate-class';
+import {
+  rateClassOf,
+  skipsRateLimit,
+  skipsWorkspaceBudget,
+} from './rate-class';
 import { applyRateHeaders, headersForUsage } from './rate-headers';
 import { RateLimitExceededError } from './rate-limit.errors';
 import {
@@ -34,9 +38,10 @@ export class RateLimitGuard implements CanActivate {
 
     const res = http.getResponse<Response>();
     const settled = settledSignal(res);
-    const skipsDay =
-      req.credential === 'session' && skipsDayBudget(this.reflector, context);
-    const scope = this.scopeOf(req.user, skipsDay);
+    const perPerson =
+      req.credential === 'session' &&
+      skipsWorkspaceBudget(this.reflector, context);
+    const scope = this.scopeOf(req.user, perPerson);
     const rateClass = rateClassOf(this.reflector, context, req.method);
 
     try {
@@ -67,13 +72,16 @@ export class RateLimitGuard implements CanActivate {
     return true;
   }
 
-  private scopeOf(user: AccountUser, skipsDay: boolean): RateScope {
+  private scopeOf(user: AccountUser, perPerson: boolean): RateScope {
     const metered = this.config.get('BILLING_ENABLED', { infer: true });
     const { plan, limits } = planScopeOf(metered, user.workspace, new Date());
+    const { workspaceId } = user;
+    if (!perPerson) return { workspaceId, plan, limits };
     return {
-      workspaceId: user.workspaceId,
+      workspaceId,
+      personId: user.id,
       plan,
-      limits: skipsDay ? { ...limits, apiRequestsPerDay: null } : limits,
+      limits: { ...limits, apiRequestsPerDay: null },
     };
   }
 }

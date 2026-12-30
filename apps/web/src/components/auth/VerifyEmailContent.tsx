@@ -6,7 +6,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { InlineQueryError } from "@/components/layout/InlineQueryError";
 import { Button } from "@/components/ui/button";
-import { ApiError, resendVerification, verifyEmail } from "@/lib/api";
+import {
+  ApiError,
+  isUnauthorized,
+  resendVerification,
+  verifyEmail,
+} from "@/lib/api";
 import { entryDestination } from "@/lib/auth-routes";
 import { authMeOptions } from "@/lib/queries";
 import { resendRefusal } from "@/lib/resend-refusal";
@@ -42,9 +47,6 @@ function NewLinkButton() {
   );
 }
 
-const isSignedOut = (error: Error): boolean =>
-  error instanceof ApiError && error.envelope.statusCode === 401;
-
 function AfterRefusal() {
   const { authenticated, isLoading } = useAuth();
   const viewer = useQuery({
@@ -54,7 +56,7 @@ function AfterRefusal() {
   });
 
   if (isLoading || (authenticated && !viewer.isFetchedAfterMount)) return null;
-  if (viewer.isError && !isSignedOut(viewer.error)) {
+  if (viewer.isError && !isUnauthorized(viewer.error)) {
     return (
       <InlineQueryError message="Could not check your account." read={viewer} />
     );

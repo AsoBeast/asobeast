@@ -52,7 +52,7 @@ This file holds what applies everywhere. The detailed rules live in `.claude/rul
 6. A position is 1 based; `null` means checked and not found, and the row is stored anyway; a stored `resultCount` of 0 alone says the store listed no apps, and only a confirming second search writes it.
 7. Tenancy is enforced by row level security: service code never puts `workspaceId` in a `where`, and cross tenant work goes through `CrossTenantAccess`.
 8. Scrapers break: a parse failure fails the job, never request handling; a route that waits on a store uses `StoreDeadlineInterceptor`.
-9. Authentication is mandatory, self registration never joins a workspace that holds data, credential and team routes are `@SessionOnly()`, and a mailbox gets one Stripe trial ever.
+9. Authentication is mandatory, self registration never joins a workspace that holds data, credential, team, checkout and billing portal routes are `@SessionOnly()`, and a mailbox gets one Stripe trial ever.
 10. Both MCP surfaces need a token; read tools are `GET`; write tools live only in `MCP_WRITE_TOOLS` and list only for a write scoped token.
 11. The admin surfaces carry their own gate and answer `404`; the platform operator is `isPlatformOperator`, never `role === 'owner'`.
 12. The Action Center is deterministic; a fingerprint excludes every volatile magnitude, and AI only summarizes an existing action.

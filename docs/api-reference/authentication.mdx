@@ -41,7 +41,7 @@ health = response.json()
 | Session cookie | The dashboard in a browser | Signing in. The proxy forwards it for you |
 | Personal API token | Scripts, the MCP server, continuous integration | The API tokens card in Integrations |
 
-Both carry the same entitlement checks. A token can be narrower than a session: it carries a scope and an optional expiry, and a read only token is refused with `403` the moment it tries to change anything. Give each consumer its own token and revoke individually. A token cannot create or revoke tokens, change the password, schedule workspace deletion or manage the team; those routes need a session. See [Personal API tokens](/security/api-tokens).
+Both carry the same entitlement checks. A token can be narrower than a session: it carries a scope and an optional expiry, and a read only token is refused with `403` the moment it tries to change anything. Give each consumer its own token and revoke individually. A token cannot create or revoke tokens, change the password, schedule workspace deletion, manage the team or open billing; those routes need a session. [What a token cannot do](/security/api-tokens#what-a-token-cannot-do) lists every one.
 
 ## Scope and expiry
 

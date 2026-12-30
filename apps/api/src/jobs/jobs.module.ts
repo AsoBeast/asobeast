@@ -62,6 +62,7 @@ import { DailyRunner } from './daily-runner';
 import { PreLedgerRun } from './pre-ledger-run';
 import { PipelineSchedules } from './pipeline-schedules';
 import { PipelineWorker } from './pipeline.worker';
+import { ScheduledActionRun } from './scheduled-action-run';
 import { WorkspaceActionRun } from './workspace-action-run';
 import { QueueErrorReporter } from './queue-error-reporter';
 import { RetentionService } from './retention.service';
@@ -167,6 +168,7 @@ const bullBoardModules: DynamicModule[] =
     AlertsWorker,
     PipelineSchedules,
     WorkspaceActionRun,
+    ScheduledActionRun,
     CollectedWorkspaceReports,
     DailyRunLedger,
     DailyFlow,

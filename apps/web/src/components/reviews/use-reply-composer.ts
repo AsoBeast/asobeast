@@ -15,6 +15,7 @@ import {
   keepUnsavedReply,
   pendingReplySave,
 } from "@/lib/unsaved-replies";
+import { useEarlyText } from "@/lib/use-early-text";
 import { measureReply } from "./reply-text";
 import { consoleLabel } from "./store-console";
 import { composerActions } from "./store-reply-access";
@@ -69,6 +70,7 @@ export function useReplyComposer({
   const busy = pending || draft.drafting;
   const markOnce = useSharedFlight(mark);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  useEarlyText(textRef, setText);
   const measure = measureReply(text, store);
   const { trimmed, over } = measure;
   const marked = Boolean(review.reply?.repliedAt);

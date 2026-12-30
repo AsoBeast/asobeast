@@ -48,7 +48,7 @@ import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
-import { SkipDayBudget } from './rate-limit/rate-class';
+import { SkipWorkspaceBudget } from './rate-limit/rate-class';
 import { RetryAfterThrottlerGuard } from './rate-limit/retry-after-throttler.guard';
 import { visitorAddressOf } from './rate-limit/visitor-address';
 import { SignupGate } from './signup-gate';
@@ -107,7 +107,7 @@ export class AuthController {
 
   @Post('logout')
   @AllowUnentitled()
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   @HttpCode(204)
   @ApiOperation({ summary: 'Log out' })
   async logout(
@@ -120,7 +120,7 @@ export class AuthController {
 
   @Get('me')
   @AllowUnentitled()
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   @ApiOperation({ summary: 'Current authenticated user' })
   async me(
     @CurrentUser() user: AccountUser,
@@ -133,7 +133,7 @@ export class AuthController {
 
   @Get('plan')
   @AllowUnentitled()
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   @ApiOperation({ summary: 'Workspace plan, limits and usage against them' })
   async plan(@CurrentUser() user: AccountUser): Promise<AccountPlan> {
     return this.accountPlan.describe(
@@ -181,6 +181,7 @@ export class AuthController {
 
   @Post('password')
   @AllowUnentitled()
+  @SkipWorkspaceBudget()
   @SessionOnly()
   @HttpCode(200)
   @UseGuards(RetryAfterThrottlerGuard)
@@ -239,6 +240,7 @@ export class AuthController {
   }
 
   @Get('tokens')
+  @SkipWorkspaceBudget()
   @ApiOperation({ summary: 'List personal api tokens' })
   listTokens(@CurrentUser() user: User): Promise<ApiTokenItem[]> {
     return this.auth.listTokens(user);
@@ -258,6 +260,7 @@ export class AuthController {
 
   @Delete('tokens/:id')
   @AllowUnentitled()
+  @SkipWorkspaceBudget()
   @SessionOnly()
   @HttpCode(204)
   @ApiOperation({ summary: 'Revoke a personal api token' })

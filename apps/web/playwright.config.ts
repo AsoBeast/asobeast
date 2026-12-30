@@ -1,4 +1,12 @@
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { shiftNodeClock, startRunAtNoon } from "./e2e/run-clock.mts";
+
+if (process.env.CI) startRunAtNoon();
+shiftNodeClock();
+
+const ON_RUN_CLOCK = `--import=${pathToFileURL(join(__dirname, "e2e", "shift-node-clock.mts")).href}`;
 
 const BASELINE = process.env.CAPTURE_BASELINE ? [] : ["**/baseline.spec.ts"];
 const WEBKIT_SPECS = [
@@ -11,6 +19,7 @@ const ANY_ENGINE_SPECS = [
   "**/keyword-tag-picker.spec.ts",
   "**/report-print.spec.ts",
   "**/section-links.spec.ts",
+  "**/unsaved-reply.spec.ts",
 ];
 const ACTION_STATE_SPECS = [
   "actions",
@@ -52,7 +61,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "node e2e/mock-api.mts",
+      command: `node ${ON_RUN_CLOCK} e2e/mock-api.mts`,
       port: 4100,
       reuseExistingServer: !process.env.CI,
     },
@@ -63,6 +72,8 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       env: {
         HOSTNAME: "0.0.0.0",
+        NODE_OPTIONS:
+          `${process.env.NODE_OPTIONS ?? ""} ${ON_RUN_CLOCK}`.trim(),
         API_INTERNAL_URL: "http://localhost:4100",
         API_PROXY_TIMEOUT_MS: "2000",
         SENTRY_DSN: "",

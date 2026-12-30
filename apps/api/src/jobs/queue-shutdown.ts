@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 import type { RedisClient, Worker } from 'bullmq';
+import { ReplyError } from 'ioredis';
 import { FailFastRedis } from '../redis/fail-fast-redis';
 import { MAX_RECONNECT_DELAY_MS } from '../redis/reconnect-delay';
 import {
@@ -17,6 +18,10 @@ export const RECONNECT_GRACE_MS = 2 * MAX_RECONNECT_DELAY_MS;
 
 const elapse = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const acceptErrorReply = (error: unknown): void => {
+  if (!(error instanceof ReplyError)) throw error;
+};
 
 const SETTLED_STATUSES = new Set(['ready', 'wait', 'end']);
 
@@ -115,11 +120,9 @@ export class QueueShutdown implements OnModuleDestroy {
   }
 
   private pinged(): Promise<boolean> {
-    return this.redis
-      .runOpen(async (client) => {
-        await client.ping();
-        return true;
-      }, false)
-      .catch(() => true);
+    return this.redis.runOpen(async (client) => {
+      await client.ping().catch(acceptErrorReply);
+      return true;
+    }, false);
   }
 }

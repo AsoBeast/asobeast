@@ -208,6 +208,21 @@ describe('Account export credential state (e2e)', () => {
     );
   });
 
+  it('exports the time zone a member chose, not the one their browser reported', async () => {
+    await prisma.user.update({
+      where: { email: 'member@example.com' },
+      data: { timeZone: 'Europe/Warsaw', detectedTimeZone: 'Asia/Tokyo' },
+    });
+
+    const { text, lines } = await exportAs({ bearer: memberReadToken });
+
+    expect(
+      lines.find((line) => line.row?.email === 'member@example.com')?.row,
+    ).toMatchObject({ timeZone: 'Europe/Warsaw' });
+    expect(text).not.toContain('detectedTimeZone');
+    expect(text).not.toContain('Asia/Tokyo');
+  });
+
   it('keeps leaving out the secrets it always dropped', async () => {
     const { text } = await exportAs({ cookie: ownerCookie });
 
