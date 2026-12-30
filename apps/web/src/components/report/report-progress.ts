@@ -51,17 +51,23 @@ function readerBeside(client: QueryClient): QueryClient {
   return reader;
 }
 
+const running = (client: QueryClient, queryKey: QueryKey) =>
+  client.getQueryCache().find({ queryKey })?.promise;
+
 export const figureOf = <T, K extends QueryKey>(
   options: FetchQueryOptions<T, Error, T, K>,
 ): Figure<T> => ({
   queryKey: options.queryKey,
-  read: (client) =>
-    readerBeside(client).fetchQuery({
+  read: async (client) => {
+    const reader = readerBeside(client);
+    await Promise.allSettled([running(reader, options.queryKey)]);
+    return reader.fetchQuery({
       ...options,
       networkMode: "always",
       staleTime: 0,
       gcTime: 0,
-    }),
+    });
+  },
 });
 
 export function firstRunMoved(
@@ -143,28 +149,35 @@ const outOfDate = (client: QueryClient, figures: readonly Figure[]): boolean =>
     );
   });
 
-async function readTogether(
-  client: QueryClient,
-  figures: readonly Figure[],
-): Promise<(readonly [QueryKey, unknown])[]> {
+async function readTogether(client: QueryClient, figures: readonly Figure[]) {
   await Promise.allSettled(
-    [client, readerBeside(client)].flatMap((source) =>
-      figures.map(
-        ({ queryKey }) => source.getQueryCache().find({ queryKey })?.promise,
-      ),
-    ),
+    figures.map(({ queryKey }) => running(client, queryKey)),
   );
   const answers = await Promise.allSettled(
     figures
       .filter(({ queryKey }) => client.getQueryData(queryKey) !== undefined)
-      .map(
-        async ({ queryKey, read }) => [queryKey, await read(client)] as const,
-      ),
+      .map(async ({ queryKey, read }) => {
+        const before = client.getQueryState(queryKey);
+        return { queryKey, before, data: await read(client) };
+      }),
   );
   return answers.map((answer) => {
     if (answer.status === "rejected") throw answer.reason;
     return answer.value;
   });
+}
+
+async function changedMeanwhile(
+  client: QueryClient,
+  firstRun: FirstRunStatus,
+  answers: Awaited<ReturnType<typeof readTogether>>,
+): Promise<boolean> {
+  return (
+    firstRunMoved(firstRun, await getFirstRun(firstRun.appId)) ||
+    answers.some(
+      ({ queryKey, before }) => client.getQueryState(queryKey) !== before,
+    )
+  );
 }
 
 const progressReader =
@@ -201,11 +214,14 @@ const progressReader =
     if (upToDate) return next;
 
     const answers = await readTogether(client, figures);
-    const movedMeanwhile = firstRunMoved(firstRun, await getFirstRun(id));
-    if (movedMeanwhile) return { ...shown, failures, quietPolls: 0 };
+    if (await changedMeanwhile(client, firstRun, answers)) {
+      return { ...shown, failures, quietPolls: 0 };
+    }
     if (!signal.aborted) {
       notifyManager.batch(() => {
-        for (const [figure, data] of answers) client.setQueryData(figure, data);
+        for (const { queryKey, data } of answers) {
+          client.setQueryData(queryKey, data);
+        }
       });
     }
     return next;

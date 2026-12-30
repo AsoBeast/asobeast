@@ -6,7 +6,15 @@ import {
   QueryObserver,
   type QueryKey,
 } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type {
   ActionListResult,
   AppAuditResult,
@@ -415,6 +423,74 @@ describe("reportProgressOptions", () => {
     expect(client.getQueryData(SUMMARY)).toBe("new summary");
   });
 
+  it("never takes the action list a closed report was still reading", async () => {
+    const { client } = setUp();
+    const closedAnswer = Promise.withResolvers<ActionListResult>();
+    const actions = figureOf({
+      queryKey: ACTIONS,
+      queryFn: vi
+        .fn(async () => actionsOf("day 2"))
+        .mockReturnValueOnce(closedAnswer.promise),
+    });
+    const options = reportProgressOptions("app-1", [actions], {
+      actions,
+      audit: { queryKey: ["none"], read: async () => auditOf("completed") },
+    });
+    const poll = () => client.fetchQuery({ ...options, staleTime: 0 });
+    answerRun(run(3));
+    await poll();
+
+    const closed = poll().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    await client.cancelQueries({ queryKey: options.queryKey });
+    await closed;
+    const reopened = poll();
+    await vi.advanceTimersByTimeAsync(0);
+    closedAnswer.resolve(actionsOf("day 1"));
+    await reopened;
+
+    expect(client.getQueryData(ACTIONS)).toEqual(actionsOf("day 2"));
+  });
+
+  it.each([
+    {
+      change: "a queued audit",
+      apply: (client: QueryClient) =>
+        client.setQueryData(AUDIT, auditOf("queued")),
+    },
+    {
+      change: "an invalidation",
+      apply: (client: QueryClient) =>
+        client.invalidateQueries({ queryKey: SUMMARY }),
+    },
+  ])(
+    "keeps $change that arrives while the figures are read",
+    async ({ apply }) => {
+      const report = setUp();
+      answerRun(run(3));
+      await report.poll();
+      const held = Promise.withResolvers<string>();
+      report.summary.mockReturnValueOnce(held.promise);
+      answerRun(run(TOTAL));
+
+      const batch = report.poll();
+      await vi.advanceTimersByTimeAsync(0);
+      await apply(report.client);
+      held.resolve("summary from before the change");
+
+      expect(await batch).toMatchObject({ firstRun: run(3), quietPolls: 0 });
+      expect(report.shown()).toEqual(OLD);
+      expect(
+        awaitsFigures(report.client, {
+          audit: { queryKey: AUDIT },
+          ...{ summary: { queryKey: SUMMARY } },
+        }),
+      ).toBe(true);
+      await report.poll();
+      expect(report.shown()).toEqual(NEW);
+    },
+  );
+
   it("leaves out a section that never loaded", async () => {
     const report = setUp();
     await report.client.resetQueries({ queryKey: SUMMARY });
@@ -485,12 +561,11 @@ describe("reportProgressOptions", () => {
     for (let failure = 0; failure < FAST_POLLS; failure += 1) {
       await report.poll().catch(() => undefined);
     }
-    const interval = () =>
-      progressPollInterval(
-        report.client.getQueryState(report.options.queryKey)!,
-        [],
-        false,
-      );
+    const interval = () => {
+      const state = report.client.getQueryState(report.options.queryKey);
+      assert(state);
+      return progressPollInterval(state, [], false);
+    };
     expect(interval()).toBe(LONG_QUEUE_POLL_MS);
 
     answerRun(run(TOTAL));
