@@ -55,20 +55,26 @@ const isEmptied = (captions: string[], known: string[]): boolean =>
 const lists = (rows: SettledScreenshot[], assetKey: string): boolean =>
   rows.some((row) => row.assetKey === assetKey);
 
-const showsSame = (one: SettledScreenshot, other: SettledScreenshot): boolean =>
-  one.assetKey === other.assetKey ||
-  (one.caption !== null &&
-    other.caption !== null &&
-    includesCaption([one.caption], other.caption));
+const sharesCaption = (
+  one: SettledScreenshot,
+  other: SettledScreenshot,
+): boolean =>
+  one.caption !== null &&
+  other.caption !== null &&
+  includesCaption([one.caption], other.caption);
 
 const hasMoved = (
   before: SettledScreenshot[],
   after: SettledScreenshot[],
 ): boolean =>
   after.some((row) => {
-    const same = before.filter((other) => showsSame(other, row));
+    const sameImage = before.filter((each) => each.assetKey === row.assetKey);
+    const same =
+      sameImage.length > 0
+        ? sameImage
+        : before.filter((each) => sharesCaption(each, row));
     return (
-      same.length > 0 && !same.some((other) => other.position === row.position)
+      same.length > 0 && !same.some((each) => each.position === row.position)
     );
   });
 
@@ -78,35 +84,29 @@ const unchangedPlaces = (
 ): number[] =>
   hasMoved(before, after)
     ? []
-    : before
-        .filter((row) =>
-          after.some(
-            (other) =>
-              other.position === row.position &&
-              other.assetKey === row.assetKey,
-          ),
-        )
+    : after
+        .filter((row) => lists(before, row.assetKey))
         .map((row) => row.position);
 
-const uncertainCaptions = (
+const uncertainOf = (
+  changed: string[],
   rows: SettledScreenshot[],
   other: SettledScreenshot[],
   unchanged: number[],
-): Set<string> => {
+): string[] => {
   const stretchOf = (row: SettledScreenshot): number =>
     unchanged.filter((place) => place < row.position).length;
   const unread = other.filter(isUnread);
-  const unreadStretches = new Set(
-    unread.filter((row) => !lists(rows, row.assetKey)).map(stretchOf),
-  );
-  return new Set(
-    captionsOf(
-      rows.filter(
-        (row) =>
-          lists(unread, row.assetKey) || unreadStretches.has(stretchOf(row)),
-      ),
+  const unreadStretches = unread
+    .filter((row) => !lists(rows, row.assetKey))
+    .map(stretchOf);
+  const uncertain = captionsOf(
+    rows.filter(
+      (row) =>
+        lists(unread, row.assetKey) || unreadStretches.includes(stretchOf(row)),
     ),
   );
+  return changed.filter((caption) => uncertain.includes(caption));
 };
 
 export function compareCaptions(
@@ -117,14 +117,8 @@ export function compareCaptions(
   const captions = { before: captionsOf(before), after: captionsOf(after) };
   const { added, removed } = diffCaptions(captions.before, captions.after);
   const unchanged = unchangedPlaces(before, after);
-  const uncertain = {
-    added: uncertainCaptions(after, before, unchanged),
-    removed: uncertainCaptions(before, after, unchanged),
-  };
-  const unknownNew = added.filter((caption) => uncertain.added.has(caption));
-  const unknownGone = removed.filter((caption) =>
-    uncertain.removed.has(caption),
-  );
+  const unknownNew = uncertainOf(added, after, before, unchanged);
+  const unknownGone = uncertainOf(removed, before, after, unchanged);
   const known = {
     before: without(captions.before, unknownGone),
     after: without(captions.after, unknownNew),

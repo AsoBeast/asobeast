@@ -139,6 +139,21 @@ describe('compareCaptions', () => {
       listed(unread('c'), read('Keep this'), unread('a2')),
     ],
     [
+      'an image took the place of another with the same caption',
+      listed(
+        read('Plan your week'),
+        read('b', 'Share meals'),
+        read('Keep this'),
+        read('c', 'Share meals'),
+      ),
+      listed(
+        read('Track sleep'),
+        read('c', 'Share meals'),
+        read('Keep this'),
+        unread('a2'),
+      ),
+    ],
+    [
       'one copy of an image listed twice gave way to the unread one',
       listed(read('Twin'), read('Keep this'), read('Twin'), read('Eat well')),
       listed(
