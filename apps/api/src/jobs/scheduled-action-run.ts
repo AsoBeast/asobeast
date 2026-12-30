@@ -18,7 +18,7 @@ const markOf = (workspaceId: string, date: string): string =>
 export class InterruptedActionRunError extends Error {
   constructor(workspaceId: string, date: string) {
     super(
-      `The actions of workspace ${workspaceId} were left out of the run of ${date}, because the process ended while an earlier attempt worked them out.`,
+      `The actions of workspace ${workspaceId} were left out of the run of ${date}, because another process began them and did not finish.`,
     );
     this.name = 'InterruptedActionRunError';
   }

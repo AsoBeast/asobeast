@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { Redis } from 'ioredis';
+import { ReplyError, type Redis } from 'ioredis';
 import { emptyActionRun } from '../actions/actions.generator';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { ErrorTracking } from '../observability/error-tracking.service';
@@ -9,6 +9,8 @@ import {
   ScheduledActionRun,
 } from './scheduled-action-run';
 import type { WorkspaceActionRun } from './workspace-action-run';
+
+const RedisReplyError = ReplyError as new (message: string) => Error;
 
 const DATE = '2026-12-20';
 const TWO_DAYS_SECONDS = 2 * 24 * 60 * 60;
@@ -117,7 +119,7 @@ describe('ScheduledActionRun', () => {
 
   it.each([
     ['cannot be reached', new Error('Connection is closed.')],
-    ['answers with an error', new Error('OOM command not allowed')],
+    ['answers with an error', new RedisReplyError('NOAUTH required')],
   ])('runs without a mark while redis %s', async (_case, failure) => {
     set.mockRejectedValueOnce(failure);
     del.mockRejectedValueOnce(failure);
