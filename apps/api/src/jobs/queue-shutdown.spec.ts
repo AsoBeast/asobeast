@@ -3,7 +3,7 @@ import { WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 import { FlowProducer, Queue, Worker } from 'bullmq';
-import { Redis } from 'ioredis';
+import { Redis, ReplyError } from 'ioredis';
 import { FailFastRedis } from '../redis/fail-fast-redis';
 import type { HttpDrain } from './http-drain';
 import {
@@ -11,6 +11,8 @@ import {
   RECONNECT_GRACE_MS,
   UNREACHABLE_DRAIN_MS,
 } from './queue-shutdown';
+
+const RedisReplyError = ReplyError as new (message: string) => Error;
 
 class ProbeWorker extends WorkerHost {
   constructor(private readonly probe: Worker) {
@@ -240,21 +242,17 @@ describe('QueueShutdown', () => {
     expect(closeFlow.mock.calls).toEqual([[true]]);
   });
 
-  it('drains as usual when redis answers the ping with an error', async () => {
-    const answered = {
-      runOpen: jest
-        .fn()
-        .mockRejectedValue(new Error('NOAUTH Authentication required.')),
-    } as unknown as FailFastRedis;
-    const discovery = {
-      getProviders: () =>
-        [withBackend(Queue, closeQueue)].map((instance) => ({ instance })),
-    } as unknown as DiscoveryService;
+  it.each([
+    'NOAUTH Authentication required.',
+    'MISCONF Redis is configured to save RDB snapshots',
+  ])('drains as usual when redis answers the ping with %s', async (reply) => {
+    const ping = jest
+      .fn<Promise<string>, []>()
+      .mockRejectedValue(new RedisReplyError(reply));
 
-    await expect(
-      new QueueShutdown(discovery, answered, drain).onModuleDestroy(),
-    ).resolves.toBeUndefined();
+    await shutdownWith(ping).onModuleDestroy();
 
+    expect(ping).toHaveBeenCalledTimes(1);
     expect(closeQueue).not.toHaveBeenCalled();
     expect(cutAfter).not.toHaveBeenCalled();
   });

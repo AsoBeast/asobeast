@@ -5,6 +5,7 @@ import { McpServerCard } from "@/components/integrations/McpServerCard";
 import { GuideLink } from "@/components/integrations/GuideLink";
 import { IntegrationsStatus } from "@/components/integrations/IntegrationsStatus";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionBoundary } from "@/components/layout/SectionBoundary";
 import { StoreConnectionsCard } from "@/components/integrations/StoreConnectionsCard";
 import { StoreConnectionsSkeleton } from "@/components/integrations/skeletons";
 import { SettingsSection } from "@/components/settings/SettingsSection";
@@ -29,9 +30,11 @@ export default async function IntegrationsPage() {
           title="Integrations"
           lede={
             connections?.available === false ? undefined : (
-              <Suspense fallback={null}>
-                <IntegrationsStatus />
-              </Suspense>
+              <SectionBoundary>
+                <Suspense fallback={null}>
+                  <IntegrationsStatus />
+                </Suspense>
+              </SectionBoundary>
             )
           }
           meta={
@@ -48,9 +51,11 @@ export default async function IntegrationsPage() {
           id={STORE_CONNECTIONS_SECTION_ID}
           title="Store connections"
         >
-          <Suspense fallback={<StoreConnectionsSkeleton />}>
-            <StoreConnectionsCard />
-          </Suspense>
+          <SectionBoundary title="Store connections could not be loaded">
+            <Suspense fallback={<StoreConnectionsSkeleton />}>
+              <StoreConnectionsCard />
+            </Suspense>
+          </SectionBoundary>
         </SettingsSection>
 
         <SettingsSection id="api-and-mcp" title="API and MCP">

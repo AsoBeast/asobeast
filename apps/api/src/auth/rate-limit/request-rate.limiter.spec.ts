@@ -130,7 +130,7 @@ describe('RequestRateLimiter', () => {
     ['is out of reach', new Error('connection is closed')],
     [
       'answers with an error',
-      new RedisReplyError('MISCONF Redis cannot save to disk'),
+      new RedisReplyError('WRONGTYPE Operation against a key'),
     ],
   ])(
     'refuses by the day when Redis %s as the minute is given back',
@@ -389,7 +389,36 @@ describe('RequestRateLimiter', () => {
 });
 
 describe('RequestRateLimiter while redis refuses writes', () => {
-  const refusal = new RedisReplyError('MISCONF Redis cannot save to disk');
+  const refused = () =>
+    jest.fn().mockRejectedValue(new RedisReplyError('OOM command not allowed'));
+  const limiter = new RequestRateLimiter(
+    new FailFastRedis({
+      incrby: refused(),
+      eval: refused(),
+      zrem: refused(),
+    } as unknown as Redis),
+  );
+
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('serves a request without counting it', async () => {
+    await expect(limiter.consume(metered, 'read', NOW)).resolves.toEqual([]);
+    await expect(limiter.consumeMcp(metered, 1, NOW)).resolves.toBeUndefined();
+  });
+
+  it('admits a request without a parallel slot', async () => {
+    await expect(limiter.acquire(metered, HERE)).resolves.toBeNull();
+  });
+});
+
+describe('RequestRateLimiter while redis answers with an error', () => {
+  const refusal = new RedisReplyError('WRONGTYPE Operation against a key');
   const evaluate = jest.fn();
   const limiter = new RequestRateLimiter(
     new FailFastRedis({

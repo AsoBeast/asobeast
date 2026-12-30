@@ -85,6 +85,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "fixed",
+        title: "A reply typed too early is kept",
+        text: "A reply you start to type while the reviews page is still loading now stays in the field, with the caret where you left it. Before, the text could vanish once the page was ready.",
+      },
+      {
+        kind: "fixed",
         title: "Chinese, Japanese and Arabic commas in keyword fields",
         text: "A keyword field typed with Chinese, Japanese or Arabic commas is now saved as separate keywords. If yours was saved as one long phrase, type it again. A field imported from App Store Connect corrects itself with the next daily sync, as long as your plan has room for the extra keywords.",
       },
@@ -96,7 +101,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Billing stays open when the requests of the day are used up",
-        text: "The owner of a workspace that has used up its requests of the day can still open the plan page, manage billing and upgrade, instead of waiting until midnight UTC. Everyone in the workspace can still sign out.",
+        text: "The owner of a workspace that has used up its requests of the day can still open the plan page, manage billing and upgrade, instead of waiting until midnight UTC. Everyone in the workspace can still sign out, revoke their own API tokens and change their password, and the owner can remove a member.",
       },
       {
         kind: "improved",
@@ -121,7 +126,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "Large keyword lists load faster",
-        text: "The Keywords page, the keyword comparison with your competitors and the share of voice chart open sooner when you track many keywords and competitors. When the server is busy with a large list, the page says so and tries again by itself.",
+        text: "The Overview, the Keywords page, the Competitors page and the share of voice chart open sooner when you track many keywords and competitors. When the server is busy with a large list, the page says so and tries again by itself.",
       },
       {
         kind: "new",

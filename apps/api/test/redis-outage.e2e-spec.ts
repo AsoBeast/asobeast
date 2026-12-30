@@ -206,7 +206,7 @@ describe('Redis outage (e2e)', () => {
         'a bulk keyword change',
         'post',
         'keywords/bulk',
-        { action: 'pause', keywordIds: ['k'] },
+        { action: 'resume', keywordIds: ['k'] },
       ],
     ] as const)(
       'refuses %s with 503 and a wait instead of waiting on the queue',
@@ -223,6 +223,17 @@ describe('Redis outage (e2e)', () => {
           .patch(`/apps/${appId}/keywords/${pausedKeywordId}`)
           .send({ active: true }),
       );
+    });
+
+    it('saves what changes a keyword without queuing work', async () => {
+      const keyword = `/apps/${appId}/keywords/${pausedKeywordId}`;
+
+      await within(agent.patch(keyword).send({ note: 'kept' })).expect(200);
+      await within(
+        agent
+          .post(`/apps/${appId}/keywords/bulk`)
+          .send({ action: 'pause', keywordIds: [pausedKeywordId] }),
+      ).expect(200);
     });
 
     it('refuses an app import with 503 instead of waiting on the queue', async () => {

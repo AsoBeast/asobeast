@@ -47,7 +47,7 @@ import { KeywordSuggestionService } from './keyword-suggestion.service';
 import { KeywordsService } from './keywords.service';
 import { SpiderService } from './spider.service';
 import { StoreDeadlineInterceptor } from '../store-providers/store-deadline.interceptor';
-import { QueuesWork } from '../redis/queues-work.decorator';
+import { QueuesWork, whenBodyHas } from '../redis/queues-work.decorator';
 import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('keywords')
@@ -206,7 +206,7 @@ export class KeywordsController {
 
   @Patch('keywords/:keywordId')
   @LoadsKeywords()
-  @QueuesWork()
+  @QueuesWork(whenBodyHas('active', true))
   @ApiOperation({
     summary: 'Update a tracked keyword active flag or relevance',
     description:
@@ -231,7 +231,7 @@ export class KeywordsController {
   }
 
   @Post('keywords/bulk')
-  @QueuesWork()
+  @QueuesWork(whenBodyHas('action', 'resume'))
   @HttpCode(200)
   @ApiOperation({
     summary: 'Pause, resume, untrack or tag many tracked keywords',

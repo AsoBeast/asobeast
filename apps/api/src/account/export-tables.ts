@@ -47,10 +47,14 @@ const SECRET_FIELDS = [
   'checkoutSessionId',
 ];
 
-export function withoutSecrets(row: unknown): unknown {
+const OBSERVED_FIELDS = ['detectedTimeZone'];
+
+const WITHHELD_FIELDS = [...SECRET_FIELDS, ...OBSERVED_FIELDS];
+
+export function withoutWithheldFields(row: unknown): unknown {
   if (row === null || typeof row !== 'object') return row;
   return Object.fromEntries(
-    Object.entries(row).filter(([key]) => !SECRET_FIELDS.includes(key)),
+    Object.entries(row).filter(([key]) => !WITHHELD_FIELDS.includes(key)),
   );
 }
 
