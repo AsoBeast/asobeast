@@ -422,4 +422,26 @@ describe('a drop after your change that gets deeper', () => {
       ]);
     },
   );
+
+  it.each([
+    { searchChangedOn: 1, deeperOn: 22, day: 27 },
+    { searchChangedOn: 2, deeperOn: 24, day: 29 },
+    { searchChangedOn: 10, deeperOn: 24, day: 29 },
+  ])(
+    'opens the fall of day $deeperOn when a search change on day $searchChangedOn keeps the first drop from being judged',
+    ({ searchChangedOn, deeperOn, day }) => {
+      const { opened } = replay({
+        positionOn: unchecked(
+          daysFrom(deeperOn + 1, deeperOn + 4),
+          FALLEN,
+          steps(FALLEN, [1, 9], [deeperOn, 30]),
+        ),
+        changedOn: [0],
+        searchChangedOn,
+        runs: daysFrom(searchChangedOn + 14, 34),
+      });
+
+      expect(opened).toEqual([{ rule: UNEXPLAINED, day }]);
+    },
+  );
 });

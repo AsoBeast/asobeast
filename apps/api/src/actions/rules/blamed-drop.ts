@@ -6,6 +6,7 @@ import {
 } from '@asobeast/shared';
 import type { ActionRankingDay } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
+import { searchChangedSince } from '../search-change-window';
 import { confirmedDays, DROP_CONFIRMING_DAYS } from './confirmed-checks';
 import {
   blamedChangeDay,
@@ -147,6 +148,21 @@ export interface FreshFall {
   dropped: readonly ActionDroppedKeyword[];
 }
 
+function crossesSearchChange(
+  { app, country, searchChanges, now }: Market,
+  changedOn: string,
+): boolean {
+  const [comparedFrom] = (app.visibilityByCountry.get(country) ?? [])
+    .map(({ date }) => date)
+    .filter((date) => date < changedOn)
+    .sort()
+    .slice(-REGRESSION_MEAN_DAYS);
+  return (
+    comparedFrom !== undefined &&
+    searchChangedSince(searchChanges, comparedFrom, now)
+  );
+}
+
 function agedChangeDay(
   market: Market,
   { fellOn, mayHaveStartedEarlier }: FreshFall,
@@ -161,6 +177,7 @@ function agedChangeDay(
           day < start &&
           (mayHaveStartedEarlier ||
             daysBetween(day, fellOn) <= lastShownDays) &&
+          !crossesSearchChange(market, day) &&
           dropAfterChange(market, day).passes,
       )
       .at(-1) ?? null
