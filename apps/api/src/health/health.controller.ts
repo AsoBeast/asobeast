@@ -12,7 +12,11 @@ import { TimedOutError, withTimeout } from '../common/async/with-timeout';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { LAST_DAILY_RUN_KEY, QUEUES } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { probeWrite, type WriteProbe } from '../redis/refused-write';
+import {
+  probeWrite,
+  refusedWriteOf,
+  type WriteProbe,
+} from '../redis/refused-write';
 import { type DatabaseOutage, DatabaseUnavailableError } from './health.errors';
 
 const STALE_MS = 26 * 60 * 60 * 1000;
@@ -114,7 +118,7 @@ export class HealthController {
   private async pingRedis(): Promise<RedisClient> {
     const client = (await this.pipelineQueue.getBackend()
       .client) as unknown as RedisClient;
-    await client.ping();
+    await client.ping().catch(acceptRefusedWrite);
     return client;
   }
 
@@ -190,6 +194,10 @@ export class HealthController {
     }
   }
 }
+
+const acceptRefusedWrite = (error: unknown): void => {
+  if (refusedWriteOf(error) === undefined) throw error;
+};
 
 function isStale(lastDailyRunAt: string | null, appCount: number): boolean {
   if (!lastDailyRunAt || appCount === 0) {

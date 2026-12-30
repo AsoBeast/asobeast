@@ -9,7 +9,7 @@ export const whenBodyHas =
   (body) =>
     typeof body === 'object' &&
     body !== null &&
-    (body as Record<string, unknown>)[field] === value;
+    Reflect.get(body, field) === value;
 
 export const QueuesWork = (queuesWorkFor: QueuesWorkFor = () => true) =>
   SetMetadata(QUEUES_WORK_KEY, queuesWorkFor);

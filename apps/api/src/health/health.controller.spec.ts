@@ -12,6 +12,7 @@ interface Options {
   dbHangs?: boolean;
   redisUp?: boolean;
   refusedWrite?: string;
+  refusedPing?: string;
   lastRun?: string | null;
   storedRun?: { startedAt: Date | null; completedAt: Date | null };
   storedRunFails?: boolean;
@@ -29,6 +30,7 @@ function build(options: Options = {}) {
     dbHangs = false,
     redisUp = true,
     refusedWrite,
+    refusedPing,
     lastRun = new Date().toISOString(),
     storedRun = { startedAt: null, completedAt: null },
     storedRunFails = false,
@@ -41,9 +43,12 @@ function build(options: Options = {}) {
   } = options;
 
   const client = {
-    ping: jest.fn(() =>
-      redisUp ? Promise.resolve('PONG') : Promise.reject(new Error('down')),
-    ),
+    ping: jest.fn(() => {
+      if (refusedPing) return Promise.reject(new Error(refusedPing));
+      return redisUp
+        ? Promise.resolve('PONG')
+        : Promise.reject(new Error('down'));
+    }),
     set: jest.fn(() =>
       refusedWrite
         ? Promise.reject(new Error(refusedWrite))
@@ -240,6 +245,19 @@ describe('HealthController', () => {
     }).check();
 
     expect(result.status).toBe('ok');
+    expect(result.redis).toBe('down');
+    expect(result.pipeline?.failedJobs).toBe(2);
+  });
+
+  it('keeps the pipeline when redis refuses the ping as it refuses writes', async () => {
+    const reply = 'MISCONF Redis is configured to save RDB snapshots';
+
+    const result = await build({
+      refusedPing: reply,
+      refusedWrite: reply,
+      appStoreFailed: 2,
+    }).check();
+
     expect(result.redis).toBe('down');
     expect(result.pipeline?.failedJobs).toBe(2);
   });
