@@ -50,16 +50,18 @@ export function firstRunMoved(
 export function progressPollInterval(
   {
     data,
+    status,
     dataUpdateCount,
     errorUpdateCount,
   }: Pick<
     QueryState<ReportProgress>,
-    "data" | "dataUpdateCount" | "errorUpdateCount"
+    "data" | "status" | "dataUpdateCount" | "errorUpdateCount"
   >,
   keywords: readonly TrackedKeywordItem[] | undefined,
 ): number | false {
   if (!data) return false;
-  if (data.quietPolls + errorUpdateCount < FAST_POLLS) return FIRST_RUN_POLL_MS;
+  const quietPolls = status === "error" ? 0 : data.quietPolls;
+  if (quietPolls + errorUpdateCount < FAST_POLLS) return FIRST_RUN_POLL_MS;
   if (collectingNow(data.firstRun)) return LONG_QUEUE_POLL_MS;
   return keywordsPollInterval(keywords, dataUpdateCount + errorUpdateCount);
 }

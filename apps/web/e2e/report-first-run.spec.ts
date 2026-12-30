@@ -69,9 +69,10 @@ const readOf = (path: string, app = APP) =>
 async function answerWith(
   page: Page,
   answers: Record<string, unknown>,
+  app = APP,
 ): Promise<void> {
   for (const [path, json] of Object.entries(answers)) {
-    await page.route(readOf(path), (route) => route.fulfill({ json }));
+    await page.route(readOf(path, app), (route) => route.fulfill({ json }));
   }
 }
 
@@ -274,6 +275,32 @@ test("an app that finished long ago is not polled", async ({ page }) => {
 
   await expect(rankCounts(page)).toBeVisible();
   expect(reads()).toBe(0);
+});
+
+test("a refresh of a finished app tries a failed figure again", async ({
+  page,
+}) => {
+  await openReport(page, APP_1_DETAIL.id);
+  const counts = rankCounts(page);
+  await expect(counts).toBeVisible();
+  const before = await counts.innerText();
+  await answerWith(page, { summary: RANKED_ANSWERS.summary }, APP_1_DETAIL.id);
+  const summary = readOf("summary", APP_1_DETAIL.id);
+  await page.route(
+    summary,
+    (route) => route.fulfill({ status: 500, json: { statusCode: 500 } }),
+    { times: 1 },
+  );
+  const failed = page.waitForResponse(summary);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await failed;
+  await page.keyboard.press("Escape");
+  await expect(counts).toHaveText(before, { useInnerText: true });
+
+  await expect(async () => {
+    await page.clock.fastForward(NEXT_POLL_MS);
+    await expect(counts).toHaveText("#11#2–32#4–105", { timeout: 1_000 });
+  }).toPass();
 });
 
 test("keeps the focus, and shows no placeholder while it reads", async ({

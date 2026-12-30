@@ -1,5 +1,7 @@
 import {
+  environmentManager,
   QueryClient,
+  isServer,
   QueryObserver,
   type QueryKey,
 } from "@tanstack/react-query";
@@ -61,7 +63,7 @@ const unchecked = [
 
 function setUp() {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   const keywords = vi.fn(async (): Promise<unknown> => "new keywords");
   const summary = vi.fn(async (): Promise<unknown> => "new summary");
@@ -136,6 +138,7 @@ describe("progressPollInterval", () => {
     progressPollInterval(
       {
         data: { firstRun, quietPolls },
+        status: "success",
         dataUpdateCount: 1,
         errorUpdateCount: 0,
         ...counts,
@@ -174,7 +177,12 @@ describe("progressPollInterval", () => {
   it("waits for the first answer", () => {
     expect(
       progressPollInterval(
-        { data: undefined, dataUpdateCount: 0, errorUpdateCount: 1 },
+        {
+          data: undefined,
+          status: "error",
+          dataUpdateCount: 0,
+          errorUpdateCount: 1,
+        },
         unchecked,
       ),
     ).toBe(false);
@@ -345,5 +353,53 @@ describe("reportProgressOptions", () => {
     vi.advanceTimersByTime(1);
     await report.poll();
     expect(report.shown()).toEqual(NEW);
+  });
+
+  describe("a finished app that is refreshed", () => {
+    beforeEach(() => environmentManager.setIsServer(() => false));
+    afterEach(() => environmentManager.setIsServer(() => isServer));
+
+    async function refreshed(failures: number) {
+      const report = setUp();
+      vi.mocked(getFirstRun).mockResolvedValue({
+        ...run(TOTAL),
+        complete: true,
+      });
+      const observer = new QueryObserver(report.client, {
+        ...report.options,
+        refetchInterval: ({ state }) => progressPollInterval(state, []),
+      });
+      const stop = observer.subscribe(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      vi.mocked(getFirstRun).mockClear();
+      for (let failure = 0; failure < failures; failure += 1) {
+        report.summary.mockRejectedValueOnce(new Error("down"));
+      }
+      await report.client.invalidateQueries();
+      return { ...report, stop };
+    }
+
+    it("is read again when one figure failed, then left alone", async () => {
+      const report = await refreshed(1);
+      expect(report.shown()).toEqual(OLD);
+
+      await vi.advanceTimersByTimeAsync(FIRST_RUN_POLL_MS);
+      expect(report.shown()).toEqual(NEW);
+
+      await vi.advanceTimersByTimeAsync(FAST_POLLS * FIRST_RUN_POLL_MS);
+      expect(report.summary).toHaveBeenCalledTimes(2);
+      report.stop();
+    });
+
+    it("gives up on a figure that always fails", async () => {
+      const report = await refreshed(2 * FAST_POLLS);
+
+      await vi.advanceTimersByTimeAsync(3 * FAST_POLLS * FIRST_RUN_POLL_MS);
+
+      expect(report.shown()).toEqual(OLD);
+      expect(report.summary).toHaveBeenCalledTimes(FAST_POLLS);
+      expect(getFirstRun).toHaveBeenCalledTimes(FAST_POLLS);
+      report.stop();
+    });
   });
 });
