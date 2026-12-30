@@ -279,6 +279,11 @@ export const CHECKOUT_START_FAILED = "Could not start checkout. Try again.";
 export const PORTAL_OPEN_FAILED =
   "Could not open the billing portal. Try again.";
 
+export const PLAN_NOT_CHECKED = "Your plan could not be checked yet";
+
+export const PLAN_FOLLOWS =
+  "Anything you paid or changed at Stripe is safe and your plan will follow. Reload the page in a few minutes to see it.";
+
 export const EVERY_PLAN_FEATURES: readonly string[] = [
   "Daily keyword rank tracking across every storefront",
   "Popularity, difficulty and opportunity scoring",

@@ -18,6 +18,7 @@ Two failures matter and they are not equally urgent. A customer wrongly locked o
 - `billing.orphan.subscriptions` arrives at investigate when the last nightly reconciliation found Stripe subscriptions that belong to no workspace. The summary lists up to five ids. Treat each like an orphaned event: a leftover test customer is deleted in its sandbox, and a real customer with no workspace is almost always one whose workspace was erased before erasure cancelled billing, so cancel the subscription in the dashboard and refund.
 - `asobeast_billing_events_unprocessed` climbs and does not drain.
 - A customer reports a `402` after paying, or keeps full access after cancelling.
+- Stripe's delivery history shows `503` answers. The `message` of the answer names the cause: a secret that is not set, the database or Redis. For the last two, start with [`GET /health`](/operations/health-checks), and read [what the endpoint does while Redis is away](/operations/billing#the-webhook-endpoint).
 
 ## Triage
 

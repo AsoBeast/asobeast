@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { entryDestination, isPublicRoute } from "@/lib/auth-routes";
-import { checkoutReturned } from "@/lib/checkout-return";
+import { returnedFromBilling } from "@/lib/checkout-return";
 import { AccountNotice } from "./AccountNotice";
 import { SessionCheck } from "./SessionCheck";
 import { useLeaveFor } from "./use-leave-for";
@@ -15,7 +15,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const isPublic = isPublicRoute(pathname);
   const signedOut = useSignedOutRedirect(!isPublic);
   const { leaving } = useLeaveFor((user) =>
-    user.entryStep && !checkoutReturned(window.location.search)
+    user.entryStep && !returnedFromBilling(window.location.search)
       ? entryDestination(user, null)
       : null,
   );
