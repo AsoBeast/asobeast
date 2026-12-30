@@ -6,8 +6,13 @@ export interface ParsedKeywordField {
   duplicatesRemoved: number;
 }
 
+const OTHER_COMMAS = /[，、،､﹐﹑]/gu;
+
+export const withPlainCommas = (text: string): string =>
+  text.replace(OTHER_COMMAS, ',');
+
 export function parseKeywordField(text: string): ParsedKeywordField {
-  const parts = text
+  const parts = withPlainCommas(text)
     .split(',')
     .map((part) => normalizeText(part))
     .filter((part) => part.length > 0);

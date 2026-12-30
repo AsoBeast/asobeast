@@ -54,6 +54,29 @@ describe('parseKeywordField', () => {
     });
   });
 
+  it.each([
+    ['fullwidth', '写真，加工，動画', ['写真', '加工', '動画']],
+    ['ideographic', '写真、加工、動画', ['写真', '加工', '動画']],
+    ['Arabic', 'صور،فيديو،تعديل', ['صور', 'فيديو', 'تعديل']],
+    ['halfwidth ideographic', '写真､加工､動画', ['写真', '加工', '動画']],
+    ['small', '写真﹐加工﹑動画', ['写真', '加工', '動画']],
+    ['mixed', '写真，加工、動画,編集', ['写真', '加工', '動画', '編集']],
+    [
+      'spaced and trailing',
+      '写真 ， 加工、\u3000動画 、',
+      ['写真', '加工', '動画'],
+    ],
+  ])('separates phrases at %s commas', (_, text, phrases) => {
+    expect(parseKeywordField(text)).toEqual({ phrases, duplicatesRemoved: 0 });
+  });
+
+  it('counts a duplicate that only another comma separates', () => {
+    expect(parseKeywordField('写真、加工,写真')).toEqual({
+      phrases: ['写真', '加工'],
+      duplicatesRemoved: 1,
+    });
+  });
+
   it('normalizes case, the dotted capital I and punctuation inside a phrase', () => {
     expect(
       parseKeywordField('Fitness,FITNESS,İstanbul Run,step-counter!'),

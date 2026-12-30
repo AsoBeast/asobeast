@@ -9,6 +9,7 @@ import { copyText } from "@/lib/copy-text";
 import {
   CONSOLE_NAMES,
   consoleCopy,
+  copiedFieldText,
   type ListingDraftField,
   type ListingDraftValues,
 } from "@/lib/listing-draft";
@@ -34,7 +35,9 @@ export function CopyFieldButton({
       variant="ghost"
       size="icon-sm"
       aria-label={`Copy ${label.toLowerCase()}`}
-      onClick={() => void copyWithToast(value, `${label} copied`)}
+      onClick={() =>
+        void copyWithToast(copiedFieldText(field, value), `${label} copied`)
+      }
     >
       <Copy aria-hidden />
     </Button>
