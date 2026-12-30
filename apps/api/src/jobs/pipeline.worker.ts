@@ -44,6 +44,7 @@ import { AccountDeletionService } from '../account/account-deletion.service';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
 import { LocalizationSweep } from './localization-sweep.service';
 import { RetentionService } from './retention.service';
+import { ScheduledActionRun } from './scheduled-action-run';
 import { StatisticsRefresh } from './statistics-refresh.service';
 import { StoreReportFanOut } from './store-report-fanout';
 import { WorkspaceActionRun } from './workspace-action-run';
@@ -67,6 +68,7 @@ export class PipelineWorker
     private readonly digest: DigestDispatcher,
     private readonly audit: AuditService,
     private readonly actionRun: WorkspaceActionRun,
+    private readonly scheduledActions: ScheduledActionRun,
     private readonly crossTenant: CrossTenantAccess,
     private readonly workspace: WorkspaceContext,
     private readonly fanOut: WorkspaceFanOut,
@@ -148,7 +150,7 @@ export class PipelineWorker
     }
     if (job.name === JOBS.DAILY_COMPLETE) {
       const targets = job.data as DailyCompletePayload;
-      const actions = await this.generateActions();
+      const actions = await this.generateActions(targets.date);
       const defaults = await this.createDefaultAlerts(targets.date);
       await this.alertsQueue.add(
         JOBS.FLUSH_ALERTS,
@@ -240,10 +242,10 @@ export class PipelineWorker
     reportJobFailure(this.tracking, job, error);
   }
 
-  private async runActions(): Promise<ActionGenerationResult> {
+  private async runActions(date: string): Promise<ActionGenerationResult> {
     const { results, failures } = await this.fanOut.eachOf(
       await this.activeWorkspaces.forDailyRun(),
-      () => this.actionRun.run(),
+      () => this.scheduledActions.run(date),
     );
     const merged = results.reduce(mergeActionRuns, emptyActionRun());
     const failure = workspaceFailure(
@@ -265,9 +267,11 @@ export class PipelineWorker
     }
   }
 
-  private async generateActions(): Promise<ActionGenerationResult | null> {
+  private async generateActions(
+    date: string,
+  ): Promise<ActionGenerationResult | null> {
     try {
-      return await this.runActions();
+      return await this.runActions(date);
     } catch (error) {
       this.logger.error('action generation failed', error);
       return null;
