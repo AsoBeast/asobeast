@@ -41,7 +41,10 @@ import {
   RATINGS_HISTORY_SETS,
   RIVALS_FAILING_COOKIE,
 } from "./reviews-fixtures.mts";
-import { auditHistoryFor } from "./audit-fixtures.mts";
+import {
+  auditHistoryFor,
+  withUnreadSubtitleFactor,
+} from "./audit-fixtures.mts";
 import { BREAKDOWNS } from "./keyword-breakdowns.mts";
 import {
   FAIL_CHANGES_COOKIE,
@@ -2707,6 +2710,9 @@ const runState = (
 const printsPrivateReport = (req: IncomingMessage): boolean =>
   hasCookie(req, PRIVATE_REPORT_COOKIE, "1");
 
+const subtitleUnread = (req: IncomingMessage): boolean =>
+  cookieValue(req, METADATA_AUDIT_COOKIE) === SUBTITLE_UNREAD_VARIANT;
+
 function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (id === "app-gp") return PLAY_AUDIT;
   if (id === "app-long") return LONG_AUDIT;
@@ -2715,6 +2721,7 @@ function auditBase(id: string, req: IncomingMessage): AppAuditResult {
     return { ...PROVISIONAL_AUDIT, appId: id };
   }
   if (printsPrivateReport(req)) return withPrivateParts(APP_AUDIT);
+  if (subtitleUnread(req)) return withUnreadSubtitleFactor(APP_AUDIT);
   return { ...APP_AUDIT, appId: id };
 }
 
@@ -5060,12 +5067,24 @@ const routes: Route[] = [
   },
   whileBusy(
     BUSY_SUMMARY_COOKIE,
-    appRoute(/^\/apps\/([^/]+)\/summary$/, (dataset, query) =>
-      dataset.detail.id === "app-1"
-        ? (APP_1_MARKET_SUMMARIES[query.get("country") ?? ""] ??
-          dataset.summary)
-        : dataset.summary,
-    ),
+    appRoute(/^\/apps\/([^/]+)\/summary$/, (dataset, query, req) => {
+      const summary =
+        dataset.detail.id === "app-1"
+          ? (APP_1_MARKET_SUMMARIES[query.get("country") ?? ""] ??
+            dataset.summary)
+          : dataset.summary;
+      return subtitleUnread(req)
+        ? {
+            ...summary,
+            coverage: {
+              ...summary.coverage,
+              inSubtitle: 0,
+              subtitleUnread: true,
+              uncoveredHighOpportunity: [],
+            },
+          }
+        : summary;
+    }),
   ),
   {
     method: "POST",
@@ -5519,10 +5538,7 @@ const routes: Route[] = [
                   action.scope.appId === id &&
                   (action.status === "OPEN" || action.status === "SNOOZED"),
               ),
-              subtitleUnread:
-                store === "APP_STORE" &&
-                cookieValue(req, METADATA_AUDIT_COOKIE) ===
-                  SUBTITLE_UNREAD_VARIANT,
+              subtitleUnread: store === "APP_STORE" && subtitleUnread(req),
             },
           ),
         );

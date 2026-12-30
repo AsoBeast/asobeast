@@ -69,6 +69,22 @@ describe("coverageByField", () => {
     const [title] = coverageByField([ROWS[0], ROWS[0]]);
     expect(title).toEqual({ field: "title", covered: 2 });
   });
+
+  it("counts nothing for a field that was not read", () => {
+    const unread = row("focus app", [
+      { field: "title", covered: false },
+      { field: "subtitle", covered: false, unread: true },
+    ]);
+
+    expect(coverageByField([unread])).toEqual([
+      { field: "title", covered: 0 },
+      { field: "subtitle", covered: null },
+    ]);
+    expect(coverageByField([...ROWS, unread])).toContainEqual({
+      field: "subtitle",
+      covered: 1,
+    });
+  });
 });
 
 describe("screenshotTextCovered", () => {

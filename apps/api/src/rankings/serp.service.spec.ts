@@ -596,7 +596,12 @@ describe('SerpService.serp', () => {
       },
       orderBy: { capturedAt: 'desc' },
       distinct: ['appId'],
-      select: { appId: true, subtitle: true, summary: true },
+      select: {
+        appId: true,
+        subtitle: true,
+        subtitleUnread: true,
+        summary: true,
+      },
     });
   });
 

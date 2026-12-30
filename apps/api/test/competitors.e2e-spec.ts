@@ -501,6 +501,39 @@ describe('CompetitorsController (e2e)', () => {
     expect(you).toMatchObject({ titleChars: 3, subtitleChars: 3 });
   });
 
+  it('tells an unread subtitle from an empty one for you and a competitor', async () => {
+    const id = await seed();
+    const unreadRows = async () =>
+      (
+        (await api.get(`/apps/${id}/competitors/analysis`).expect(200))
+          .body as CompetitorAnalysis
+      ).metadataComparison.map(({ isYou, subtitleUnread }) => [
+        isYou,
+        subtitleUnread,
+      ]);
+    const mark = (where: object, subtitleUnread: boolean) =>
+      prisma.appSnapshot.updateMany({
+        where,
+        data: { subtitle: null, subtitleUnread },
+      });
+
+    await mark({}, false);
+    expect(await unreadRows()).toEqual([
+      [true, undefined],
+      [false, undefined],
+    ]);
+    await mark({ appId: id }, true);
+    expect(await unreadRows()).toEqual([
+      [true, true],
+      [false, undefined],
+    ]);
+    await mark({}, true);
+    expect(await unreadRows()).toEqual([
+      [true, true],
+      [false, true],
+    ]);
+  });
+
   it('discovers untracked apps from serp entries, excluding known apps', async () => {
     const primary = await prisma.app.create({
       data: {

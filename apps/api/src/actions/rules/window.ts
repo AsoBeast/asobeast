@@ -20,3 +20,9 @@ export function dateBefore(date: string, days: number): string {
     .toISOString()
     .slice(0, 10);
 }
+
+export const daysBetween = (from: string, to: string): number =>
+  Math.round(
+    (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) /
+      86_400_000,
+  );

@@ -55,6 +55,7 @@ interface AppRow {
   snapshots: {
     title: string;
     subtitle: string | null;
+    subtitleUnread: boolean;
     ratingAvg: number | null;
   }[];
 }
@@ -276,6 +277,7 @@ export class CompetitorsService {
       titleChars: countChars(snapshot?.title ?? ''),
       subtitle: snapshot?.subtitle ?? null,
       subtitleChars: countChars(snapshot?.subtitle ?? ''),
+      ...(snapshot?.subtitleUnread ? { subtitleUnread: true } : {}),
     };
   }
 
@@ -286,7 +288,12 @@ export class CompetitorsService {
       delistedAt: true,
       snapshots: {
         ...LATEST_HOME_LISTING,
-        select: { title: true, subtitle: true, ratingAvg: true },
+        select: {
+          title: true,
+          subtitle: true,
+          subtitleUnread: true,
+          ratingAvg: true,
+        },
       },
     };
   }

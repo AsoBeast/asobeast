@@ -144,7 +144,7 @@ export function markWords(
 }
 
 export function judgeField(
-  { field, value }: Surface,
+  { field, value, unread }: Surface,
   keyword: string,
   words: readonly string[],
   withSegments: boolean,
@@ -157,6 +157,7 @@ export function judgeField(
       match: value ? wordMatch(value, word) : 'none',
     })),
     segments: withSegments ? markWords(value, words) : null,
+    ...(unread ? { unread } : {}),
   };
 }
 

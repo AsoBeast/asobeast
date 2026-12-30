@@ -3,6 +3,7 @@ import {
   ANCHOR_MAX_DAYS_BY_RULE,
   anchorExpired,
   isAnchoredRule,
+  smallRankFallRanOut,
 } from './action-anchors';
 import { showsFixed } from './action-confirmation';
 import type { ActionContext, ActionContextApp } from './action-context';
@@ -166,7 +167,8 @@ function anchorRanOut(
   const anchor = app.anchors.get(subject.fingerprint);
   return (
     anchor !== undefined &&
-    anchorExpired(anchor, now, ANCHOR_MAX_DAYS_BY_RULE[subject.rule])
+    (smallRankFallRanOut(anchor, now) ||
+      anchorExpired(anchor, now, ANCHOR_MAX_DAYS_BY_RULE[subject.rule]))
   );
 }
 
