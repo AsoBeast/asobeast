@@ -84,8 +84,11 @@ const noteOf = (page: Page, words: string) =>
 
 const funnelCard = (page: Page) => page.locator("#store-funnel");
 
-const funnelSettled = (page: Page) =>
-  expect(funnelCard(page).locator('[data-slot="skeleton"]')).toHaveCount(0);
+const funnelSettled = async (page: Page) => {
+  const card = funnelCard(page);
+  await expect(card).toBeVisible();
+  await expect(card.locator('[data-slot="skeleton"]')).toHaveCount(0);
+};
 
 test("lists each product page in the order the API answers", async ({
   page,
