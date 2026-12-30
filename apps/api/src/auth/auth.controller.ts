@@ -181,6 +181,7 @@ export class AuthController {
 
   @Post('password')
   @AllowUnentitled()
+  @SkipDayBudget()
   @SessionOnly()
   @HttpCode(200)
   @UseGuards(RetryAfterThrottlerGuard)
@@ -239,6 +240,7 @@ export class AuthController {
   }
 
   @Get('tokens')
+  @SkipDayBudget()
   @ApiOperation({ summary: 'List personal api tokens' })
   listTokens(@CurrentUser() user: User): Promise<ApiTokenItem[]> {
     return this.auth.listTokens(user);
@@ -258,6 +260,7 @@ export class AuthController {
 
   @Delete('tokens/:id')
   @AllowUnentitled()
+  @SkipDayBudget()
   @SessionOnly()
   @HttpCode(204)
   @ApiOperation({ summary: 'Revoke a personal api token' })

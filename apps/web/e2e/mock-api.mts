@@ -1391,22 +1391,13 @@ function busyOnce(req: IncomingMessage, pathname: string): boolean {
   return true;
 }
 
-const SERVED_PAST_THE_DAY = new Set([
-  "/health",
-  "/auth/status",
-  "/auth/me",
-  "/auth/plan",
-  "/auth/logout",
-  "/billing/catalog",
-  "/billing/checkout",
-  "/billing/portal",
-  "/billing/reconcile",
-]);
+const SERVED_PAST_THE_DAY =
+  /^(GET \/(health|auth\/(status|me|plan|tokens)|billing\/catalog|workspace\/team)|POST \/(auth\/(logout|password)|billing\/(checkout|portal|reconcile))|DELETE \/(auth\/tokens|workspace\/members)\/[^/]+)$/;
 
 function refusedByTheDay(req: IncomingMessage, pathname: string): boolean {
   return (
     hasCookie(req, DAY_BUDGET_SPENT_COOKIE, "1") &&
-    !SERVED_PAST_THE_DAY.has(pathname)
+    !SERVED_PAST_THE_DAY.test(`${req.method} ${pathname}`)
   );
 }
 
@@ -4033,6 +4024,20 @@ const routes: Route[] = [
         200,
         hasCookie(req, API_TOKENS_COOKIE, "many") ? API_TOKENS : [],
       ),
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/(auth\/tokens|workspace\/members)\/[^/]+$/,
+    handler: (_p, _req, res) => {
+      res.writeHead(204);
+      res.end();
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/auth\/password$/,
+    handler: (_p, req, res) =>
+      withBody<unknown>(req, res, () => json(res, 200, viewerOf(req))),
   },
   {
     method: "GET",
