@@ -27,6 +27,7 @@ import {
 import { isMissingResource } from './stripe-errors';
 import {
   heldForWorkspace,
+  matches,
   projectionOf,
   stateFrom,
   subscriptionIdOfSession,
@@ -413,16 +414,6 @@ function claimsSubscription(workspace: Workspace): boolean {
   );
 }
 
-function matches(workspace: Workspace, desired: SubscriptionState): boolean {
-  return (
-    workspace.subscriptionId === desired.subscriptionId &&
-    workspace.plan === desired.plan &&
-    workspace.subscriptionStatus === desired.status &&
-    workspace.cancelAtPeriodEnd === desired.cancelAtPeriodEnd &&
-    sameMoment(workspace.planExpiresAt, desired.planExpiresAt)
-  );
-}
-
 function standing(
   plan: string,
   status: string | null,
@@ -430,9 +421,4 @@ function standing(
 ): string {
   const held = `${plan}/${status ?? 'none'}`;
   return pendingPlan ? `${held} switching to ${pendingPlan}` : held;
-}
-
-function sameMoment(left: Date | null, right: Date | null): boolean {
-  if (left === null || right === null) return left === right;
-  return left.getTime() === right.getTime();
 }
