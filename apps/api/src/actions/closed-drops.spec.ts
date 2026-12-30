@@ -8,8 +8,23 @@ interface DropRow {
   closedAt: Date | null;
   firstSeenAt: Date;
   events: { occurredAt: Date }[];
-  evidence: unknown;
 }
+
+interface RunRow {
+  date: Date;
+  completedAt: Date;
+}
+
+const NOW = new Date('2026-07-20T03:00:00.000Z');
+
+const ran = (day: string, completedAt = `${day}T03:20:00.000Z`): RunRow => ({
+  date: new Date(`${day}T00:00:00.000Z`),
+  completedAt: new Date(completedAt),
+});
+
+const NIGHTLY = ['2026-07-04', '2026-07-05', '2026-07-06'].map((day) =>
+  ran(day),
+);
 
 const drop = (row: Partial<DropRow> = {}): DropRow => ({
   appId: 'app_1',
@@ -18,16 +33,21 @@ const drop = (row: Partial<DropRow> = {}): DropRow => ({
   closedAt: new Date('2026-07-06T09:00:00.000Z'),
   firstSeenAt: new Date('2026-07-04T03:00:00.000Z'),
   events: [],
-  evidence: { rule: 'rank.investigate_drop', changedAt: '2026-06-30' },
   ...row,
 });
 
-const load = async (rows: readonly DropRow[]) => {
+const load = async (rows: readonly DropRow[], runs = NIGHTLY) => {
   const findMany = jest.fn(() => Promise.resolve(rows));
-  const prisma = { actionItem: { findMany } } as unknown as PrismaService;
-  const closed = await loadClosedDrops(prisma, ['app_1', 'app_2']);
+  const prisma = {
+    actionItem: { findMany },
+    dailyRun: { findMany: () => Promise.resolve(runs) },
+  } as unknown as PrismaService;
+  const closed = await loadClosedDrops(prisma, ['app_1', 'app_2'], NOW);
   return { closed, findMany };
 };
+
+const toldOn = async (row: DropRow, runs?: RunRow[]) =>
+  (await load([row], runs)).closed.get('app_1')?.get('fp_drop');
 
 describe('loadClosedDrops', () => {
   it('reads the dismissed, the snoozed and the done, unverified rank drops of the apps', async () => {
@@ -47,7 +67,7 @@ describe('loadClosedDrops', () => {
     );
   });
 
-  it('answers the day each drop was closed, per app', async () => {
+  it('answers the last day each drop told before it was closed, per app', async () => {
     const { closed } = await load([
       drop(),
       drop({ appId: 'app_2', fingerprint: 'fp_other' }),
@@ -62,9 +82,36 @@ describe('loadClosedDrops', () => {
   });
 
   it('counts a drop done early enough to return from its closing day too', async () => {
-    const { closed } = await load([drop({ status: 'DONE' })]);
+    expect(await toldOn(drop({ status: 'DONE' }))).toBe('2026-07-06');
+  });
 
-    expect(closed.get('app_1')?.get('fp_drop')).toBe('2026-07-06');
+  it.each(['DISMISSED', 'DONE'] as const)(
+    'counts a drop %s before the run of that day up to the day before',
+    async (status) => {
+      const closedAt = new Date('2026-07-06T01:00:00.000Z');
+
+      expect(await toldOn(drop({ status, closedAt }))).toBe('2026-07-05');
+    },
+  );
+
+  it('counts a run that finished after midnight for the day it began', async () => {
+    const closedAt = new Date('2026-07-06T02:00:00.000Z');
+    const late = [
+      ran('2026-07-04', '2026-07-05T01:00:00.000Z'),
+      ran('2026-07-05', '2026-07-06T01:00:00.000Z'),
+    ];
+
+    expect(await toldOn(drop({ closedAt }), late)).toBe('2026-07-05');
+    expect(
+      await toldOn(
+        drop({ closedAt: new Date('2026-07-06T00:30:00.000Z') }),
+        late,
+      ),
+    ).toBe('2026-07-04');
+  });
+
+  it('takes the day before the closing when no finished run is recorded', async () => {
+    expect(await toldOn(drop(), [])).toBe('2026-07-05');
   });
 
   it('leaves out a row without a closing day', async () => {
@@ -76,17 +123,19 @@ describe('loadClosedDrops', () => {
   const snoozed = (events: DropRow['events']) =>
     drop({ status: 'SNOOZED', closedAt: null, events });
 
-  it('takes a sleeping drop as last read on the day the snooze was set', async () => {
-    const { closed } = await load([
-      snoozed([{ occurredAt: new Date('2026-07-05T09:00:00.000Z') }]),
-    ]);
+  it.each([
+    { setAt: '2026-07-05T09:00:00.000Z', told: '2026-07-05' },
+    { setAt: '2026-07-05T01:00:00.000Z', told: '2026-07-04' },
+  ])(
+    'takes a drop snoozed at $setAt as last read on $told',
+    async ({ setAt, told }) => {
+      const row = snoozed([{ occurredAt: new Date(setAt) }]);
 
-    expect(closed.get('app_1')?.get('fp_drop')).toBe('2026-07-05');
-  });
+      expect(await toldOn(row)).toBe(told);
+    },
+  );
 
-  it('takes the day the drop was first seen when nothing recorded the snooze', async () => {
-    const { closed } = await load([snoozed([])]);
-
-    expect(closed.get('app_1')?.get('fp_drop')).toBe('2026-07-04');
+  it('takes the run before the drop was first seen when nothing recorded the snooze', async () => {
+    expect(await toldOn(snoozed([]))).toBe('2026-07-03');
   });
 });

@@ -138,6 +138,7 @@ interface PrismaStubData {
     titles: string[];
   }>;
   heldActions?: HeldActionRow[];
+  dailyRuns?: { date: Date; completedAt: Date }[];
   keywordFields?: Array<{
     appId: string;
     localization: string;
@@ -270,6 +271,7 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
     ),
   },
+  dailyRun: { findMany: jest.fn(() => Promise.resolve(data.dailyRuns ?? [])) },
   searchSourceEpoch: {
     findMany: jest.fn(() => Promise.resolve(data.searchEpochs ?? [])),
   },
@@ -1250,8 +1252,9 @@ describe('ActionContextLoader', () => {
       ]);
     });
 
-    it('carries the rank drops the owner closed for good with the day they did', async () => {
+    it('carries the rank drops the owner closed with the last day they told', async () => {
       const prisma = buildPrisma({
+        dailyRuns: [{ date: NOW, completedAt: NOW }],
         heldActions: [
           {
             appId: 'app_1',

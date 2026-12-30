@@ -436,7 +436,7 @@ export class ActionContextLoader {
     const [anchors, closedDrops, reviewCaptureStarts, repliedNamedReviews] =
       await Promise.all([
         loadAnchors(this.prisma, appIds),
-        loadClosedDrops(this.prisma, appIds),
+        loadClosedDrops(this.prisma, appIds, now),
         loadReviewCaptureStarts(this.prisma, appIds),
         loadRepliedNamedReviews(this.prisma, appIds),
       ]);
