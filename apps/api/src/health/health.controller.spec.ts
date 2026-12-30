@@ -11,6 +11,7 @@ interface Options {
   dbUp?: boolean;
   dbHangs?: boolean;
   redisUp?: boolean;
+  refusedWrite?: string;
   lastRun?: string | null;
   storedRun?: { startedAt: Date | null; completedAt: Date | null };
   storedRunFails?: boolean;
@@ -27,6 +28,7 @@ function build(options: Options = {}) {
     dbUp = true,
     dbHangs = false,
     redisUp = true,
+    refusedWrite,
     lastRun = new Date().toISOString(),
     storedRun = { startedAt: null, completedAt: null },
     storedRunFails = false,
@@ -41,6 +43,11 @@ function build(options: Options = {}) {
   const client = {
     ping: jest.fn(() =>
       redisUp ? Promise.resolve('PONG') : Promise.reject(new Error('down')),
+    ),
+    set: jest.fn(() =>
+      refusedWrite
+        ? Promise.reject(new Error(refusedWrite))
+        : Promise.resolve('OK'),
     ),
     get: jest.fn().mockResolvedValue(lastRun),
   };
@@ -224,6 +231,17 @@ describe('HealthController', () => {
     expect(result.db).toBe('up');
     expect(result.redis).toBe('down');
     expect(result.pipeline).toBeNull();
+  });
+
+  it('reports redis down beside its pipeline while redis refuses writes', async () => {
+    const result = await build({
+      refusedWrite: "OOM command not allowed when used memory > 'maxmemory'.",
+      appStoreFailed: 2,
+    }).check();
+
+    expect(result.status).toBe('ok');
+    expect(result.redis).toBe('down');
+    expect(result.pipeline?.failedJobs).toBe(2);
   });
 
   it('reports redis up and no pipeline when a pipeline read fails after the ping', async () => {

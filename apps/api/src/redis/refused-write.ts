@@ -3,7 +3,7 @@ const WRITE_PROBE_SECONDS = 60;
 
 export const WRITE_PROBE_KEY = 'asobeast:write-probe';
 
-interface WriteProbe {
+export interface WriteProbe {
   set(
     key: string,
     value: string,
