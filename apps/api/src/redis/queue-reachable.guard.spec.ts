@@ -2,10 +2,13 @@ import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { FailFastRedis } from './fail-fast-redis';
 import { QueueReachableGuard } from './queue-reachable.guard';
-import { QUEUES_WORK_KEY } from './queues-work.decorator';
+import { QUEUES_WORK_KEY, whenBodyHas } from './queues-work.decorator';
 import { RedisUnavailableError } from './redis.errors';
 
-function contextWith(metadata: Record<string, unknown>): ExecutionContext {
+function contextWith(
+  metadata: Record<string, unknown>,
+  body?: unknown,
+): ExecutionContext {
   const handler = () => undefined;
   for (const [key, value] of Object.entries(metadata)) {
     Reflect.defineMetadata(key, value, handler);
@@ -13,6 +16,7 @@ function contextWith(metadata: Record<string, unknown>): ExecutionContext {
   return {
     getHandler: () => handler,
     getClass: () => class Controller {},
+    switchToHttp: () => ({ getRequest: () => ({ body }) }),
   } as unknown as ExecutionContext;
 }
 
@@ -37,7 +41,7 @@ describe('QueueReachableGuard', () => {
 
     await expect(
       guardWith(takesWrites).canActivate(
-        contextWith({ [QUEUES_WORK_KEY]: true }),
+        contextWith({ [QUEUES_WORK_KEY]: () => true }),
       ),
     ).resolves.toBe(true);
     expect(takesWrites).toHaveBeenCalledTimes(1);
@@ -50,8 +54,27 @@ describe('QueueReachableGuard', () => {
 
     await expect(
       guardWith(takesWrites).canActivate(
-        contextWith({ [QUEUES_WORK_KEY]: true }),
+        contextWith({ [QUEUES_WORK_KEY]: () => true }),
       ),
     ).rejects.toBeInstanceOf(RedisUnavailableError);
   });
+
+  it.each([
+    [{ active: true, note: 'n' }, 1],
+    [{ note: 'n' }, 0],
+    [undefined, 0],
+    ['text', 0],
+  ])(
+    'asks redis only for a request that queues work: %j',
+    async (body, asked) => {
+      const takesWrites = jest.fn().mockResolvedValue(undefined);
+      const resumes = whenBodyHas('active', true);
+
+      await guardWith(takesWrites).canActivate(
+        contextWith({ [QUEUES_WORK_KEY]: resumes }, body),
+      );
+
+      expect(takesWrites).toHaveBeenCalledTimes(asked);
+    },
+  );
 });
