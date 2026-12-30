@@ -1,4 +1,4 @@
-const REFUSED_WRITE = /\b(OOM|READONLY|MISCONF) /;
+const REFUSED_WRITE = /\b(OOM|READONLY|MISCONF|NOREPLICAS) /;
 const WRITE_PROBE_SECONDS = 60;
 
 export const WRITE_PROBE_KEY = 'asobeast:write-probe';

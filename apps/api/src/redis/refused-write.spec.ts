@@ -7,6 +7,7 @@ describe('refusedWriteOf', () => {
       'OOM',
       "OOM command not allowed when used memory > 'maxmemory'. script: d96ca626, on @user_script:217.",
     ],
+    ['NOREPLICAS', 'NOREPLICAS Not enough good replicas to write.'],
     ['READONLY', "READONLY You can't write against a read only replica."],
     [
       'MISCONF',

@@ -36,7 +36,7 @@ export class RedisOutageLog {
   reportRefusedWrite(reply: string): void {
     if (!this.refusedWrites.opens()) return;
     this.logger.error(
-      `redis refuses writes with ${reply}, so queued work waits and rate limits fail fast`,
+      `redis refuses writes with ${reply}, so queued work and sign ins wait`,
     );
   }
 }

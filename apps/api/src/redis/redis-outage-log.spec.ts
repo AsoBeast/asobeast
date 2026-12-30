@@ -74,9 +74,7 @@ describe('RedisOutageLog', () => {
     jest.advanceTimersByTime(OUTAGE_WARN_INTERVAL_MS - 1);
     log.reportRefusedWrite('OOM');
     expect(failed.mock.calls).toEqual([
-      [
-        'redis refuses writes with OOM, so queued work waits and rate limits fail fast',
-      ],
+      ['redis refuses writes with OOM, so queued work and sign ins wait'],
     ]);
 
     jest.advanceTimersByTime(1);

@@ -2,6 +2,7 @@ import { GoneException, Logger, NotFoundException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisUnavailableError } from '../redis/redis.errors';
 import { sha256 } from './password-hash';
 import {
   PasswordResetService,
@@ -134,6 +135,23 @@ describe('PasswordResetService', () => {
     expect(claim).toHaveBeenCalledWith(ACCOUNT.email, NOW);
     expect(update).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('answers as for an unknown address when the count is lost to redis', async () => {
+    claim.mockRejectedValue(new RedisUnavailableError(5));
+
+    await expect(build().request(ACCOUNT.email, NOW)).resolves.toBeUndefined();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('never hides another failure of the count', async () => {
+    claim.mockRejectedValue(new Error('WRONGTYPE Operation against a key'));
+
+    await expect(build().request(ACCOUNT.email, NOW)).rejects.toThrow(
+      'WRONGTYPE',
+    );
   });
 
   it('keeps the token usable when the email could not be delivered', async () => {
