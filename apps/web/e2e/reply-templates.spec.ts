@@ -206,15 +206,16 @@ test("lists only the templates for the store", async ({ page }) => {
 });
 
 test("works with the keyboard alone", async ({ page, browserName }) => {
-  await Promise.all([
-    page.waitForResponse(/\/api\/backend\/review-reply-templates$/),
-    openReply(page, TEMPLATES_PLAY_APP, "tpl-2"),
-  ]);
+  await openReply(page, TEMPLATES_PLAY_APP, "tpl-2");
   await expect(field(page)).toBeFocused();
 
   await page.keyboard.press(
     browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab",
   );
+  await expect(templates(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(item(page, "Bug noted")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(templates(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(item(page, "Bug noted")).toBeFocused();

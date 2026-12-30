@@ -361,6 +361,7 @@ test("a section stays in place after its element is drawn again", async ({
 }) => {
   await page.goto("/apps/app-1/audit#ai-analysis");
   await expectOpenedAt(page, "ai-analysis");
+  await hydrated(page.locator("#ai-analysis"));
 
   await page.evaluate(() => {
     const section = document.getElementById("ai-analysis");
