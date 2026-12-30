@@ -2,22 +2,28 @@ import type { Page, Route } from "@playwright/test";
 import { hydrated } from "./hydrated.mts";
 import { expect, test } from "./session.mts";
 
-const COMPARE_PATH = "/api/backend/apps/app-1/keywords/compare";
+const DISCOVERY_PATH = "/api/backend/apps/app-1/competitors/discovery";
+const DISCOVERY_CARD = "Apps you don’t track yet";
 
-const matrixRow = (page: Page, text: string) =>
-  page
-    .getByRole("table", { name: /compared with each tracked competitor/ })
-    .getByRole("row")
-    .filter({ hasText: text });
+const discoveryTable = (page: Page) =>
+  page.getByRole("region", { name: DISCOVERY_CARD }).getByRole("table");
 
-const isGapsRead = (url: URL) =>
-  url.pathname === COMPARE_PATH && url.searchParams.get("onlyGaps") === "true";
+const isDiscoveryRead = (url: URL) =>
+  url.pathname === DISCOVERY_PATH && url.searchParams.get("days") === "90";
 
-test("try again refetches a comparison that failed after the competitors page was open", async ({
+async function openLongerWindow(page: Page): Promise<void> {
+  const longer = page
+    .getByRole("tablist", { name: "Discovery window" })
+    .getByRole("tab", { name: "90d" });
+  await hydrated(longer);
+  await longer.click();
+}
+
+test("try again refetches a list that failed after the competitors page was open", async ({
   page,
 }) => {
   let failing = false;
-  await page.route(isGapsRead, (route) =>
+  await page.route(isDiscoveryRead, (route) =>
     failing
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback(),
@@ -26,9 +32,7 @@ test("try again refetches a comparison that failed after the competitors page wa
   await page.waitForLoadState("networkidle");
 
   failing = true;
-  const onlyGaps = page.getByRole("switch", { name: "only gaps" });
-  await hydrated(onlyGaps);
-  await onlyGaps.click();
+  await openLongerWindow(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")
@@ -37,21 +41,21 @@ test("try again refetches a comparison that failed after the competitors page wa
 
   failing = false;
   const refetched = page.waitForRequest((request) =>
-    isGapsRead(new URL(request.url())),
+    isDiscoveryRead(new URL(request.url())),
   );
   await boundary.getByRole("button", { name: "Try again" }).click();
   await refetched;
 
   await expect(boundary).toBeHidden();
-  await expect(page).toHaveURL(/onlyGaps=true/);
-  await expect(matrixRow(page, "productivity app")).toBeVisible();
+  await expect(page).toHaveURL(/days=90/);
+  await expect(discoveryTable(page)).toBeVisible();
 });
 
 test("a double press on try again refetches once and keeps the page", async ({
   page,
 }) => {
   let failing = false;
-  await page.route(isGapsRead, (route) =>
+  await page.route(isDiscoveryRead, (route) =>
     failing
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback(),
@@ -60,9 +64,7 @@ test("a double press on try again refetches once and keeps the page", async ({
   await page.waitForLoadState("networkidle");
 
   failing = true;
-  const onlyGaps = page.getByRole("switch", { name: "only gaps" });
-  await hydrated(onlyGaps);
-  await onlyGaps.click();
+  await openLongerWindow(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")
@@ -75,12 +77,12 @@ test("a double press on try again refetches once and keeps the page", async ({
   });
   const reads: string[] = [];
   page.on("request", (request) => {
-    if (isGapsRead(new URL(request.url()))) reads.push(request.url());
+    if (isDiscoveryRead(new URL(request.url()))) reads.push(request.url());
   });
   await boundary.getByRole("button", { name: "Try again" }).dblclick();
 
   await expect(boundary).toBeHidden();
-  await expect(matrixRow(page, "productivity app")).toBeVisible();
+  await expect(discoveryTable(page)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-kept", "true");
   expect(reads).toHaveLength(1);
 });
@@ -104,12 +106,10 @@ test("try again also recovers the shell reads that failed with the page", async 
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback();
   await page.route(isShellRead, answer);
-  await page.route(isGapsRead, answer);
+  await page.route(isDiscoveryRead, answer);
 
   await page.goto("/apps/app-1/competitors");
-  const onlyGaps = page.getByRole("switch", { name: "only gaps" });
-  await hydrated(onlyGaps);
-  await onlyGaps.click();
+  await openLongerWindow(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")
@@ -135,7 +135,7 @@ test("try again also recovers the shell reads that failed with the page", async 
 
 test("try again keeps focus off the page body", async ({ page }) => {
   let failing = false;
-  await page.route(isGapsRead, (route) =>
+  await page.route(isDiscoveryRead, (route) =>
     failing
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback(),
@@ -144,9 +144,7 @@ test("try again keeps focus off the page body", async ({ page }) => {
   await page.waitForLoadState("networkidle");
 
   failing = true;
-  const onlyGaps = page.getByRole("switch", { name: "only gaps" });
-  await hydrated(onlyGaps);
-  await onlyGaps.click();
+  await openLongerWindow(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")

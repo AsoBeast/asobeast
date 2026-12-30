@@ -189,6 +189,7 @@ export function MetadataAuditView({
                   value={field.value ?? ""}
                   limit={field.limit}
                   indexed={field.indexed}
+                  unread={field.unread}
                   issues={field.issues}
                   className={
                     field.field === "description"

@@ -18,6 +18,7 @@ import {
 export interface ListingFieldTexts {
   title: string;
   subtitle: string | null;
+  subtitleUnread?: boolean;
   summary: string | null;
   description: string;
   keywordField: string;
@@ -29,6 +30,7 @@ export const listingFieldTexts = (
 ): ListingFieldTexts => ({
   title: view?.title ?? '',
   subtitle: view?.subtitle ?? null,
+  subtitleUnread: view?.subtitleUnread,
   summary: view?.summary ?? null,
   description: view?.description ?? '',
   keywordField,
@@ -167,12 +169,15 @@ function appStoreFieldAudits(
       texts.title,
       lintTitle(texts.title, 30, store, context),
     ),
-    fieldAudit(
-      store,
-      'subtitle',
-      subtitle,
-      lintSubtitle(subtitle, context, 30),
-    ),
+    {
+      ...fieldAudit(
+        store,
+        'subtitle',
+        subtitle,
+        lintSubtitle(subtitle, context, 30),
+      ),
+      ...(texts.subtitleUnread ? { unread: true } : {}),
+    },
     ...keywordField,
     fieldAudit(
       store,

@@ -299,6 +299,20 @@ describe('AuditContextLoader.load', () => {
     expect(context.keywords[0]?.uncovered).toBe(true);
   });
 
+  it.each([
+    [{ subtitle: null, subtitleUnread: true }, true],
+    [{ subtitle: null, subtitleUnread: false }, false],
+    [null, false],
+  ])('reads from %j whether the subtitle is unread', async (latest, unread) => {
+    const { loader } = buildLoader({
+      snapshotFindFirst: jest
+        .fn()
+        .mockResolvedValue(latest && { title: 'Habit Tracker', ...latest }),
+    });
+
+    expect((await loader.load('app-1')).subtitleUnread).toBe(unread);
+  });
+
   it('maps each competitor from its latest snapshot', async () => {
     const { loader } = buildLoader();
     const context = await loader.load('app-1');

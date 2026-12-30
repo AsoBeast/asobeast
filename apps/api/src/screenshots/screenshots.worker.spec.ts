@@ -43,13 +43,20 @@ const build = () => {
 };
 
 describe('ScreenshotsWorker.process', () => {
-  it('reads the snapshot the job names', async () => {
-    const { worker, read } = build();
+  it.each([
+    [0, false],
+    [2, false],
+    [3, true],
+  ])(
+    'reads the snapshot the job names after %i failed attempts',
+    async (made, final) => {
+      const { worker, read } = build();
 
-    await worker.process(job());
+      await worker.process(job({ attemptsMade: made }));
 
-    expect(read).toHaveBeenCalledWith('snap_1');
-  });
+      expect(read).toHaveBeenCalledWith('snap_1', { made, final });
+    },
+  );
 
   it('refuses a job that carries no workspace', async () => {
     const { worker, read } = build();

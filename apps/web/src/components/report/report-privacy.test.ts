@@ -216,6 +216,13 @@ describe("printedField", () => {
     expect(JSON.stringify(printed)).not.toContain("secretword");
   });
 
+  it("carries whether the field was read", () => {
+    const subtitle = field("subtitle", []);
+
+    expect(printedField({ ...subtitle, unread: true }).unread).toBe(true);
+    expect(printedField(subtitle).unread).toBeUndefined();
+  });
+
   it("says each finding of a public field once", () => {
     expect(
       printedField(field("title", ["Too short.", "Too short."])),

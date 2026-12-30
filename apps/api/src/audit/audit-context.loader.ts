@@ -393,6 +393,7 @@ export class AuditContextLoader {
       country: app.country,
       title: latest?.title ?? '',
       subtitle: latest?.subtitle ?? null,
+      subtitleUnread: latest?.subtitleUnread ?? false,
       summary: latest?.summary ?? null,
       description: latest?.description ?? '',
       keywordField,

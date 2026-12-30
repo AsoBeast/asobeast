@@ -29,6 +29,23 @@ export const OFFERED_PLAN: AccountPlan = {
   },
 };
 
+export const PAID_PLAN: AccountPlan = {
+  ...OFFERED_PLAN,
+  plan: "indie",
+  displayName: "Indie",
+  entitled: true,
+  hasBillingAccount: true,
+  subscribed: true,
+  renewsAt: "2027-01-09T00:00:00.000Z",
+  upgradeTo: "ultimate",
+  limits: PLAN_LIMITS.indie,
+  trialOffer: undefined,
+  usage: {
+    apps: { used: 3, limit: PLAN_LIMITS.indie.apps },
+    keywordMarkets: { used: 240, limit: PLAN_LIMITS.indie.keywordMarkets },
+  },
+};
+
 export const CATALOG: BillingCatalog = {
   enabled: true,
   prices: [

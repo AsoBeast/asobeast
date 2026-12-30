@@ -68,7 +68,7 @@ export function FacetFilter<T extends string>({
       <PopoverContent
         align="start"
         aria-label={`Filter by ${title.toLowerCase()}`}
-        className="w-60 p-0"
+        className="max-h-(--radix-popover-content-available-height) w-60 p-0"
       >
         <Command>
           <CommandInput

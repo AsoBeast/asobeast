@@ -2,13 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { ChangesService } from '../changes/changes.service';
 import { listingIn } from '../apps/listing';
 import { PrismaService } from '../prisma/prisma.service';
-import { diffCaptions } from './caption-diff';
-
-interface SettledRow {
-  status: string;
-  caption: string | null;
-  recipe: string | null;
-}
+import {
+  compareCaptions,
+  isSettled,
+  type SettledScreenshot,
+} from './caption-comparison';
 
 interface SnapshotRef {
   id: string;
@@ -16,24 +14,6 @@ interface SnapshotRef {
   capturedAt: Date;
   listing: { home: string; market: string; localization: string | null };
 }
-
-const isSettled = (rows: SettledRow[]): boolean =>
-  rows.length > 0 &&
-  rows.every((row) => row.status === 'read' || row.status === 'blank');
-
-const recipeOf = (rows: SettledRow[]): string | null => {
-  const recipes = new Set(rows.map((row) => row.recipe));
-  return recipes.size === 1 ? [...recipes][0] : null;
-};
-
-const comparable = (before: SettledRow[], after: SettledRow[]): boolean => {
-  if (!isSettled(before) || !isSettled(after)) return false;
-  const recipe = recipeOf(before);
-  return recipe !== null && recipe === recipeOf(after);
-};
-
-const captionsOf = (rows: SettledRow[]): string[] =>
-  rows.flatMap((row) => (row.caption === null ? [] : [row.caption]));
 
 @Injectable()
 export class CaptionChangeRecorder {
@@ -85,31 +65,31 @@ export class CaptionChangeRecorder {
 
   private async compare(
     later: SnapshotRef,
-    before: SettledRow[],
-    after: SettledRow[],
+    before: SettledScreenshot[],
+    after: SettledScreenshot[],
   ): Promise<void> {
-    if (!comparable(before, after)) return;
-    const { added, removed } = diffCaptions(
-      captionsOf(before),
-      captionsOf(after),
-    );
-    if (added.length === 0 && removed.length === 0) return;
+    const comparison = compareCaptions(before, after);
+    if (comparison === null) return;
+    if (comparison.added.length + comparison.removed.length === 0) return;
     await this.changes.recordCaptionChange({
       appId: later.appId,
       listing: later.listing,
       since: later.capturedAt,
-      before: captionsOf(before),
-      after: captionsOf(after),
-      added,
-      removed,
+      ...comparison,
     });
   }
 
-  private rows(snapshotId: string): Promise<SettledRow[]> {
+  private rows(snapshotId: string): Promise<SettledScreenshot[]> {
     return this.prisma.snapshotScreenshot.findMany({
       where: { snapshotId },
       orderBy: { position: 'asc' },
-      select: { status: true, caption: true, recipe: true },
+      select: {
+        position: true,
+        assetKey: true,
+        status: true,
+        caption: true,
+        recipe: true,
+      },
     });
   }
 }

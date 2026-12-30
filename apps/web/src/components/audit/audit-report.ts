@@ -4,7 +4,6 @@ import type {
   AuditRecommendation,
 } from "@asobeast/shared";
 import {
-  availabilityLabel,
   BUCKET_LABEL,
   BUCKETS,
   EFFORT_LABEL,
@@ -15,6 +14,7 @@ import {
   percent,
   scoreStatus,
   STATUS_LABEL,
+  unscoredNote,
 } from "./audit-copy";
 import { pluralize, storeLabel } from "@/lib/format";
 import {
@@ -79,7 +79,7 @@ const factorNotes = (
   );
   const scored = factor.checks.filter((check) => check.score !== null).length;
   return (
-    availabilityLabel(factor.availability, audit.store) ??
+    unscoredNote(factor, audit.store) ??
     (firstIssue
       ? `${firstIssue.label}: ${firstIssue.detail}`
       : `${scored} of ${factor.checks.length} checks scored`)

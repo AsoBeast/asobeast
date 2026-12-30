@@ -6,14 +6,14 @@ import {
   exportTables,
   keyRange,
   keysAfter,
-  withoutSecrets,
+  withoutWithheldFields,
 } from './export-tables';
 import { TENANT_TABLES } from '../common/tenancy/tenant-tables';
 
-describe('withoutSecrets', () => {
+describe('withoutWithheldFields', () => {
   it('drops every credential shaped field', () => {
     expect(
-      withoutSecrets({
+      withoutWithheldFields({
         id: 'u1',
         email: 'owner@example.com',
         passwordHash: 'argon2id$...',
@@ -26,7 +26,7 @@ describe('withoutSecrets', () => {
 
   it('drops the credential state of a member and keeps the rest of the row', () => {
     expect(
-      withoutSecrets({
+      withoutWithheldFields({
         id: 'u2',
         workspaceId: 'ws1',
         email: 'member@example.com',
@@ -54,7 +54,7 @@ describe('withoutSecrets', () => {
 
   it('drops the checkout claim and session of a workspace and keeps its billing facts', () => {
     expect(
-      withoutSecrets({
+      withoutWithheldFields({
         id: 'ws1',
         plan: 'indie',
         billingCustomerId: 'cus_1',
@@ -73,7 +73,7 @@ describe('withoutSecrets', () => {
   });
 
   it('keeps a row that carries no secret', () => {
-    expect(withoutSecrets({ id: 'app1', name: 'Focus' })).toEqual({
+    expect(withoutWithheldFields({ id: 'app1', name: 'Focus' })).toEqual({
       id: 'app1',
       name: 'Focus',
     });
@@ -81,13 +81,17 @@ describe('withoutSecrets', () => {
 
   it('drops the sealed credential from an exported connection row', () => {
     expect(
-      withoutSecrets({ id: 'c1', credentialCiphertext: 'v1.x', issuerId: 'y' }),
+      withoutWithheldFields({
+        id: 'c1',
+        credentialCiphertext: 'v1.x',
+        issuerId: 'y',
+      }),
     ).toEqual({ id: 'c1', issuerId: 'y' });
   });
 
   it('passes a non object through', () => {
-    expect(withoutSecrets(null)).toBeNull();
-    expect(withoutSecrets(7)).toBe(7);
+    expect(withoutWithheldFields(null)).toBeNull();
+    expect(withoutWithheldFields(7)).toBe(7);
   });
 });
 

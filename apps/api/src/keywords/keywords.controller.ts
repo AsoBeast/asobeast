@@ -47,7 +47,7 @@ import { KeywordSuggestionService } from './keyword-suggestion.service';
 import { KeywordsService } from './keywords.service';
 import { SpiderService } from './spider.service';
 import { StoreDeadlineInterceptor } from '../store-providers/store-deadline.interceptor';
-import { QueuesWork } from '../redis/queues-work.decorator';
+import { QueuesWork, whenBodyHas } from '../redis/queues-work.decorator';
 import { LoadsKeywords } from '../keyword-load/loads-keywords.decorator';
 
 @ApiTags('keywords')
@@ -110,7 +110,7 @@ export class KeywordsController {
     summary:
       'Show how the listing of an app and of each competitor matches one tracked keyword',
     description:
-      'Reads stored data only and makes no store request. The app comes first, then every competitor. words are the distinct words of the keyword. Each listing is one localization the keyword market searches (localization and role are null on Google Play), judged field by field: phrase is the verdict of the metadata coverage table, a word match is exact, folded (found only with accents ignored, never counted) or none, and segments split the field text into matched and unmatched runs (null for a Google Play long description). placement is the strongest place the keyword reaches in one localization: a field holding the whole phrase, else split (every word across fields of that localization), else partial, else none; an app placement is the best of its listings, and words never combine across localizations. ranking null means never checked; position null means checked and not found within depth. resultCount only says whether the latest search listed no apps: 0 means the store lists no apps for this search, every other value repeats the depth of the same row, and null means the count was not recorded. listingCountry names the market whose listing was read, the home market when the keyword market has none. unread lists the localizations the market searches whose text has not been captured for that app. rating comes from the listing read and names its market. insight is a rule of thumb set only on a competitor that ranks above the app while the app has been checked; ignore a rule you do not know. standing.recentChange is the newest listing change of the market or keyword field save it reads, at most 28 days old.',
+      'Reads stored data only and makes no store request. The app comes first, then every competitor. words are the distinct words of the keyword. Each listing is one localization the keyword market searches (localization and role are null on Google Play), judged field by field: phrase is the verdict of the metadata coverage table, a word match is exact, folded (found only with accents ignored, never counted) or none, and segments split the field text into matched and unmatched runs (null for a Google Play long description). placement is the strongest place the keyword reaches in one localization: a field holding the whole phrase, else split (every word across fields of that localization), else partial, else none; an app placement is the best of its listings, and words never combine across localizations. ranking null means never checked; position null means checked and not found within depth. resultCount only says whether the latest search listed no apps: 0 means the store lists no apps for this search, every other value repeats the depth of the same row, and null means the count was not recorded. listingCountry names the market whose listing was read, the home market when the keyword market has none. unread lists the localizations the market searches whose text has not been captured for that app; unread true on a field means the store page did not give its text, so the field is unknown rather than empty. rating comes from the listing read and names its market. insight is a rule of thumb set only on a competitor that ranks above the app while the app has been checked, and null when an unread field leaves nothing certain to say; standing.missingWords and foldedWords are empty for the same reason. Ignore a rule you do not know. standing.recentChange is the newest listing change of the market or keyword field save it reads, at most 28 days old.',
   })
   breakdown(
     @Param('id') id: string,
@@ -206,7 +206,7 @@ export class KeywordsController {
 
   @Patch('keywords/:keywordId')
   @LoadsKeywords()
-  @QueuesWork()
+  @QueuesWork(whenBodyHas('active', true))
   @ApiOperation({
     summary: 'Update a tracked keyword active flag or relevance',
     description:
@@ -231,7 +231,7 @@ export class KeywordsController {
   }
 
   @Post('keywords/bulk')
-  @QueuesWork()
+  @QueuesWork(whenBodyHas('action', 'resume'))
   @HttpCode(200)
   @ApiOperation({
     summary: 'Pause, resume, untrack or tag many tracked keywords',

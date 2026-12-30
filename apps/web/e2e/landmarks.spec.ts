@@ -1,4 +1,5 @@
-import { test as signedOut, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test as signedOut } from "./clocked.mts";
 import { expect, test } from "./session.mts";
 import { seedCookies, SIGNED_IN_ROUTES, SIGNED_OUT_ROUTES } from "./routes.mts";
 

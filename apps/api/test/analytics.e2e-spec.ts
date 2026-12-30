@@ -26,7 +26,8 @@ import {
 } from '../src/store-providers/star-counts.fixture';
 import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
-import { addDays } from '../src/analytics/days';
+import { formatEmail } from '../src/alerts/email-format';
+import { addDays, utcToday } from '../src/analytics/days';
 import { ShareOfVoiceService } from '../src/analytics/share-of-voice.service';
 import { DigestService } from '../src/analytics/digest.service';
 import { KeywordsService } from '../src/keywords/keywords.service';
@@ -1138,6 +1139,24 @@ describe('AnalyticsController (e2e)', () => {
     expect(summary.coverage.uncoveredHighOpportunity).toEqual([]);
   });
 
+  it('says when the subtitle was not read, and nothing when it was', async () => {
+    const id = await seed();
+    const coverageOf = async () =>
+      ((await api.get(`/apps/${id}/summary`).expect(200)).body as AppSummary)
+        .coverage;
+    expect(await coverageOf()).not.toHaveProperty('subtitleUnread');
+
+    await prisma.appSnapshot.updateMany({
+      where: { appId: id },
+      data: { subtitle: null, subtitleUnread: true },
+    });
+
+    expect(await coverageOf()).toMatchObject({
+      inSubtitle: 0,
+      subtitleUnread: true,
+    });
+  });
+
   const seedMidRun = async (): Promise<string> => {
     const created = await prisma.app.create({
       data: {
@@ -1914,6 +1933,38 @@ describe('AnalyticsController (e2e)', () => {
       averageDelta7d: null,
     });
   });
+
+  it.each([
+    { change: 6, delta7d: null, line: 'Audit 48 (—)' },
+    { change: 8, delta7d: 0, line: 'Audit 48 (+0)' },
+  ])(
+    'compares audit scores of one set of rules, changed $change days ago',
+    async ({ change, delta7d, line }) => {
+      const id = await seed();
+      await prisma.auditScore.createMany({
+        data: Array.from({ length: 15 }, (_, age) => ({
+          appId: id,
+          date: addDays(utcToday(), -age),
+          overall: age <= change ? 48 : 54,
+          coveredWeight: 100,
+          totalWeight: 100,
+          factors: [],
+          rubricVersion: age <= change ? 'v4' : 'v3',
+        })),
+      });
+
+      const insights = (await api.get('/portfolio/insights').expect(200))
+        .body as PortfolioInsights;
+      const digest = await asWorkspace(app, () =>
+        app.get(DigestService).buildDigest(2),
+      );
+      const email = await formatEmail(digest);
+
+      expect(insights.apps[0].audit).toEqual({ current: 48, delta7d });
+      expect(digest.apps[0].audit).toEqual({ current: 48, delta7d });
+      expect(email.text).toContain(line);
+    },
+  );
 
   it('blends visibility across a linked pair', async () => {
     const { id, group, play } = await seedLinkedPair();

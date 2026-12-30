@@ -26,7 +26,7 @@ const COLLECTED = ["rankings", "scores"];
 const VISIBILITY_TITLE = `Search visibility, last ${presetDays(REPORT_RANGE)} days`;
 
 function Collecting({ reads }: { reads: ReportReads }) {
-  const read = useQuery(reads.firstRun);
+  const read = useQuery(reads.progress);
   const { data, dataUpdatedAt } = read;
   if (failedRead(read)) {
     return (
@@ -36,8 +36,8 @@ function Collecting({ reads }: { reads: ReportReads }) {
       />
     );
   }
-  if (!data || data.complete) return null;
-  return firstRunRows(data, dataUpdatedAt)
+  if (!data || data.firstRun.complete) return null;
+  return firstRunRows(data.firstRun, dataUpdatedAt)
     .filter(
       ({ stage, state }) => COLLECTED.includes(stage) && state !== "ready",
     )
