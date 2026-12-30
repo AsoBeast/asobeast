@@ -9,6 +9,7 @@ import {
 import * as argon2 from 'argon2';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisUnavailableError } from '../redis/redis.errors';
 import { revokeApiTokens } from './api-token-revocation';
 import { endSessions } from './session-store';
 import { sha256 } from './password-hash';
@@ -63,13 +64,12 @@ export class PasswordResetService {
   }
 
   private async issue(email: string, now: Date): Promise<void> {
-    if (!(await this.limiter.claim(email, now))) return;
-
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true, email: true },
     });
     if (!user) return;
+    if (!(await this.claimed(user.email, now))) return;
 
     const token = randomBytes(24).toString('hex');
     await this.prisma.user.update({
@@ -81,6 +81,15 @@ export class PasswordResetService {
     });
 
     this.dispatch(user.email, token);
+  }
+
+  private async claimed(email: string, now: Date): Promise<boolean> {
+    try {
+      return await this.limiter.claim(email, now);
+    } catch (error) {
+      if (error instanceof RedisUnavailableError) return false;
+      throw error;
+    }
   }
 
   private dispatch(email: string, token: string): void {

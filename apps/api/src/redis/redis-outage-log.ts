@@ -24,7 +24,7 @@ class LogWindow {
 export class RedisOutageLog {
   private readonly logger = new Logger(RedisOutageLog.name);
   private readonly unreachable = new LogWindow();
-  private readonly full = new LogWindow();
+  private readonly refusedWrites = new LogWindow();
 
   report(error: unknown): void {
     if (!this.unreachable.opens()) return;
@@ -33,10 +33,10 @@ export class RedisOutageLog {
     );
   }
 
-  reportFull(): void {
-    if (!this.full.opens()) return;
+  reportRefusedWrite(reply: string): void {
+    if (!this.refusedWrites.opens()) return;
     this.logger.error(
-      'redis is full, so queued work waits until memory is freed',
+      `redis refuses writes with ${reply}, so queued work and sign ins wait`,
     );
   }
 }

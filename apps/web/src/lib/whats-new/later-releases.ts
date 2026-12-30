@@ -11,27 +11,32 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "A full report for each app",
-        text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it.",
+        text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it. Leave it open right after an import and it fills in by itself.",
       },
       {
         kind: "fixed",
         title: "No more advice to make claims you cannot keep",
-        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject.",
+        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject. AI drafts for the App Store now avoid calling your app the best, the top or number one too, and you see a warning when a title or subtitle still does so in English. For a keyword such as best puzzle games, the audit looks for puzzle games instead. It asks for no words from a keyword such as top 40 radio, because radio alone means something else.",
       },
       {
         kind: "fixed",
         title: "No advice to promise no ads when the app shows them",
-        text: "An app whose Google Play page says it shows ads is no longer told to write that it has none. The App Store never says, so there an action adds such words to the hidden keyword field only.",
+        text: "An app whose Google Play page says it shows ads is no longer told to write that it has none. The App Store never says whether an app shows ads, so there an action suggests such words for the hidden keyword field only. AsoBeast recognizes the common ways to promise no ads in many languages, but a rare wording can still be advised.",
       },
       {
         kind: "fixed",
         title: "A waiting keyword says so in its title",
-        text: "An action whose keyword has to wait no longer tells you to add it. Its title now says to leave your listing as it is, and its steps say why.",
+        text: "An action whose keyword has to wait no longer tells you to add it. Its title now says to leave your listing as it is, and its steps say why. The AI summary of such an action is now written from the reason for the wait. Before, it could suggest adding the keyword.",
       },
       {
         kind: "fixed",
         title: "One bad day no longer opens a drop action",
         text: "The Action Center now waits until a second day shows the same fall before it reports a drop in your rankings, so a single failed check of the store no longer alarms you.",
+      },
+      {
+        kind: "fixed",
+        title: "One ranking drop stays one action",
+        text: "An action about a small, unexplained ranking drop now stays open for up to two weeks while three or more of its keywords are still down. Before, it closed after two days and could come back with a second email. While an action about a drop is open, a deeper fall after your own change or a keyword you resume no longer opens a second one for it. If you marked that action done, dismissed it or snoozed it before the rankings fell further, a new one can still open. A few days without checks no longer close the action and bring it back, and one day of failed checks no longer changes its points, its keywords or its chart.",
       },
       {
         kind: "fixed",
@@ -41,7 +46,12 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "fixed",
         title: "Fairer audit scores outside English",
-        text: "The checks for a call to action and social proof only read English, so a description in another language is no longer marked down for them. Its audit score can change once, and the chart marks that day.",
+        text: "The checks for a call to action and social proof only read English, so a description in another language is no longer marked down for them. Its audit score can change once, and the chart marks that day. Other changes in this release can also move the audit score of any app once, so the weekly digest shows no rise or fall of that score in the first week.",
+      },
+      {
+        kind: "fixed",
+        title: "A subtitle that was not read is not called empty",
+        text: "When AsoBeast cannot read the subtitle of an App Store app, the audit now says so instead of telling you to add one. The subtitle stays out of the score until it is read.",
       },
       {
         kind: "fixed",
@@ -59,6 +69,46 @@ export const LATER_RELEASES: readonly Release[] = [
         text: "A short opening that says what the app does, a web address in the first line and an award you name now count. Short release notes are called short, not empty.",
       },
       {
+        kind: "fixed",
+        title: "Tag every selected keyword at once",
+        text: "Adding or removing a tag now works for a long selection of keywords in one step and no longer stops halfway. The Tag picker also stays on the screen when you have many tags: its list scrolls, and typing narrows it.",
+      },
+      {
+        kind: "fixed",
+        title: "Links open at the right section",
+        text: "A link to one section of a page, such as Alert settings, now opens at that section, and so does a link in an email while you are signed in. The next links you follow work too, and Settings in the sidebar opens at the top.",
+      },
+      {
+        kind: "fixed",
+        title: "One bad screenshot no longer hides the other captions",
+        text: "When the store cannot deliver one screenshot, or one takes too long to read, the captions of the others are now still read. Changes to them show in the timeline too, unless the missing one makes them uncertain.",
+      },
+      {
+        kind: "fixed",
+        title: "A reply typed too early is kept",
+        text: "A reply you start to type while the reviews page is still loading now stays in the field, with the caret where you left it. Before, the text could vanish once the page was ready.",
+      },
+      {
+        kind: "fixed",
+        title: "Chinese, Japanese and Arabic commas in keyword fields",
+        text: "A keyword field typed with Chinese, Japanese or Arabic commas is now saved as separate keywords. If yours was saved as one long phrase, type it again. A field imported from App Store Connect corrects itself with the next daily sync, as long as your plan has room for the extra keywords.",
+      },
+      {
+        kind: "fixed",
+        title: "No repeated words in the suggested keyword field",
+        text: "The suggested App Store keyword field now writes a word that several keywords share only once, which leaves room for other keywords.",
+      },
+      {
+        kind: "fixed",
+        title: "Billing stays open when the requests of the day are used up",
+        text: "The owner of a workspace that has used up its requests of the day can still open the plan page, manage billing and upgrade, instead of waiting until midnight UTC. Everyone in the workspace can still sign out, revoke their own API tokens and change their password, and the owner can remove a member.",
+      },
+      {
+        kind: "improved",
+        title: "More room to browse on the Indie plan",
+        text: "On the Indie plan and during a trial you can now open twice as many pages a minute before you are asked to slow down. On every plan, pages that load at the same time now wait a moment for their turn instead of failing at once.",
+      },
+      {
         kind: "improved",
         title: "Clearer words to add",
         text: "When the words to add do not read well on their own, as with to do list, the advice now asks you to work them into a phrase that makes sense.",
@@ -71,12 +121,12 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "Alert emails in your time zone",
-        text: "An email about a single alert, sent to the address you sign in with, now shows its time in the time zone and on the clock you chose in Settings, with the difference from UTC beside it. Chose nothing? It follows the time zone your browser last reported, on a 24 hour clock. Teammates each read their own time. Any other address still reads UTC, and days in reports stay UTC days.",
+        text: "Emails about a single alert and the weekly digest now show their time in the time zone and on the clock you chose in Settings. This works for the address you sign in with, and the difference from UTC stands beside the time. Chose nothing? It follows the time zone your browser last reported, on a 24 hour clock. Teammates each read their own time. Any other address still reads UTC, and days in reports stay UTC days.",
       },
       {
         kind: "improved",
-        title: "Share of voice loads faster",
-        text: "The chart that compares your app with its competitors now opens much sooner when you track many keywords and competitors.",
+        title: "Large keyword lists load faster",
+        text: "The Overview, the Keywords page, the Competitors page and the share of voice chart open sooner when you track many keywords and competitors. When the server is busy with a large list, the page says so and tries again by itself.",
       },
       {
         kind: "new",

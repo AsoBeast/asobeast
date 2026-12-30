@@ -14,7 +14,7 @@ This page states which versions upgrade directly, and how that claim is tested.
 
 | From | To | Supported |
 | --- | --- | --- |
-| `1.x` | current | Yes, proven on every pull request |
+| `1.x` and `2.x` | current | Yes, proven on every pull request |
 
 `1.0.0` is the first release, so it is also the oldest baseline the project verifies. Migrations only go forward. Most of them only add, but one can remove a column that an older release reads, so go back to an older version only with the backup you took before.
 
@@ -66,6 +66,8 @@ A stop that arrives just after Redis returns gives the workers up to four second
 
 A job that still has not finished when the budget runs out is killed with the process. Nothing is lost, but the recovery is slower than a drain: the job keeps its lock until the lock expires, and the stalled job check on the next start returns it to the queue. A job that stalls a second time is failed rather than retried forever, so it appears in the failed list on the queue dashboard instead of cycling.
 
+The job that ends the daily run works out the actions of every workspace. When the process is killed in the middle of it, the second attempt leaves out the workspace it was working on, logs that as an error, and goes on with the others, so one workspace never holds back everybody's report. That workspace keeps the actions it had and gets new ones with the next daily run, or at once with **Generate now** in its Action Center.
+
 You do not need to drain the queues by hand before an ordinary restart. You do need to for the release named below.
 
 ## Drain the queues before upgrading to a tenancy-aware release
@@ -110,6 +112,10 @@ To see what the API will get, run `docker compose config api` and look for `NODE
 ## A daily run longer than four hours logs an error
 
 From 2.3.0 the API logs an error when the daily run is still working four hours after it started, and a second one after twelve hours. If your run always takes longer than four hours, raise `ALERT_DEADLINE_HOURS` in `apps/api/.env`, or on the stack in Portainer. [When the run is late](/guides/alerts#when-the-run-is-late) says which reports go out at those times.
+
+## An older .env keeps the AI tab locked
+
+From 2.4.0 the platform operator can set the AI provider in **Admin**, on the **AI** tab. An `apps/api/.env` copied from an older example sets `AI_MODEL`, and that alone locks the tab. To keep the settings in the file, change nothing. To use the tab, set `STORE_CONNECT_ENCRYPTION_KEY` first if it is empty, because the tab cannot save a key without it. Then empty the variables that lock the tab, listed under [Optional AI](/configuration/reference#optional-ai), recreate the API container, because a restart keeps the old values, and enter the key on the tab.
 
 ## The migration login needs to see every row
 

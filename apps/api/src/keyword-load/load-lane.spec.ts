@@ -1,6 +1,6 @@
 import { getEventListeners } from 'node:events';
 import { KeywordLoadBusyError } from './keyword-load.errors';
-import { type EndLoad, LoadLane } from './load-lane';
+import { type EndLoad, LoadLane, SHARE_HOLD_MS } from './load-lane';
 
 const WAIT_MS = 1_000;
 
@@ -110,6 +110,118 @@ describe('LoadLane', () => {
     await settle();
 
     expect(started).toEqual(['a', 'b']);
+  });
+
+  describe('with a share for each workspace', () => {
+    const besideAnother = async (budget: number, share: number) => {
+      const lane = new LoadLane(budget, share);
+      (await enter(lane, 'other', 1))();
+      started = [];
+      return lane;
+    };
+
+    it('lets another workspace pass one that loads its share', async () => {
+      const lane = await besideAnother(100, 40);
+      const end = await enter(lane, 'a', 40);
+      void enter(lane, 'a', 10);
+      void enter(lane, 'b', 40);
+      await settle();
+      expect(started).toEqual(['a', 'b']);
+
+      end();
+      await settle();
+
+      expect(started).toEqual(['a', 'b', 'a']);
+    });
+
+    it('gives a workspace the whole lane while nobody else loads', async () => {
+      const lane = new LoadLane(100, 40);
+
+      void enter(lane, 'a', 40);
+      void enter(lane, 'a', 40);
+      void enter(lane, 'a', 20);
+      await settle();
+
+      expect(started).toEqual(['a', 'a', 'a']);
+    });
+
+    it('holds a workspace to its share from the moment another one waits', async () => {
+      const lane = new LoadLane(100, 40);
+      const first = await enter(lane, 'a', 50);
+      const second = await enter(lane, 'a', 50);
+      void enter(lane, 'a', 50);
+      void enter(lane, 'b', 30);
+
+      first();
+      await settle();
+      expect(started).toEqual(['a', 'a', 'b']);
+
+      second();
+      await settle();
+      expect(started).toEqual(['a', 'a', 'b', 'a']);
+    });
+
+    it('gives the whole lane back once the others have been away', async () => {
+      const lane = await besideAnother(100, 40);
+      jest.setSystemTime(Date.now() + SHARE_HOLD_MS);
+
+      void enter(lane, 'a', 40);
+      void enter(lane, 'a', 40);
+      await settle();
+
+      expect(started).toEqual(['a', 'a']);
+    });
+
+    it('runs a load above the share when its workspace loads nothing else', async () => {
+      const lane = await besideAnother(100, 40);
+      const end = await enter(lane, 'a', 90);
+      void enter(lane, 'a', 5);
+      await settle();
+      expect(started).toEqual(['a']);
+
+      end();
+      await settle();
+
+      expect(started).toEqual(['a', 'a']);
+    });
+
+    it('keeps a load that waits for room ahead of a later one', async () => {
+      const lane = new LoadLane(100, 60);
+      const end = await enter(lane, 'a', 60);
+      void enter(lane, 'a', 60);
+      void enter(lane, 'b', 60);
+      void enter(lane, 'c', 10);
+      await settle();
+      expect(started).toEqual(['a']);
+
+      end();
+      await settle();
+
+      expect(started).toEqual(['a', 'b', 'c']);
+    });
+
+    it.each(['gives up', 'waits too long'])(
+      'starts the next load of a workspace when one of its own %s',
+      async (reason) => {
+        const lane = await besideAnother(100, 40);
+        await enter(lane, 'a', 30);
+        const client = new AbortController();
+        const givesUp = expect(
+          enter(lane, 'a', 20, client.signal),
+        ).rejects.toBeInstanceOf(KeywordLoadBusyError);
+        await jest.advanceTimersByTimeAsync(WAIT_MS / 2);
+        void enter(lane, 'a', 10);
+        await settle();
+        expect(started).toEqual(['a']);
+
+        if (reason === 'gives up') client.abort();
+        else await jest.advanceTimersByTimeAsync(WAIT_MS / 2);
+        await givesUp;
+        await settle();
+
+        expect(started).toEqual(['a', 'a']);
+      },
+    );
   });
 
   it('counts an ended load once', async () => {

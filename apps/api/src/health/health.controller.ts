@@ -12,6 +12,11 @@ import { TimedOutError, withTimeout } from '../common/async/with-timeout';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { LAST_DAILY_RUN_KEY, QUEUES } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  probeWrite,
+  refusedWriteOf,
+  type WriteProbe,
+} from '../redis/refused-write';
 import { type DatabaseOutage, DatabaseUnavailableError } from './health.errors';
 
 const STALE_MS = 26 * 60 * 60 * 1000;
@@ -23,7 +28,7 @@ interface PipelineSignals {
   pipeline: PipelineHealth | null;
 }
 
-interface RedisReader {
+interface RedisClient extends WriteProbe {
   ping(): Promise<string>;
   get(key: string): Promise<string | null>;
 }
@@ -100,21 +105,34 @@ export class HealthController {
         REDIS_TIMEOUT_MS,
         'redis timeout',
       );
-      return { redis: 'up', pipeline: await this.pipelineOf(client) };
+      const [redis, pipeline] = await Promise.all([
+        this.writesTo(client),
+        this.pipelineOf(client),
+      ]);
+      return { redis, pipeline };
     } catch {
       return { redis: 'down', pipeline: null };
     }
   }
 
-  private async pingRedis(): Promise<RedisReader> {
+  private async pingRedis(): Promise<RedisClient> {
     const client = (await this.pipelineQueue.getBackend()
-      .client) as unknown as RedisReader;
-    await client.ping();
+      .client) as unknown as RedisClient;
+    await client.ping().catch(acceptRefusedWrite);
     return client;
   }
 
+  private async writesTo(client: RedisClient): Promise<'up' | 'down'> {
+    try {
+      await withTimeout(probeWrite(client), REDIS_TIMEOUT_MS, 'redis timeout');
+      return 'up';
+    } catch {
+      return 'down';
+    }
+  }
+
   private async pipelineOf(
-    client: RedisReader,
+    client: RedisClient,
   ): Promise<PipelineHealth | null> {
     try {
       return await withTimeout(
@@ -127,7 +145,7 @@ export class HealthController {
     }
   }
 
-  private async readPipeline(client: RedisReader): Promise<PipelineHealth> {
+  private async readPipeline(client: RedisClient): Promise<PipelineHealth> {
     const [
       iso,
       stored,
@@ -176,6 +194,10 @@ export class HealthController {
     }
   }
 }
+
+const acceptRefusedWrite = (error: unknown): void => {
+  if (refusedWriteOf(error) === undefined) throw error;
+};
 
 function isStale(lastDailyRunAt: string | null, appCount: number): boolean {
   if (!lastDailyRunAt || appCount === 0) {

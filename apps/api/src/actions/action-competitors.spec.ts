@@ -5,11 +5,13 @@ import {
   COMPETITOR_CHANGE_WINDOW_DAYS,
   COMPETITOR_RANKING_WINDOW_DAYS,
   competitorContext,
+  type CompetitorRankingDays,
   CompetitorRows,
   homeKeywordIds,
   loadCompetitorRows,
 } from './action-competitors';
-import { CONTEXT_WINDOW_DAYS } from './action-context';
+import { type ActionRankingDay, CONTEXT_WINDOW_DAYS } from './action-context';
+import { askedOf, historyRowsOf } from '../rankings/check-histories.fixture';
 import { detectCompetitorInvestigateOvertake } from './rules/competitor-investigate-overtake';
 import {
   OVERTAKE_MIN_RELEVANCE,
@@ -171,33 +173,39 @@ function ownByApp(workspace: Workspace): Map<string, RankingRow[]> {
   return byApp;
 }
 
-interface RankingWhere {
-  appId: { in: string[] };
-  keywordId: { in: string[] };
-  date: { gte: Date };
-}
+const newestFirst = (rows: readonly RankingRow[]): RankingRow[] =>
+  [...rows].sort((left, right) => right.date.getTime() - left.date.getTime());
 
 function prismaOver(workspace: Workspace) {
-  const keywordRanking = {
-    findMany: jest.fn(({ where }: { where: RankingWhere }) =>
-      Promise.resolve(
-        workspace.theirs.filter(
-          (row) =>
-            where.appId.in.includes(row.appId) &&
-            where.keywordId.in.includes(row.keywordId) &&
-            row.date >= where.date.gte,
-        ),
-      ),
-    ),
-  };
   return {
-    keywordRanking,
+    $queryRaw: jest.fn((...call: unknown[]) =>
+      Promise.resolve(historyRowsOf(newestFirst(workspace.theirs), call)),
+    ),
     changeEvent: {
       findMany: jest.fn(() => Promise.resolve(workspace.changes)),
     },
     appSnapshot: { findMany: jest.fn(() => Promise.resolve([])) },
   };
 }
+
+function rankingDaysOf(rows: readonly RankingRow[]): CompetitorRankingDays {
+  const byCompetitor = new Map<string, Map<string, ActionRankingDay[]>>();
+  for (const { appId, keywordId, date, position } of newestFirst(
+    rows,
+  ).reverse()) {
+    const keywords =
+      byCompetitor.get(appId) ?? new Map<string, ActionRankingDay[]>();
+    const checks = keywords.get(keywordId) ?? [];
+    keywords.set(keywordId, [...checks, { date: dayKey(date), position }]);
+    byCompetitor.set(appId, keywords);
+  }
+  return byCompetitor;
+}
+
+const checksIn = (rankingDays: CompetitorRankingDays): number =>
+  [...rankingDays.values()]
+    .flatMap((keywords) => [...keywords.values()])
+    .reduce((total, checks) => total + checks.length, 0);
 
 function overtakesWith(
   workspace: Workspace,
@@ -239,9 +247,7 @@ describe('loadCompetitorRows', () => {
       const prisma = prismaOver(workspace);
       const crossUnion: CompetitorRows = {
         changes: workspace.changes,
-        rankings: [...workspace.theirs].sort(
-          (left, right) => left.date.getTime() - right.date.getTime(),
-        ),
+        rankingDays: rankingDaysOf(workspace.theirs),
         snapshots: [],
       };
 
@@ -255,7 +261,9 @@ describe('loadCompetitorRows', () => {
       expect(overtakesWith(workspace, pairs)).toEqual(
         overtakesWith(workspace, crossUnion),
       );
-      expect(pairs.rankings.length).toBeLessThan(crossUnion.rankings.length);
+      expect(checksIn(pairs.rankingDays)).toBeLessThan(
+        checksIn(crossUnion.rankingDays),
+      );
     },
   );
 
@@ -264,7 +272,7 @@ describe('loadCompetitorRows', () => {
       const workspace = workspaceOf(seed);
       return overtakesWith(workspace, {
         changes: workspace.changes,
-        rankings: workspace.theirs,
+        rankingDays: rankingDaysOf(workspace.theirs),
         snapshots: [],
       }).length;
     });
@@ -338,33 +346,33 @@ describe('loadCompetitorRows', () => {
     );
 
     expect(overtakesWith(workspace, rows)).toHaveLength(1);
-    expect(rows.rankings).toHaveLength(workspace.theirs.length);
+    expect(rows.rankingDays).toEqual(rankingDaysOf(workspace.theirs));
   });
 
-  it('keeps every row of a competitor rank read too large to spread', async () => {
+  it('reads one changed competitor after another', async () => {
     const workspace = workspaceOf(0);
     const prisma = prismaOver(workspace);
-    const row: RankingRow = {
-      appId: 'comp_0',
-      keywordId: 'kw_0',
-      date: dayAt(1),
-      position: 5,
-    };
-    const rowsPerRead = 500_000;
-    prisma.keywordRanking.findMany.mockImplementation(() =>
-      Promise.resolve(Array.from({ length: rowsPerRead }, () => row)),
-    );
+    let reading = 0;
+    let mostAtOnce = 0;
+    prisma.$queryRaw.mockImplementation(async (...call) => {
+      reading += 1;
+      mostAtOnce = Math.max(mostAtOnce, reading);
+      await Promise.resolve();
+      reading -= 1;
+      return historyRowsOf(newestFirst(workspace.theirs), call);
+    });
 
-    const rows = await loadCompetitorRows(
+    await loadCompetitorRows(
       prisma as unknown as PrismaService,
       workspace.live,
       ownByApp(workspace),
       NOW,
     );
 
-    const reads = prisma.keywordRanking.findMany.mock.calls.length;
-    expect(reads).toBeGreaterThan(0);
-    expect(rows.rankings).toHaveLength(reads * rowsPerRead);
+    const read = prisma.$queryRaw.mock.calls.map((call) => askedOf(call).appId);
+    expect(read.length).toBeGreaterThan(1);
+    expect(new Set(read).size).toBe(read.length);
+    expect(mostAtOnce).toBe(1);
   });
 
   it('reads no competitor ranks when no competitor changed', async () => {
@@ -378,7 +386,7 @@ describe('loadCompetitorRows', () => {
       NOW,
     );
 
-    expect(rows.rankings).toEqual([]);
-    expect(prisma.keywordRanking.findMany).not.toHaveBeenCalled();
+    expect(rows.rankingDays.size).toBe(0);
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
