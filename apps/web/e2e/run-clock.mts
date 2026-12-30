@@ -1,11 +1,18 @@
 const OFFSET_VARIABLE = "E2E_CLOCK_OFFSET_MS";
+const START_VARIABLE = "E2E_CLOCK_START";
 const NOON_UTC = 12;
 
 export function startRunAtNoon(): void {
+  process.env[START_VARIABLE] ??= process.env[OFFSET_VARIABLE]
+    ? "chosen"
+    : "noon";
   const noon = new Date();
   noon.setUTCHours(NOON_UTC, 0, 0, 0);
   process.env[OFFSET_VARIABLE] ??= String(noon.getTime() - Date.now());
 }
+
+export const startsAtChosenHour = (): boolean =>
+  process.env[START_VARIABLE] === "chosen";
 
 export const runClockOffset = (): number =>
   Number(process.env[OFFSET_VARIABLE] ?? 0);

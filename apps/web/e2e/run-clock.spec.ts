@@ -1,4 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
+import { startsAtChosenHour } from "./run-clock.mts";
 import { expect, test } from "./session.mts";
 
 const MOCK_API_URL = `http://localhost:${process.env.MOCK_API_PORT ?? 4100}`;
@@ -14,6 +15,7 @@ async function refusedAt(request: APIRequestContext, url: string) {
 
 test("a run in CI starts at noon UTC", () => {
   test.skip(!process.env.CI, "a local run keeps the clock of the machine");
+  test.skip(startsAtChosenHour(), "the run was given another hour");
 
   expect(new Date().getUTCHours()).toBe(12);
 });
