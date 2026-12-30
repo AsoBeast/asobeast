@@ -6,11 +6,11 @@ icon: shield
 keywords: ["admin","admin area","queue dashboard","Bull Board","API_DOCS","Swagger","404","platform operator"]
 ---
 
-Five administrative surfaces ship with AsoBeast: the admin area of the web app at `/admin`, the queue dashboard at `/admin/queues`, the OpenAPI surface at `/docs`, the metrics scrape at `/metrics` and the support tooling at `/admin/support`. Two more operator endpoints sit beside the support tooling: `/admin/capacity` and `/admin/proxy-pool`. Anyone who is not the platform operator is refused all of them, and what the caller sees depends on the kind of address.
+Five administrative surfaces ship with AsoBeast: the admin area of the web app at `/admin`, the queue dashboard at `/admin/queues`, the OpenAPI surface at `/docs`, the metrics scrape at `/metrics` and the support tooling at `/admin/support`. Three more operator endpoints sit beside the support tooling: `/admin/capacity`, `/admin/proxy-pool` and `/admin/ai`. Anyone who is not the platform operator is refused all of them, and what the caller sees depends on the kind of address.
 
 | Address | What a caller who is not the operator gets |
 | --- | --- |
-| The admin pages of the web app: `/admin`, `/admin/capacity`, `/admin/workspaces`, `/admin/users`, `/admin/apps` and `/admin/ai` | The not found view inside the app shell, with HTTP status `200` and a `noindex` robots tag. Nothing from the admin area loads |
+| The admin pages of the web app: `/admin`, `/admin/conversion`, `/admin/capacity`, `/admin/workspaces`, `/admin/users`, `/admin/apps` and `/admin/ai` | The not found view inside the app shell, with HTTP status `200` and a `noindex` robots tag. Nothing from the admin area loads |
 | `/admin/queues` and `/metrics` on the web origin | A real `404` with the not found envelope |
 | `/docs`, `/docs-json` and `/docs-yaml` on the web origin | A real `404` with the not found envelope under `API_DOCS=owner`, the default, and under `API_DOCS=off`. Under `API_DOCS=public` they are served to anyone |
 | The API endpoints below `/admin`: the support tooling, `/admin/capacity`, `/admin/proxy-pool` and `/admin/ai`, reached through `/api/backend` on the web origin | A real `404` with the same envelope |
