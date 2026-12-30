@@ -112,6 +112,68 @@ describe('LoadLane', () => {
     expect(started).toEqual(['a', 'b']);
   });
 
+  describe('with a share for each workspace', () => {
+    it('lets another workspace pass one that loads its share', async () => {
+      const lane = new LoadLane(100, 40);
+      const end = await enter(lane, 'a', 40);
+      void enter(lane, 'a', 10);
+      void enter(lane, 'b', 40);
+      await settle();
+      expect(started).toEqual(['a', 'b']);
+
+      end();
+      await settle();
+
+      expect(started).toEqual(['a', 'b', 'a']);
+    });
+
+    it('runs a load above the share when its workspace loads nothing else', async () => {
+      const lane = new LoadLane(100, 40);
+      const end = await enter(lane, 'a', 90);
+      void enter(lane, 'a', 5);
+      await settle();
+      expect(started).toEqual(['a']);
+
+      end();
+      await settle();
+
+      expect(started).toEqual(['a', 'a']);
+    });
+
+    it('keeps a load that waits for room ahead of a later one', async () => {
+      const lane = new LoadLane(100, 60);
+      const end = await enter(lane, 'a', 60);
+      void enter(lane, 'a', 60);
+      void enter(lane, 'b', 60);
+      void enter(lane, 'c', 10);
+      await settle();
+      expect(started).toEqual(['a']);
+
+      end();
+      await settle();
+
+      expect(started).toEqual(['a', 'b', 'c']);
+    });
+
+    it('starts the next load of a workspace when one of its own gives up', async () => {
+      const lane = new LoadLane(100, 40);
+      await enter(lane, 'a', 30);
+      const client = new AbortController();
+      const givesUp = expect(
+        enter(lane, 'a', 20, client.signal),
+      ).rejects.toBeInstanceOf(KeywordLoadBusyError);
+      void enter(lane, 'a', 10);
+      await settle();
+      expect(started).toEqual(['a']);
+
+      client.abort();
+      await givesUp;
+      await settle();
+
+      expect(started).toEqual(['a', 'a']);
+    });
+  });
+
   it('counts an ended load once', async () => {
     const lane = new LoadLane(100);
     const end = await enter(lane, 'a', 100);

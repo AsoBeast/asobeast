@@ -5,11 +5,12 @@ export const LARGE_LIST_FROM = 1_001;
 export const LOAD_WAIT_MS = 15_000;
 
 const SMALL_LISTS_BUDGET = 5_000;
+const SMALL_LISTS_SHARE = 2_000;
 const ONE_LARGE_LIST = 1;
 
 @Injectable()
 export class KeywordLoadGate {
-  private readonly small = new LoadLane(SMALL_LISTS_BUDGET);
+  private readonly small = new LoadLane(SMALL_LISTS_BUDGET, SMALL_LISTS_SHARE);
   private readonly large = new LoadLane(ONE_LARGE_LIST);
 
   enter(

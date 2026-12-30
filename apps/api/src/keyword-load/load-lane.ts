@@ -12,20 +12,31 @@ interface Waiter {
   start: () => void;
 }
 
+const fitsBeside = (
+  running: readonly KeywordLoad[],
+  { keywords }: KeywordLoad,
+  limit: number,
+): boolean =>
+  running.length === 0 ||
+  running.reduce((total, load) => total + load.keywords, keywords) <= limit;
+
 export class LoadLane {
   private readonly running = new Set<KeywordLoad>();
   private readonly waiting = new Set<Waiter>();
   private readonly servedAt = new Map<string, number>();
   private turns = 0;
 
-  constructor(private readonly budget: number) {}
+  constructor(
+    private readonly budget: number,
+    private readonly share = budget,
+  ) {}
 
   enter(
     load: KeywordLoad,
     left: AbortSignal,
     waitMs: number,
   ): Promise<EndLoad> {
-    if (this.waiting.size === 0 && this.fits(load)) {
+    if (!this.waitsBehind(load) && this.fits(load)) {
       return Promise.resolve(this.start(load));
     }
     if (left.aborted) return Promise.reject(new KeywordLoadBusyError());
@@ -79,18 +90,37 @@ export class LoadLane {
     }
   }
 
+  private waitsBehind({ workspaceId }: KeywordLoad): boolean {
+    return this.firstOfEach().has(workspaceId) || this.next() !== undefined;
+  }
+
+  private firstOfEach(): Map<string, Waiter> {
+    const first = new Map<string, Waiter>();
+    for (const waiter of this.waiting) {
+      const { workspaceId } = waiter.load;
+      if (!first.has(workspaceId)) first.set(workspaceId, waiter);
+    }
+    return first;
+  }
+
   private next(): Waiter | undefined {
     const lastTurn = ({ load }: Waiter) =>
       this.servedAt.get(load.workspaceId) ?? 0;
-    return [...this.waiting].sort((a, b) => lastTurn(a) - lastTurn(b))[0];
+    return [...this.firstOfEach().values()]
+      .filter(({ load }) => this.withinShare(load))
+      .sort((a, b) => lastTurn(a) - lastTurn(b))[0];
   }
 
-  private fits({ keywords }: KeywordLoad): boolean {
-    if (this.running.size === 0) return true;
-    const loading = [...this.running].reduce(
-      (total, load) => total + load.keywords,
-      keywords,
+  private withinShare(load: KeywordLoad): boolean {
+    const own = [...this.running].filter(
+      ({ workspaceId }) => workspaceId === load.workspaceId,
     );
-    return loading <= this.budget;
+    return fitsBeside(own, load, this.share);
+  }
+
+  private fits(load: KeywordLoad): boolean {
+    return (
+      this.withinShare(load) && fitsBeside([...this.running], load, this.budget)
+    );
   }
 }
