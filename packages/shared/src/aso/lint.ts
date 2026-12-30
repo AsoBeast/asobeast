@@ -1,5 +1,6 @@
 import { Store } from '../index';
 import { isStopword, normalizeText, tokenize } from '../text';
+import { withPlainCommas } from './keyword-field';
 import { countChars, KEYWORD_MIN_CHARS } from './limits';
 import { readsAsEnglish } from './english-text';
 import { GENERIC_WORDS } from './free-words';
@@ -355,10 +356,11 @@ const pluralForms = (
 };
 
 export function lintKeywordField(
-  field: string,
+  text: string,
   context: LintContext = {},
   limit = 100,
 ): LintIssue[] {
+  const field = withPlainCommas(text);
   const issues: LintIssue[] = [
     ...overLimit(field, limit),
     ...underUtilized(field, limit),

@@ -3,10 +3,11 @@
 import { Suspense, useId } from "react";
 import Link from "next/link";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import type {
-  AppAuditResult,
-  AuditCheckStatus,
-  AuditGroupId,
+import {
+  AUDIT_CHANGE_DAYS,
+  type AppAuditResult,
+  type AuditCheckStatus,
+  type AuditGroupId,
 } from "@asobeast/shared";
 import { ChartSkeleton } from "@/components/charts/ChartStates";
 import { CHART_HEIGHT } from "@/components/charts/theme";
@@ -33,13 +34,13 @@ import {
 import { unlockHref } from "./audit-links";
 import { AuditHealthChart } from "./AuditHealthChart";
 import { TEXT_LINK } from "./layout-classes";
-import { CHANGE_WINDOW_DAYS, weekChange } from "./score-history";
+import { weekChange } from "./score-history";
 import { STATUS_ICON, STATUS_TONE } from "./status-icons";
 import { useAuditRange } from "./use-audit-range";
 
 const CELL = "bg-card shadow-[-1px_0_0_var(--border),0_-1px_0_var(--border)]";
 
-const CHANGE_LABEL = `${CHANGE_WINDOW_DAYS}d`;
+const CHANGE_LABEL = `${AUDIT_CHANGE_DAYS}d`;
 
 function WeekChange({ audit }: { audit: AppAuditResult }) {
   const { shownRange } = useAuditRange();
