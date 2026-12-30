@@ -6,7 +6,7 @@ import { PLAN_LIMITS } from '@asobeast/shared';
 import type { Env } from '../../config/env';
 import { AbuseMonitor } from '../abuse/abuse-monitor.service';
 import type { AccountUser, AuthCredential } from '../auth.types';
-import { SkipDayBudget } from './rate-class';
+import { SkipWorkspaceBudget } from './rate-class';
 import { RateLimitExceededError } from './rate-limit.errors';
 import { RateLimitGuard } from './rate-limit.guard';
 import { RequestRateLimiter } from './request-rate.limiter';
@@ -44,9 +44,9 @@ class FakeResponse extends EventEmitter {
   }
 }
 
-@SkipDayBudget()
+@SkipWorkspaceBudget()
 class Routes {
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   billing(this: void): void {}
 
   plain(this: void): void {}

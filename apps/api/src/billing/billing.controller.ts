@@ -27,7 +27,7 @@ import { BillingService } from './billing.service';
 import { BillingReconciler } from './billing-reconciler.service';
 import { CheckoutDto } from './dto/checkout.dto';
 import { ReconcileDto } from './dto/reconcile.dto';
-import { SkipDayBudget } from '../auth/rate-limit/rate-class';
+import { SkipWorkspaceBudget } from '../auth/rate-limit/rate-class';
 import { RetryAfterThrottlerGuard } from '../auth/rate-limit/retry-after-throttler.guard';
 
 @ApiTags('billing')
@@ -40,7 +40,7 @@ export class BillingController {
 
   @Get('catalog')
   @AllowUnentitled()
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   @ApiOperation({ summary: 'Plans available to buy and their price ids' })
   catalog(): Promise<BillingCatalog> {
     return this.billing.catalog();
@@ -49,7 +49,7 @@ export class BillingController {
   @Post('checkout')
   @AllowUnentitled()
   @SessionOnly()
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(200)
@@ -68,7 +68,7 @@ export class BillingController {
   @Post('portal')
   @AllowUnentitled()
   @SessionOnly()
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(200)
@@ -86,7 +86,7 @@ export class BillingController {
 
   @Post('reconcile')
   @AllowUnentitled()
-  @SkipDayBudget()
+  @SkipWorkspaceBudget()
   @UseGuards(OwnerGuard, RetryAfterThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
   @HttpCode(200)
