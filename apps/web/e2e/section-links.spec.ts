@@ -39,6 +39,17 @@ const scrolledTo = (page: Page) =>
 
 const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
 
+const hideScrollToTop = (page: Page) =>
+  page.addInitScript(() => {
+    window.addEventListener(
+      "scroll",
+      (event) => {
+        if (window.scrollY <= 0) event.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+  });
+
 const STILL_FRAMES = 30;
 
 const settledScroll = (page: Page) =>
@@ -73,7 +84,7 @@ async function expectOpenedAt(page: Page, id: string) {
   await expect(page.locator(`#${id}`)).toBeVisible();
   await expect.poll(() => placeOf(page, id)).toBe("below the header");
   await settledScroll(page);
-  expect(await placeOf(page, id)).toBe("below the header");
+  await expect.poll(() => placeOf(page, id)).toBe("below the header");
 }
 
 async function followPastSkeleton(page: Page, link: Locator, id: string) {
@@ -287,21 +298,63 @@ test("a section that replaces a skeleton of its own height opens there", async (
   expect(await heldReveals()).toBeGreaterThan(0);
 });
 
-test("a section link leaves a person who went back to the top before the scripts arrived", async ({
-  page,
-}) => {
-  const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
-  await page.goto("/apps/app-1/audit#action-plan", { waitUntil: "commit" });
-  await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
-  await page.mouse.move(700, 400);
-  await page.mouse.wheel(0, -100_000);
-  await expect.poll(() => scrolled(page)).toBe(0);
+for (const [detail, reported] of [
+  ["", true],
+  [", also when the browser has not reported it yet", false],
+] as const) {
+  test(`a section link leaves a person who went back to the top before the scripts arrived${detail}`, async ({
+    page,
+  }) => {
+    if (!reported) await hideScrollToTop(page);
+    const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+    await page.goto("/apps/app-1/audit#action-plan", { waitUntil: "commit" });
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
+    await page.mouse.move(700, 400);
+    await expect(async () => {
+      await page.mouse.wheel(0, -100_000);
+      expect(await settledScroll(page)).toBe(0);
+    }).toPass();
 
-  scripts.release();
+    scripts.release();
 
-  await hydrated(page.getByRole("tab", { name: /^Quick wins/ }));
-  expect(await settledScroll(page)).toBe(0);
-});
+    await hydrated(page.getByRole("tab", { name: /^Quick wins/ }));
+    expect(await settledScroll(page)).toBe(0);
+  });
+}
+
+for (const [then, growsAgain] of [
+  ["stayed short", false],
+  ["grew again at once", true],
+] as const) {
+  test(`a section link opens after the page shrank to the window and ${then}`, async ({
+    page,
+  }) => {
+    const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+    await page.goto("/integrations#store-connections", { waitUntil: "commit" });
+    await page.waitForLoadState("domcontentloaded");
+    await expect(page.locator("#store-connections")).toBeVisible();
+    await page.evaluate(async (growsAgain) => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const painted = () => new Promise((resolve) => setTimeout(resolve));
+      const taller = new CSSStyleSheet();
+      taller.replaceSync("body { min-height: 1100px }");
+      document.adoptedStyleSheets.push(taller);
+      window.scrollTo(0, 200);
+      await frame();
+      await frame();
+      document.adoptedStyleSheets.pop();
+      await painted();
+      if (growsAgain) document.adoptedStyleSheets.push(taller);
+      await frame();
+      await frame();
+    }, growsAgain);
+    expect(await scrolled(page)).toBe(0);
+
+    scripts.release();
+
+    await expectOpenedAt(page, "store-connections");
+  });
+}
 
 test("a section stays in place after its element is drawn again", async ({
   page,
