@@ -38,12 +38,13 @@ const drop = (row: Partial<DropRow> = {}): DropRow => ({
 
 const load = async (rows: readonly DropRow[], runs = NIGHTLY) => {
   const findMany = jest.fn(() => Promise.resolve(rows));
+  const findRuns = jest.fn(() => Promise.resolve(runs));
   const prisma = {
     actionItem: { findMany },
-    dailyRun: { findMany: () => Promise.resolve(runs) },
+    dailyRun: { findMany: findRuns },
   } as unknown as PrismaService;
   const closed = await loadClosedDrops(prisma, ['app_1', 'app_2'], NOW);
-  return { closed, findMany };
+  return { closed, findMany, findRuns };
 };
 
 const toldOn = async (row: DropRow, runs?: RunRow[]) =>
@@ -65,6 +66,19 @@ describe('loadClosedDrops', () => {
         },
       }),
     );
+  });
+
+  it('reads the finished runs of the days a drop stays in reach, oldest first', async () => {
+    const { findRuns } = await load([drop()]);
+
+    expect(findRuns).toHaveBeenCalledWith({
+      where: {
+        completedAt: { not: null },
+        date: { gte: new Date('2026-06-09T03:00:00.000Z') },
+      },
+      select: { date: true, completedAt: true },
+      orderBy: { date: 'asc' },
+    });
   });
 
   it('answers the last day each drop told before it was closed, per app', async () => {
