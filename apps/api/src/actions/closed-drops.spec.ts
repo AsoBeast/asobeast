@@ -61,21 +61,11 @@ describe('loadClosedDrops', () => {
     ]);
   });
 
-  it.each([
-    { closedAt: '2026-07-06T09:00:00.000Z', keeps: false },
-    { closedAt: '2026-07-12T00:00:00.000Z', keeps: false },
-    { closedAt: '2026-07-12T09:00:00.000Z', keeps: true },
-    { closedAt: '2026-07-20T09:00:00.000Z', keeps: true },
-  ])(
-    'counts a drop done on $closedAt as closed for good: $keeps',
-    async ({ closedAt, keeps }) => {
-      const { closed } = await load([
-        drop({ status: 'DONE', closedAt: new Date(closedAt) }),
-      ]);
+  it('counts a drop done early enough to return from its closing day too', async () => {
+    const { closed } = await load([drop({ status: 'DONE' })]);
 
-      expect(closed.has('app_1')).toBe(keeps);
-    },
-  );
+    expect(closed.get('app_1')?.get('fp_drop')).toBe('2026-07-06');
+  });
 
   it('leaves out a row without a closing day', async () => {
     const { closed } = await load([drop({ closedAt: null })]);
