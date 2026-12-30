@@ -8,7 +8,11 @@ import type { ActionRankingDay } from '../action-context';
 import { actionFingerprint } from '../action-fingerprint';
 import { searchChangedSince } from '../search-change-window';
 import { comparableVisibility } from './comparable-visibility';
-import { confirmedDays, DROP_CONFIRMING_DAYS } from './confirmed-checks';
+import {
+  confirmedDays,
+  confirmedRankings,
+  DROP_CONFIRMING_DAYS,
+} from './confirmed-checks';
 import { droppedSince } from './dropped-keywords';
 import {
   blamedChangeDay,
@@ -24,6 +28,8 @@ import {
   fellEnough,
   Market,
   ownChangeDays,
+  UNEXPLAINED_RECENT_DAYS,
+  UNEXPLAINED_WINDOW_DAYS,
   visibilityShift,
 } from './unexplained-drop-market';
 import { dateBefore, dateDaysAgo, daysBetween, windowStart } from './window';
@@ -254,12 +260,47 @@ function toldByEarlierDrop(market: Market): string | null {
   return toldOn !== null && fellSince(market, toldOn) ? null : changedOn;
 }
 
+function closingDaysOutOfReach(market: Market): string[] {
+  const lastAge = REGRESSION_WINDOW_DAYS + UNEXPLAINED_WINDOW_DAYS;
+  const closed: string[] = [];
+  for (let age = REGRESSION_WINDOW_DAYS; age < lastAge; age += 1) {
+    const changedOn = dateDaysAgo(market.now, age);
+    const closedOn = closingDay(market, changedOn);
+    const measured = market.active.some(
+      (keyword) => sinceChange(market, changedOn)(keyword).length > 0,
+    );
+    if (closedOn !== undefined && !measured) closed.push(closedOn);
+  }
+  return closed;
+}
+
+function toldBeforeClosing(market: Market): boolean {
+  const { app, active, country, now } = market;
+  const closed = closingDaysOutOfReach(market);
+  const shift = closed.length === 0 ? null : visibilityShift(app, country, now);
+  if (shift === null) return false;
+  const rankings = confirmedRankings(app.rankingDaysByKeyword, active);
+  const recentDates = shift.laterDates.slice(-UNEXPLAINED_RECENT_DAYS);
+  const fellAfter = (closedOn: string) =>
+    droppedBy(
+      comparableVisibility(
+        active,
+        rankings,
+        shift.baselineDates.filter((date) => date > closedOn),
+        recentDates,
+      ),
+    );
+  return closed.some(
+    (closedOn) => !fellSince(market, closedOn) && !fellAfter(closedOn),
+  );
+}
+
 export function deepensEarlierDrop(
   market: Market,
   dropped: readonly ActionDroppedKeyword[],
 ): boolean {
   const changedOn = toldByEarlierDrop(market);
-  if (changedOn === null) return false;
+  if (changedOn === null) return toldBeforeClosing(market);
   const { keywordIds } = dropAfterChange(market, changedOn);
   const others = visibilityShift(
     withoutPositions(market, keywordIds),

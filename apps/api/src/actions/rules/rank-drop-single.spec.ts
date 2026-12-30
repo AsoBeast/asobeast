@@ -500,6 +500,34 @@ describe('a drop after your change that gets deeper', () => {
     },
   );
 
+  it.each([22, 23, 24, 25])(
+    'opens nothing about the fall of day %i you closed a day later once the days before your change are gone',
+    (deeperOn) => {
+      const { opened } = replay({
+        positionOn: steps(FALLEN, [1, 9], [deeperOn, null]),
+        changedOn: [0],
+        onDay: closedOn(deeperOn + 1, 0),
+        runs: daysFrom(4, 44),
+      });
+
+      expect(opened).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+    },
+  );
+
+  it('opens a new fall to the level you closed once the keywords had been back', () => {
+    const { opened } = replay({
+      positionOn: steps(FALLEN, [1, 9], [25, null], [28, 3], [36, null]),
+      changedOn: [0],
+      onDay: closedOn(26, 0),
+      runs: daysFrom(4, 40),
+    });
+
+    expect(opened).toEqual([
+      { rule: AFTER_CHANGE, day: 4 },
+      { rule: UNEXPLAINED, day: 37 },
+    ]);
+  });
+
   it.each([20, 22])(
     'still opens the fall of day %i that went unchecked for a week when you had closed the first one long before',
     (deeperOn) => {
