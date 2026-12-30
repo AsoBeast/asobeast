@@ -1,7 +1,53 @@
+import { Injectable, Logger } from '@nestjs/common';
 import type Stripe from 'stripe';
 import type { PaidPlanName } from '@asobeast/shared';
+import { PriceCatalog } from './price-catalog';
+import { StripeService } from './stripe.service';
 
 export type PriceLookup = (priceId: string) => { plan: PaidPlanName } | null;
+
+export interface ScheduledPlanChange {
+  pendingPlan: PaidPlanName | null;
+  downgradeWarnedAt: null;
+}
+
+@Injectable()
+export class ScheduledPlans {
+  private readonly logger = new Logger(ScheduledPlans.name);
+
+  constructor(
+    private readonly stripe: StripeService,
+    private readonly prices: PriceCatalog,
+  ) {}
+
+  async changeFor(
+    workspace: { pendingPlan: string | null },
+    subscription: Stripe.Subscription,
+    now: Date,
+  ): Promise<ScheduledPlanChange | null> {
+    const scheduleId = scheduleIdOf(subscription);
+    if (!scheduleId) return scheduledPlanChange(workspace, null);
+
+    try {
+      const schedule = await this.stripe.retrieveSchedule(scheduleId);
+      return scheduledPlanChange(
+        workspace,
+        nextPhasePlan(schedule, now, (priceId) => this.prices.find(priceId)),
+      );
+    } catch (error) {
+      this.logger.warn(`could not read stripe schedule ${scheduleId}`, error);
+      return null;
+    }
+  }
+}
+
+export function scheduledPlanChange(
+  workspace: { pendingPlan: string | null },
+  pendingPlan: PaidPlanName | null,
+): ScheduledPlanChange | null {
+  if (pendingPlan === workspace.pendingPlan) return null;
+  return { pendingPlan, downgradeWarnedAt: null };
+}
 
 export function scheduleIdOf(subscription: Stripe.Subscription): string | null {
   const schedule = subscription.schedule;

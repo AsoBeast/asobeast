@@ -16,6 +16,7 @@ import { AccountNotifier } from './account-notifier.service';
 import { BillingEventQueue } from './billing-event-queue';
 import { PriceCatalog } from './price-catalog';
 import type { FirstPayment } from './first-payment';
+import { ScheduledPlans } from './scheduled-plan';
 import type { UnpaidRecovery } from './unpaid-recovery';
 import type { TrialStarts } from './trial-starts';
 import { StripeService } from './stripe.service';
@@ -72,6 +73,7 @@ describe('BillingWebhookService', () => {
       stored?: Record<string, unknown> | null;
       workspace?: Record<string, unknown> | null;
       subscription?: Stripe.Subscription;
+      schedule?: Stripe.SubscriptionSchedule;
       retrieveFails?: Error;
       emptyCatalog?: boolean;
       catalog?: PriceCatalog;
@@ -126,23 +128,28 @@ describe('BillingWebhookService', () => {
       },
     } as unknown as PrismaService;
 
-    const service = new BillingWebhookService(
-      {
-        enabled: true,
-        constructEvent,
-        retrieveSubscription: jest.fn(() =>
-          over.retrieveFails
-            ? Promise.reject(over.retrieveFails)
-            : Promise.resolve(over.subscription ?? subscriptionOf()),
-        ),
-      } as unknown as StripeService,
+    const stripe = {
+      enabled: true,
+      constructEvent,
+      retrieveSubscription: jest.fn(() =>
+        over.retrieveFails
+          ? Promise.reject(over.retrieveFails)
+          : Promise.resolve(over.subscription ?? subscriptionOf()),
+      ),
+      retrieveSchedule: jest.fn(() => Promise.resolve(over.schedule)),
+    } as unknown as StripeService;
+    const prices =
       over.catalog ??
-        new PriceCatalog(
-          over.emptyCatalog
-            ? ({ get: () => undefined } as unknown as ConfigService<Env, true>)
-            : config,
-          { enabled: false } as StripeService,
-        ),
+      new PriceCatalog(
+        over.emptyCatalog
+          ? ({ get: () => undefined } as unknown as ConfigService<Env, true>)
+          : config,
+        { enabled: false } as StripeService,
+      );
+
+    const service = new BillingWebhookService(
+      stripe,
+      prices,
       prisma,
       {
         becauseThisWorkIsNotOwnedByOneWorkspace: <T>(
@@ -158,6 +165,7 @@ describe('BillingWebhookService', () => {
       {
         settled: (held: Stripe.Subscription) => Promise.resolve(held),
       } as unknown as UnpaidRecovery,
+      new ScheduledPlans(stripe, prices),
     );
 
     return {
@@ -206,6 +214,7 @@ describe('BillingWebhookService', () => {
       {
         settled: (held: Stripe.Subscription) => Promise.resolve(held),
       } as unknown as UnpaidRecovery,
+      {} as unknown as ScheduledPlans,
     );
 
     expect(() => service.verify(Buffer.from('{}'), 'sig')).toThrow(
@@ -567,6 +576,39 @@ describe('BillingWebhookService', () => {
     ];
     expect(args.data).not.toHaveProperty('downgradeWarnedAt');
     expect(args.data).not.toHaveProperty('pendingPlan');
+  });
+
+  it('records the plan a schedule names for after the event', async () => {
+    const event = eventOf();
+    const { service, workspaceUpdate } = build({
+      stored: { id: 'evt_1', processedAt: null, payload: event },
+      subscription: { ...subscriptionOf(), schedule: 'sub_sched_1' },
+      schedule: {
+        phases: [
+          {
+            start_date: event.created + 1,
+            items: [{ price: 'price_indie_month' }],
+          },
+        ],
+      } as unknown as Stripe.SubscriptionSchedule,
+      workspace: {
+        id: WORKSPACE,
+        subscriptionEventAt: null,
+        dunningNotifiedAt: null,
+        pendingPlan: null,
+        downgradeWarnedAt: new Date('2026-08-01T00:00:00.000Z'),
+      },
+    });
+
+    await service.process('evt_1');
+
+    const [args] = workspaceUpdate.mock.calls[0] as [
+      { data: Record<string, unknown> },
+    ];
+    expect(args.data).toMatchObject({
+      pendingPlan: 'indie',
+      downgradeWarnedAt: null,
+    });
   });
 
   it('ignores an event older than the state already stored', async () => {
