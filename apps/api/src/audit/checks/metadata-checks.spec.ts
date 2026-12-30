@@ -788,6 +788,56 @@ describe('subtitleChecks', () => {
       ).toMatchObject({ score: null, advice: null });
     });
 
+    it.each(['top 40 radio', 'sudoku free'])(
+      'asks for no scoring when the only keyword is %s and it is scored',
+      (text) => {
+        const context = appStoreContext({
+          title: 'Zen Garden',
+          subtitle: 'Calm nights',
+          keywords: [keyword(text, 'primary', 90)],
+        });
+
+        expect(titleKeywordOf(context)).toMatchObject({
+          score: null,
+          unlock: null,
+        });
+        expect(
+          checkOf(subtitleChecks(context), 'subtitle-keyword'),
+        ).toMatchObject({
+          score: null,
+          unlock: null,
+          detail:
+            'None of your priority keywords outside the title can be judged in the subtitle.',
+        });
+      },
+    );
+
+    it('asks for scoring when no keyword is a priority', () => {
+      const context = appStoreContext({
+        title: 'Zen Garden',
+        subtitle: 'Calm nights',
+        keywords: [],
+      });
+
+      expect(titleKeywordOf(context)?.unlock?.kind).toBe('keywords');
+      expect(
+        checkOf(subtitleChecks(context), 'subtitle-keyword'),
+      ).toMatchObject({
+        unlock: { kind: 'keywords' },
+        detail: 'No priority keywords outside the title to look for.',
+      });
+    });
+
+    it('says the title holds every priority keyword without asking for scoring', () => {
+      expect(
+        subtitleKeywordOf('Sudoku', 'Calm nights', ['sudoku free', 'sudoku']),
+      ).toMatchObject({
+        score: null,
+        unlock: null,
+        detail: 'No priority keywords outside the title to look for.',
+      });
+    });
+
     it('never asks for another keyword when the title holds what a claim leaves', () => {
       expect(
         titleKeywordOf(

@@ -37,6 +37,7 @@ import {
   lintContext,
   lintScore,
   listingTargets,
+  priorityKeywords,
   quoteList,
   RubricCheck,
   safeTargets,
@@ -248,7 +249,7 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
             ? BRAND_TITLE_SCORE[tier]
             : match.score,
       detail: titleKeywordDetail(match, primary, tracksPrimary),
-      unlock: KEYWORDS_UNLOCK,
+      unlock: tracksPrimary ? null : KEYWORDS_UNLOCK,
       advice: titleKeywordAdvice(match, primary[0] ?? null, TITLE_LIMIT),
     }),
     check({
@@ -358,12 +359,22 @@ const unreadSubtitleCheck = (): RubricCheck =>
       'The subtitle could not be read from the App Store, so it is not scored. The next refresh tries again.',
   });
 
+const nothingToLookFor = (
+  tracked: AuditKeyword[],
+  carried: CarriedTarget[],
+): string =>
+  carried.flatMap(({ sources }) => sources).length < tracked.length
+    ? 'None of your priority keywords outside the title can be judged in the subtitle.'
+    : 'No priority keywords outside the title to look for.';
+
 export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
   if (context.subtitleUnread) return [unreadSubtitleCheck()];
   const subtitle = context.subtitle ?? '';
   const empty = subtitle.trim().length === 0;
   const chars = countChars(subtitle);
-  const outsideTitle = carriedTargets(context, 'subtitle')
+  const tracked = priorityKeywords(context.keywords);
+  const carried = carriedTargets(context, 'subtitle');
+  const outsideTitle = carried
     .filter((keyword) => !coversPhrase(context.title, keyword.text))
     .slice(0, SUBTITLE_COVERAGE_SAMPLE);
   const covered = outsideTitle.filter((keyword) =>
@@ -395,9 +406,9 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
             : coverageScore(covered.length),
       detail:
         outsideTitle.length === 0
-          ? 'No priority keywords outside the title to look for.'
+          ? nothingToLookFor(tracked, carried)
           : `${covered.length} of ${outsideTitle.length} priority keywords appear in the subtitle.`,
-      unlock: KEYWORDS_UNLOCK,
+      unlock: tracked.length > 0 ? null : KEYWORDS_UNLOCK,
       advice: target
         ? {
             title: `Add ${wordsToWrite(target)} to your subtitle`,
