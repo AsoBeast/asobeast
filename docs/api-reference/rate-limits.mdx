@@ -98,7 +98,7 @@ A workspace that has used up its limits can still reach billing, stop an API tok
 
 So a busy script or a leaked token never keeps the owner from paying for a higher limit or anyone from stopping that token, and nobody stays signed in on a shared computer until a limit reopens.
 
-Each signed in person has a separate allowance for these endpoints instead: the read and write requests per minute and the requests in parallel of the plan, with no daily limit. All browser sessions of one person share it, and one person never uses up the allowance of another. The `RateLimit` headers of these endpoints describe it.
+Each signed in person has a separate allowance for these endpoints instead: the read and write requests per minute and the requests in parallel of the plan, with no daily limit. All browser sessions of one person share it, and one person never uses up the allowance of another. The `RateLimit` headers of these endpoints describe it. Four of these endpoints also have a limit of their own, shared by the workspace: 10 calls a minute to change a password, start a checkout or open the billing portal, and 10 an hour to reconcile billing.
 
 An API token gains nothing. Its requests count towards every limit of the workspace on these endpoints as on every other, and the ones that [need a signed in session](/security/api-tokens#what-a-token-cannot-do) refuse it with `403`. Creating a token and inviting a member wait for the workspace's limits like everything else. A request the day refuses gives its place in the minute back, so a script that keeps sending after the day is spent does not use up the minute as well.
 
