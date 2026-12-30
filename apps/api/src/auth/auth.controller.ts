@@ -107,6 +107,7 @@ export class AuthController {
 
   @Post('logout')
   @AllowUnentitled()
+  @SkipDayBudget()
   @HttpCode(204)
   @ApiOperation({ summary: 'Log out' })
   async logout(

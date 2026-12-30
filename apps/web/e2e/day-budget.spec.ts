@@ -156,6 +156,25 @@ test("an owner out of daily requests can change the plan on the upgrade page", a
   await page.waitForURL(PORTAL_URL);
 });
 
+test("a viewer out of daily requests signs out from the refused dashboard", async ({
+  page,
+  context,
+}) => {
+  await seedViewer(context, "member");
+  await page.goto("/");
+  await expect(
+    refusal(page, "Your plan's request budget is spent"),
+  ).toBeVisible();
+
+  await (
+    await hydrated(page.getByRole("button", { name: "Account menu" }))
+  ).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
 test("a member out of daily requests is told who can change the plan", async ({
   page,
   context,
