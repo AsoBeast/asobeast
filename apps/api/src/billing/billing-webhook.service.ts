@@ -28,7 +28,7 @@ import { type BillingEventOutcome } from './billing-event-outcome';
 import { BillingEventQueue } from './billing-event-queue';
 import { entersDunning, leavesDunning, NO_DUNNING } from './dunning';
 import { PriceCatalog, UnknownPriceError } from './price-catalog';
-import { nextPhasePlan, scheduleIdOf } from './scheduled-plan';
+import { ScheduledPlans } from './scheduled-plan';
 import type { SubscriptionStatus } from './subscription-status';
 import { projectionOf, stateFrom } from './subscription-state';
 import { FirstPayment } from './first-payment';
@@ -66,6 +66,7 @@ export class BillingWebhookService {
     private readonly trialStarts: TrialStarts,
     private readonly firstPayment: FirstPayment,
     private readonly unpaidRecovery: UnpaidRecovery,
+    private readonly scheduledPlans: ScheduledPlans,
   ) {}
 
   verify(payload: Buffer, signature: string | undefined): Stripe.Event {
@@ -280,7 +281,11 @@ export class BillingWebhookService {
           state.status,
           everPaid,
         )),
-        ...(await this.pending(workspace, subscription, eventAt)),
+        ...(await this.scheduledPlans.changeFor(
+          workspace,
+          subscription,
+          eventAt,
+        )),
       },
     });
     if (projected.count === 0) {
@@ -304,34 +309,6 @@ export class BillingWebhookService {
       `stripe event ${event.id} for subscription ${subscription.id} on customer ${customerIdOf(subscription)} ${reason}; settled as orphaned for the nightly reconciliation to report`,
     );
     return 'orphaned';
-  }
-
-  private async pending(
-    workspace: Workspace,
-    subscription: Stripe.Subscription,
-    now: Date,
-  ): Promise<{ pendingPlan?: string | null; downgradeWarnedAt?: null }> {
-    const scheduleId = scheduleIdOf(subscription);
-    if (!scheduleId) return this.settled(workspace, null);
-
-    try {
-      const schedule = await this.stripe.retrieveSchedule(scheduleId);
-      return this.settled(
-        workspace,
-        nextPhasePlan(schedule, now, (priceId) => this.prices.find(priceId)),
-      );
-    } catch (error) {
-      this.logger.warn(`could not read stripe schedule ${scheduleId}`, error);
-      return {};
-    }
-  }
-
-  private settled(
-    workspace: Workspace,
-    pendingPlan: string | null,
-  ): { pendingPlan?: string | null; downgradeWarnedAt?: null } {
-    if (pendingPlan === workspace.pendingPlan) return {};
-    return { pendingPlan, downgradeWarnedAt: null };
   }
 
   private async dunning(

@@ -19,9 +19,15 @@ import { LAST_BILLING_RECONCILE_KEY, QUEUES } from '../jobs/jobs.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { leavesDunning, NO_DUNNING } from './dunning';
 import { PriceCatalog } from './price-catalog';
+import {
+  ScheduledPlans,
+  scheduledPlanChange,
+  type ScheduledPlanChange,
+} from './scheduled-plan';
 import { isMissingResource } from './stripe-errors';
 import {
   heldForWorkspace,
+  matches,
   projectionOf,
   stateFrom,
   subscriptionIdOfSession,
@@ -59,6 +65,7 @@ export class BillingReconciler {
     private readonly trialStarts: TrialStarts,
     private readonly firstPayment: FirstPayment,
     private readonly unpaidRecovery: UnpaidRecovery,
+    private readonly scheduledPlans: ScheduledPlans,
   ) {}
 
   reconcile(): Promise<BillingReconcileReport> {
@@ -174,11 +181,7 @@ export class BillingReconciler {
   ): Promise<boolean> {
     if (isRefusedTrial(workspace, held)) return false;
     const subscription = await this.unpaidRecovery.settled(held);
-    const drifted = await this.align(workspace, subscription, (desired) =>
-      this.logger.error(
-        `workspace ${workspace.id} drifted from Stripe: local ${workspace.plan}/${workspace.subscriptionStatus ?? 'none'}, Stripe ${desired.plan}/${desired.status}`,
-      ),
-    );
+    const drifted = await this.align(workspace, subscription);
     const settlement = await this.trialStarts.settle(workspace, subscription);
     return drifted || settlement.outcome === 'refused';
   }
@@ -186,14 +189,45 @@ export class BillingReconciler {
   private async align(
     workspace: Workspace,
     subscription: Stripe.Subscription,
-    announce: (desired: SubscriptionState) => void,
   ): Promise<boolean> {
     const firstPaidAt = await this.firstPayment.record(workspace, subscription);
     const desired = stateFrom(subscription, this.prices, firstPaidAt !== null);
-    if (matches(workspace, desired)) return false;
-    announce(desired);
-    await this.project(workspace, desired);
-    return true;
+    const rescheduled = await this.scheduledPlans.changeFor(
+      workspace,
+      subscription,
+      new Date(),
+    );
+    const drifted = !matches(workspace, desired);
+    if (!drifted && !rescheduled) return false;
+    this.logger.error(
+      `workspace ${workspace.id} drifted from Stripe: local ${standing(workspace.plan, workspace.subscriptionStatus, workspace.pendingPlan)}, Stripe ${standing(desired.plan, desired.status, (rescheduled ?? workspace).pendingPlan)}`,
+    );
+    if (drifted) await this.project(workspace, desired);
+    const recorded =
+      rescheduled !== null &&
+      (await this.reschedule(workspace, desired.subscriptionId, rescheduled));
+    return drifted || recorded;
+  }
+
+  private async reschedule(
+    workspace: Workspace,
+    subscriptionId: string,
+    change: ScheduledPlanChange,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.workspace.updateMany({
+      where: {
+        id: workspace.id,
+        subscriptionId,
+        pendingPlan: workspace.pendingPlan,
+      },
+      data: change,
+    });
+    if (count === 0) {
+      this.logger.warn(
+        `workspace ${workspace.id} changed while its scheduled plan was being reconciled; leaving it for the next run`,
+      );
+    }
+    return count > 0;
   }
 
   private async project(
@@ -321,6 +355,7 @@ export class BillingReconciler {
         subscriptionId: null,
         subscriptionStatus: null,
         cancelAtPeriodEnd: false,
+        ...scheduledPlanChange(workspace, null),
       },
     });
     if (revoked.count === 0) {
@@ -379,17 +414,11 @@ function claimsSubscription(workspace: Workspace): boolean {
   );
 }
 
-function matches(workspace: Workspace, desired: SubscriptionState): boolean {
-  return (
-    workspace.subscriptionId === desired.subscriptionId &&
-    workspace.plan === desired.plan &&
-    workspace.subscriptionStatus === desired.status &&
-    workspace.cancelAtPeriodEnd === desired.cancelAtPeriodEnd &&
-    sameMoment(workspace.planExpiresAt, desired.planExpiresAt)
-  );
-}
-
-function sameMoment(left: Date | null, right: Date | null): boolean {
-  if (left === null || right === null) return left === right;
-  return left.getTime() === right.getTime();
+function standing(
+  plan: string,
+  status: string | null,
+  pendingPlan: string | null,
+): string {
+  const held = `${plan}/${status ?? 'none'}`;
+  return pendingPlan ? `${held} switching to ${pendingPlan}` : held;
 }

@@ -124,6 +124,8 @@ export async function resetBillingState(
       subscriptionId: null,
       subscriptionStatus: null,
       cancelAtPeriodEnd: false,
+      pendingPlan: null,
+      downgradeWarnedAt: null,
       checkoutSessionId: null,
       checkoutClaimedAt: null,
       checkoutClaimToken: null,
