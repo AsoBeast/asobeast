@@ -7,12 +7,7 @@ import type { AuditFactorResult, Store } from "@asobeast/shared";
 import { Button } from "@/components/ui/button";
 import { Meter } from "@/components/ui/meter";
 import { cn } from "@/lib/utils";
-import {
-  availabilityLabel,
-  percent,
-  scoreStatus,
-  STATUS_LABEL,
-} from "./audit-copy";
+import { percent, scoreStatus, STATUS_LABEL, unscoredNote } from "./audit-copy";
 import { unlockHref } from "./audit-links";
 import { FactorChecks } from "./FactorChecks";
 import { TEXT_LINK } from "./layout-classes";
@@ -61,7 +56,7 @@ function FactorNote({
   );
   const note = firstIssue
     ? `${firstIssue.label}: ${firstIssue.detail}`
-    : availabilityLabel(factor.availability, store);
+    : unscoredNote(factor, store);
   return note ? (
     <span className="text-caption wrap-anywhere text-muted-foreground">
       {note}

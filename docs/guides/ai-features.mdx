@@ -71,6 +71,8 @@ Every other audit check still scores. The creative checks are listed as unanswer
 
 All four live in `apps/api/.env`. Restart the API after changing them.
 
+The platform operator can also set the API key, optional base URL and model from **Admin**, on the **AI** tab at `/admin/ai`, without restarting the API. The key is sealed at rest with `STORE_CONNECT_ENCRYPTION_KEY`, and **Test connection** checks the saved settings without spending a workspace allowance. When any of `OPENAI_API_KEY`, `OPENAI_BASE_URL` or `AI_MODEL` is set in the environment, all three fields stay locked in the web UI.
+
 ## Use an OpenAI compatible provider
 
 Set `OPENAI_BASE_URL` to the address of any API that speaks OpenAI's chat completions protocol, such as OpenRouter, a gateway like LiteLLM, or a model server on your own machine. Everything else stays the same: the key goes in `OPENAI_API_KEY`, the model in `AI_MODEL` exactly as the provider names it, and every call spends the same allowance. Restart the API after changing them.
@@ -154,7 +156,7 @@ The creative analysis sends the least data that answers its checks.
 
 AsoBeast downloads each image from the App Store or Google Play image host as the listing shows it, up to 3 MB each, and embeds it in the request, so the provider never has to reach a store CDN. An image on any other host is sent by its address and the provider downloads it. Every image is a public store asset.
 
-The action explanation prompt receives the app's store, country and title, the rule, the priority, the impact and the evidence object, and nothing else. The evidence goes in a block marked as untrusted reference data, because it can carry the titles and names of other developers, and the prompt tells the model never to follow an instruction inside it.
+The action explanation prompt receives the app's store, country and title, the action's market, the rule, the priority, the impact and the evidence object, and nothing else. For a keyword action that [waits](/guides/action-center#where-a-keyword-action-puts-the-keyword), it receives the app's store, country and title, the action's market, fixed text that says the action is on hold, why it waits and what ends the wait, and the text of the tracked keyword, and nothing else: the rule, the priority, the impact and the evidence object stay out. The evidence, or the keyword alone when the action waits, goes in a block marked as untrusted reference data, because it can carry the titles and names of other developers, and the prompt tells the model never to follow an instruction inside it.
 
 The metadata draft prompt receives the store, the listing's current metadata, up to 25 tracked keywords of the home market with their scores and coverage, competitor titles and your instructions. A draft for an additional language also sends the language and the codes of your markets that read it.
 

@@ -138,6 +138,7 @@ interface PrismaStubData {
     titles: string[];
   }>;
   heldActions?: HeldActionRow[];
+  dailyRuns?: { date: Date; completedAt: Date }[];
   keywordFields?: Array<{
     appId: string;
     localization: string;
@@ -159,6 +160,7 @@ interface HeldActionRow {
   lastSeenAt?: Date;
   verifiedAt?: Date | null;
   firstSeenAt?: Date;
+  closedAt?: Date | null;
 }
 
 type Filter = string | { in: string[] } | { not: string };
@@ -213,6 +215,8 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
         keywordId = null,
         evidence = {},
         firstSeenAt = NOW,
+        status = 'OPEN',
+        closedAt = null,
       }) => ({
         appId,
         fingerprint,
@@ -221,6 +225,8 @@ const heldRows = (rows: readonly HeldActionRow[], where: HeldWhere) =>
         keywordId,
         evidence,
         firstSeenAt,
+        status,
+        closedAt,
       }),
     );
 
@@ -265,6 +271,7 @@ const buildPrisma = (data: PrismaStubData = {}) => ({
       Promise.resolve(heldRows(data.heldActions ?? [], args.where)),
     ),
   },
+  dailyRun: { findMany: jest.fn(() => Promise.resolve(data.dailyRuns ?? [])) },
   searchSourceEpoch: {
     findMany: jest.fn(() => Promise.resolve(data.searchEpochs ?? [])),
   },
@@ -1245,6 +1252,36 @@ describe('ActionContextLoader', () => {
       ]);
     });
 
+    it('carries the rank drops the owner closed with the last day they told', async () => {
+      const prisma = buildPrisma({
+        dailyRuns: [{ date: NOW, completedAt: NOW }],
+        heldActions: [
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_dismissed',
+            rule: 'rank.investigate_drop',
+            status: 'DISMISSED',
+            closedAt: NOW,
+          },
+          {
+            appId: 'app_1',
+            fingerprint: 'fp_open',
+            rule: 'rank.investigate_drop',
+            status: 'OPEN',
+          },
+        ],
+      });
+
+      const context = await marketLoader(
+        (_appId, country) => Promise.resolve(titleAudit(country)),
+        prisma,
+      ).load(budget, NOW);
+
+      expect([...context.apps[0].closedDrops]).toEqual([
+        ['fp_dismissed', NOW.toISOString().slice(0, 10)],
+      ]);
+    });
+
     describe('a pushed move that may not be live', () => {
       const DAY = 86_400_000;
       const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
@@ -1873,7 +1910,7 @@ describe('ActionContextLoader', () => {
 
     const rounds = await roundsOf(loaderFor(prisma).load(budget, NOW), waiting);
 
-    expect(rounds.slice(0, 5)).toEqual([1, 3, 3, 7, 3]);
+    expect(rounds.slice(0, 5)).toEqual([1, 3, 3, 7, 4]);
   });
 
   it('derives one app at a time', async () => {

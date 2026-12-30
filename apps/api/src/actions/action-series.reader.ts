@@ -7,6 +7,7 @@ import {
   trackedRows,
   TrackedRow,
 } from '../analytics/analytics.support';
+import { KeywordTurns } from '../keyword-load/keyword-turns.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadOwnNames } from '../metadata/own-names';
 import { normalizeDiscriminator } from './action-fingerprint';
@@ -26,13 +27,14 @@ import {
 import { lintErrorPoints, snapshotLintField } from './action-lint-trend';
 import { isSettledOn } from './action-outcome';
 import { panelVisibilityPoints } from './rules/comparable-visibility';
+import { confirmedRankings } from './rules/confirmed-checks';
 import type { ActionRankingDay, ActionVisibilityPoint } from './action-context';
 import { defaultListingLanguages } from '../keywords/listing-languages';
 import { HOME_LISTING, listingIn } from '../apps/listing';
 import { finalThrough, marketFunnelScope } from '../store-connect/store-funnel';
 
 function panelPointsOf(rows: readonly TrackedRow[]): ActionVisibilityPoint[] {
-  const days = new Map<string, ActionRankingDay[]>(
+  const checks = new Map<string, ActionRankingDay[]>(
     rows.map((row) => [
       row.keywordId,
       row.keyword.rankings.map((ranking) => ({
@@ -45,6 +47,7 @@ function panelPointsOf(rows: readonly TrackedRow[]): ActionVisibilityPoint[] {
     keywordId: row.keywordId,
     traffic: row.keyword.metrics.at(0)?.traffic ?? null,
   }));
+  const days = confirmedRankings(checks, keywords);
   const dates = [
     ...new Set([...days.values()].flat().map((day) => day.date)),
   ].sort();
@@ -102,7 +105,10 @@ function judgedRubric(
 
 @Injectable()
 export class ActionSeriesReader {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly turns: KeywordTurns,
+  ) {}
 
   async read(item: ActionItem, today: Date): Promise<ActionTrend | null> {
     const subject = await this.subjectOf(item);
@@ -182,7 +188,9 @@ export class ActionSeriesReader {
     { from, to }: TrendWindow,
   ): Promise<SeriesBody> {
     const scope = { appId: item.scope.appId, country: item.scope.country };
-    const rows = await trackedRows(this.prisma, scope, addDays(from, -1), to);
+    const rows = await this.turns.during(scope.appId, () =>
+      trackedRows(this.prisma, scope, addDays(from, -1), to),
+    );
     return {
       depth: null,
       points: dailyPoints(

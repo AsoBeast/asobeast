@@ -30,6 +30,7 @@ import {
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { QuotaExceededError } from '../auth/quota.errors';
 import { varyByLocale } from '../i18n/request-locale';
+import { KeywordLoadBusyError } from '../keyword-load/keyword-load.errors';
 import { RedisUnavailableError } from '../redis/redis.errors';
 import { DatabaseUnavailableError } from '../health/health.errors';
 import {
@@ -98,7 +99,8 @@ function exposedClientError(exception: unknown): ResolvedError | undefined {
 const isReportable = (exception: unknown, statusCode: number): boolean =>
   statusCode >= SERVER_ERROR_STATUS &&
   !(exception instanceof StoreRequestError && exception.unreachable) &&
-  !(exception instanceof ProxyPoolStoppingError);
+  !(exception instanceof ProxyPoolStoppingError) &&
+  !(exception instanceof KeywordLoadBusyError);
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -246,6 +248,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     if (
       exception instanceof StatementTimeoutError ||
+      exception instanceof KeywordLoadBusyError ||
       exception instanceof DatabaseBusyError ||
       exception instanceof DatabaseUnreachableError
     ) {

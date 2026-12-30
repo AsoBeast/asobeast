@@ -96,7 +96,7 @@ const COMPOUND_HEADS: Readonly<Record<string, ReadonlySet<string>>> = {
 const HYPHEN_COMPOUND = 'free';
 const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
   best: new Set(['friend', 'friends', 'man', 'western']),
-  top: new Set(['down', 'gear', 'hat', 'model', 'secret', 'spin']),
+  top: new Set(['down', 'gear', 'hat', 'model', 'secret', 'spin', 'up']),
   free: new Set([
     'diving',
     'fall',
@@ -112,7 +112,7 @@ const FIXED_PHRASES: Readonly<Record<string, ReadonlySet<string>>> = {
     'will',
   ]),
 };
-const RANK_CLAIM = /#\s?1(?!\d)/;
+const RANK_CLAIM = /#\s*1(?!\d)/;
 const DISCOUNT_CLAIM = /\p{N}+\s?%[\s-]?off(?![\p{L}\p{N}])/iu;
 const DIGIT = /\p{N}/u;
 const HYPHENATED = /\p{L}-$/u;
@@ -249,3 +249,68 @@ export function policyClaims(
       .map((term) => ({ term, claim: true })),
   ];
 }
+
+const claimedTerms = (keyword: string, ownNames: readonly string[]): string[] =>
+  policyClaims(keyword, 'title', ownNames)
+    .filter(({ claim }) => claim)
+    .map(({ term }) => term.replace(/\s+(?=1$)/, ''));
+
+export const offersFree = (
+  keyword: string,
+  ownNames: readonly string[] = [],
+): boolean => claimedTerms(keyword, ownNames).includes('free');
+
+export const UNPROVABLE_TERMS = ['best', 'top', 'number one', '#1'] as const;
+
+const UNPROVABLE: ReadonlySet<string> = new Set(UNPROVABLE_TERMS);
+
+const RANKED_FIRST =
+  /(?<![\p{L}\p{N}])(?:number|no)\.?\s*1(?![\p{L}\p{N}]|\s*(?:to|-|\u2013)\s*\d|\s+\d+(?![\p{L}\p{N}]))/iu;
+
+const firstPlaceClaims = (keyword: string): string[] => {
+  const claim = RANKED_FIRST.exec(keyword)?.[0];
+  return claim === undefined ? [] : [tokenize(claim).join(' ')];
+};
+
+export const unprovableClaims = (
+  keyword: string,
+  ownNames: readonly string[] = [],
+): string[] => [
+  ...claimedTerms(keyword, ownNames).filter((term) => UNPROVABLE.has(term)),
+  ...firstPlaceClaims(keyword),
+];
+
+export const claimsInTitle = (
+  keyword: string,
+  ownNames: readonly string[] = [],
+): boolean =>
+  offersFree(keyword, ownNames) ||
+  unprovableClaims(keyword, ownNames).length > 0;
+
+export const claimStart = (
+  words: readonly string[],
+  term: readonly string[],
+  ownNames: readonly string[],
+): number => {
+  const context: ClaimContext = {
+    field: 'title',
+    segments: [words.join(' ')],
+    nameSegment: null,
+    ownNames,
+  };
+  return words.findIndex(
+    (_, start) =>
+      term.every((word, offset) => words[start + offset] === word) &&
+      (!CLAIM_WORDS.has(term[0]) ||
+        wordClaim(
+          term[0],
+          {
+            before: words[start - 1],
+            after: words[start + 1],
+            segment: 0,
+            hyphenated: false,
+          },
+          context,
+        )),
+  );
+};

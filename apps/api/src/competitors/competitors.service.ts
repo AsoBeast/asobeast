@@ -29,6 +29,7 @@ import {
   GapRow,
   GapScope,
   threatReadScope,
+  wasChecked,
 } from './competitor-gap-lists';
 import { existingGapLists } from './competitor-gaps';
 import { recentChecks } from './competitor-recent-checks';
@@ -54,6 +55,7 @@ interface AppRow {
   snapshots: {
     title: string;
     subtitle: string | null;
+    subtitleUnread: boolean;
     ratingAvg: number | null;
   }[];
 }
@@ -250,6 +252,7 @@ export class CompetitorsService {
       appId: app.id,
       name: app.name,
       isYou,
+      checked: comparison.rows.some((row) => wasChecked(row, app.id)),
       ratingAvg: app.snapshots[0]?.ratingAvg ?? null,
       visibility: visibility(
         comparison.rows.map((row) => ({
@@ -274,6 +277,7 @@ export class CompetitorsService {
       titleChars: countChars(snapshot?.title ?? ''),
       subtitle: snapshot?.subtitle ?? null,
       subtitleChars: countChars(snapshot?.subtitle ?? ''),
+      ...(snapshot?.subtitleUnread ? { subtitleUnread: true } : {}),
     };
   }
 
@@ -284,7 +288,12 @@ export class CompetitorsService {
       delistedAt: true,
       snapshots: {
         ...LATEST_HOME_LISTING,
-        select: { title: true, subtitle: true, ratingAvg: true },
+        select: {
+          title: true,
+          subtitle: true,
+          subtitleUnread: true,
+          ratingAvg: true,
+        },
       },
     };
   }

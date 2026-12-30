@@ -1,5 +1,9 @@
 import {
   contentWordsOf,
+  countChars,
+  ENGLISH_FUNCTION_WORDS,
+  GENERIC_WORDS,
+  readApart,
   tokenize,
   type ActionPlacement,
   type KeywordHoldRule,
@@ -28,11 +32,13 @@ const LISTING_CHECK = "a listing check";
 const PLANNED_WORDS = "repeats-planned-words";
 const FIELD_TAKEN = "field-taken";
 const FIELD_UNSAVED = "keyword-field-unsaved";
+const LEFTOVER_WORDS = "leftover-words";
 const MOVE_UNRELEASED = "move-unreleased";
 
 const BLOCK_REASON: Record<string, string> = {
   "policy-term": "a store policy term",
   "price-term": "a word about the price",
+  "ads-claim": "a promise of no ads that your store page does not confirm",
   "repeats-title-word": "words already in your title",
   "repeats-subtitle-word": "words already in your subtitle",
   "contains-generic-word": "a word the App Store ignores",
@@ -43,6 +49,7 @@ const BLOCK_REASON: Record<string, string> = {
   "not-covered": "the store would not match the phrase there",
   "keyword-stuffing": "a repeated word",
   "only-free-words": "words the App Store ignores",
+  "leftover-words": "words that say nothing on their own",
   "nothing-to-replace": "the words already there are worth more",
   "too-many-keeps": "too many words there to keep",
 };
@@ -82,6 +89,51 @@ export function addsEveryWord(
   return contentWordsOf(keyword).every((word) => words.includes(word));
 }
 
+const isVisible = ({ field }: ActionPlacement): boolean =>
+  field !== "keywordField";
+
+const isLoneJoiningWord = (words: readonly string[]): boolean =>
+  words.length === 1 && ENGLISH_FUNCTION_WORDS.has(words[0]);
+
+const readsWhole = (keyword: string, placement: ActionPlacement): boolean =>
+  addsEveryWord(keyword, placement) &&
+  !wordsOf(keyword).some((word) => GENERIC_WORDS.has(word));
+
+export function wordsToDraft(
+  keyword: string | null,
+  placement: ActionPlacement,
+): string {
+  if (
+    keyword === null ||
+    !isVisible(placement) ||
+    !readApart(keyword, wordsOf(placement.words)) ||
+    !readsWhole(keyword, placement)
+  ) {
+    return placement.words;
+  }
+  const longer = countChars(keyword) - countChars(placement.words);
+  return placement.needs + longer <= placement.free ? keyword : placement.words;
+}
+
+function phraseSentence(
+  keyword: string,
+  placements: readonly ActionPlacement[],
+): string {
+  const whole = placements.every((placement) => readsWhole(keyword, placement));
+  const example = whole ? `, such as ${quoted(keyword)} if it fits` : "";
+  return `. In text people read, work them into a phrase that makes sense${example}`;
+}
+
+function scriptSentence(placements: readonly ActionPlacement[]): string {
+  const foreign = placements.filter((placement) => placement.otherScript);
+  if (foreign.length === 0) return "";
+  const where =
+    foreign.length === placements.length
+      ? ""
+      : ` in the ${formatList(foreign.map(({ field }) => FIELD_NAME[field]))}`;
+  return `. The text around it${where} is in another script, so add it only if people in this market read both`;
+}
+
 export function placementStep(
   keyword: string,
   placements: readonly ActionPlacement[],
@@ -91,7 +143,17 @@ export function placementStep(
   const fields = placements
     .map((placement) => `the ${FIELD_NAME[placement.field]}`)
     .join(", or to ");
-  return `Add ${quoted(words.join(" "))} to ${fields}${alreadyListed(keyword, words, forms)}${formSentences(forms)}`;
+  const visible = placements.some(isVisible);
+  const apart = visible && readApart(keyword, words);
+  const added = apart
+    ? `the words ${formatList(words.map(quoted))}`
+    : quoted(words.join(" "));
+  const phrase = apart
+    ? phraseSentence(keyword, placements)
+    : visible && isLoneJoiningWord(words)
+      ? ". In text people read, work it into a phrase that makes sense"
+      : "";
+  return `Add ${added} to ${fields}${alreadyListed(keyword, words, forms)}${formSentences(forms)}${phrase}${scriptSentence(placements)}`;
 }
 
 export function removalStep(
@@ -124,6 +186,7 @@ export function roomNote(placement: ActionPlacement): string | null {
 export function blockedStep(
   keyword: string,
   reasons: readonly PlacementBlock[],
+  judgedFields?: string,
 ): string {
   if (reasons.includes(MOVE_UNRELEASED)) {
     return `Wait for the listing change that moves ${quoted(keyword)} out of the keyword field to go live; AsoBeast can advise it again if the change never goes out and the keyword still needs it`;
@@ -140,11 +203,20 @@ export function blockedStep(
   ) {
     return `Make the other keyword changes first: ${quoted(keyword)} shares words with them, so AsoBeast places it once they are live`;
   }
+  if (
+    reasons.length > 0 &&
+    reasons.every((reason) => reason === LEFTOVER_WORDS)
+  ) {
+    return `Leave your title and subtitle as they are for ${quoted(keyword)}: the words missing there say nothing on their own`;
+  }
   const phrases = [
     ...new Set(reasons.map((reason) => BLOCK_REASON[reason] ?? LISTING_CHECK)),
   ];
   const why = phrases.length > 0 ? ` (${formatList(phrases)})` : "";
-  return `No field takes ${quoted(keyword)} cleanly${why}; keep tracking it as it is or pause it`;
+  const refusal = judgedFields
+    ? `Your ${judgedFields} cannot take ${quoted(keyword)} cleanly`
+    : `No field takes ${quoted(keyword)} cleanly`;
+  return `${refusal}${why}; keep tracking it as it is or pause it`;
 }
 
 export function brandCheckSteps(keyword: string): string[] {

@@ -835,6 +835,36 @@ describe('ActionsGenerator', () => {
       ]);
     });
 
+    it.each([
+      ['OPEN', 'subtitle', { resolved: 0, verified: 0 }],
+      ['OPEN', 'title', { resolved: 1, verified: 0 }],
+      ['SNOOZED', 'subtitle', { resolved: 0, verified: 0 }],
+      ['DONE', 'subtitle', { resolved: 0, verified: 0 }],
+      ['DONE', 'title', { resolved: 0, verified: 1 }],
+    ] as const)(
+      'judges the %s %s audit row from its evidence while the subtitle is unread',
+      async (status, factorId, outcome) => {
+        useDetectors([{ rule: 'audit.fix_factor', detect: () => [] }]);
+        const prisma = buildPrisma(
+          storedRow('abc', {
+            rule: 'audit.fix_factor',
+            status,
+            missedSince: MISSED_YESTERDAY,
+            evidence: { rule: 'audit.fix_factor', factorId },
+          }),
+        );
+
+        const result = await generatorFor(
+          actionContext([contextApp({ subtitleUnread: true })], {
+            workspaceId: 'ws_default',
+          }),
+          prisma,
+        ).generateForWorkspace(budget, NOW);
+
+        expect(result).toMatchObject(outcome);
+      },
+    );
+
     it('leaves a done row untouched when its detector crashed', async () => {
       useDetectors([
         {

@@ -30,7 +30,7 @@ export interface GapScope {
 export const comparable = (scope: GapScope): GapCompetitor[] =>
   scope.competitors.filter((competitor) => !competitor.delisted);
 
-const wasChecked = (row: KeywordComparisonRow, id: string): boolean =>
+export const wasChecked = (row: KeywordComparisonRow, id: string): boolean =>
   !(row.unchecked ?? []).includes(id);
 
 export const checkedRows = (

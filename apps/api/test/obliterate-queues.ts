@@ -116,6 +116,20 @@ export function spendReadBudget(
   return setCounters(app, 'asobeast:rate:*:read:minute:*', used);
 }
 
+export function spendWriteBudget(
+  app: INestApplication,
+  used: number,
+): Promise<number> {
+  return setCounters(app, 'asobeast:rate:*:write:minute:*', used);
+}
+
+export function spendDayBudget(
+  app: INestApplication,
+  used: number,
+): Promise<number> {
+  return setCounters(app, 'asobeast:rate:*:all:day:*', used);
+}
+
 async function clearKeys(
   app: INestApplication,
   pattern: string,

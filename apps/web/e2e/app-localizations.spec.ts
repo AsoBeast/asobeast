@@ -692,6 +692,17 @@ test.describe("on the locale lab", () => {
       ).toBeVisible();
     });
 
+    test("lists the phrases of a field typed with other commas one by one", async ({
+      page,
+    }) => {
+      await seedLocalizations(page.request, LOCALES_APP, MX_SEED);
+      await openSpanishDialog(page, "写真，加工、動画，編集");
+
+      await expect(
+        dialog(page).getByText("4 new phrases: 写真, 加工, 動画, 編集"),
+      ).toBeVisible();
+    });
+
     test("sums the cost of the ticked markets and sends them as trackIn", async ({
       page,
     }) => {

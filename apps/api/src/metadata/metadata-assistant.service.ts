@@ -15,12 +15,14 @@ import {
   tokenize,
 } from '@asobeast/shared';
 import { AiGateway } from '../ai/ai-gateway.service';
+import { KeywordTurns } from '../keyword-load/keyword-turns.service';
 import { storedKeywordFields } from '../keywords/keyword-field-index';
 import { judgedListingLanguages } from '../keywords/listing-languages';
 import { readersOf } from '../keywords/localization-markets';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { loadOwnNames } from './own-names';
+import { backsKeyword } from './claim-blocks';
+import { loadOwnListing, loadPaid } from './own-names';
 import { MetadataAssistantDto } from './dto/metadata-assistant.dto';
 import {
   buildAssistantContext,
@@ -40,6 +42,15 @@ const DEFAULT_FIELDS: Record<Store, MetadataField[]> = {
   GOOGLE_PLAY: ['title', 'shortDescription', 'description'],
 };
 
+interface AssistantApp {
+  id: string;
+  store: Store;
+  country: string;
+  defaultLocalization: string | null;
+  name: string | null;
+  storeAppId: string;
+}
+
 @Injectable()
 export class MetadataAssistantService {
   constructor(
@@ -47,6 +58,7 @@ export class MetadataAssistantService {
     private readonly prisma: PrismaService,
     private readonly keywords: KeywordsService,
     private readonly metadata: MetadataService,
+    private readonly turns: KeywordTurns,
   ) {}
 
   status(): MetadataAssistantStatus {
@@ -62,26 +74,15 @@ export class MetadataAssistantService {
     const app = await this.ensureApp(appId);
     const target = await this.localizationTarget(app, dto.localization);
     const fields = this.resolveFields(app.store, dto.fields);
-    const [audit, tracked, competitors, ownNames] = await Promise.all([
-      this.metadata.audit(appId, app.country),
-      this.keywords.listTracked(appId, undefined, app.country, {
-        brandFacts: true,
-      }),
-      this.prisma.app.findMany({
-        where: { primaryAppId: appId },
-        select: {
-          name: true,
-          snapshots: {
-            ...LATEST_HOME_LISTING,
-            select: { title: true },
-          },
-        },
-      }),
-      loadOwnNames(this.prisma, app),
-    ]);
+    const [audit, tracked, competitors, ownListing, paid] =
+      await this.turns.during(appId, () => this.readSources(app));
+    const { ownNames } = ownListing;
 
     const targets = tracked.filter(
-      (item) => item.active && safeToSuggest(item),
+      (item) =>
+        item.active &&
+        safeToSuggest(item) &&
+        backsKeyword({ ...ownListing, paid }, item.text),
     );
     const competitorTitles = competitors
       .map((competitor) => competitor.snapshots[0]?.title)
@@ -118,7 +119,8 @@ export class MetadataAssistantService {
       brandTokens: tokenize(app.name ?? ''),
       competitorNames,
       trackedKeywords: targets.map((item) => item.text),
-      ownNames,
+      ownNames:
+        app.store === Store.APP_STORE && app.name ? [app.name] : ownNames,
       languages: [
         ...judgedListingLanguages(
           app,
@@ -189,14 +191,30 @@ export class MetadataAssistantService {
     };
   }
 
-  private async ensureApp(appId: string): Promise<{
-    id: string;
-    store: Store;
-    country: string;
-    defaultLocalization: string | null;
-    name: string | null;
-    storeAppId: string;
-  }> {
+  private async readSources(app: AssistantApp) {
+    const reads = [
+      this.metadata.audit(app.id, app.country),
+      this.keywords.listTracked(app.id, undefined, app.country, {
+        brandFacts: true,
+      }),
+      this.prisma.app.findMany({
+        where: { primaryAppId: app.id },
+        select: {
+          name: true,
+          snapshots: {
+            ...LATEST_HOME_LISTING,
+            select: { title: true },
+          },
+        },
+      }),
+      loadOwnListing(this.prisma, app),
+      loadPaid(this.prisma, app.id),
+    ] as const;
+    await Promise.allSettled(reads);
+    return Promise.all(reads);
+  }
+
+  private async ensureApp(appId: string): Promise<AssistantApp> {
     const app = await this.prisma.app.findFirst({
       where: { id: appId },
       select: {

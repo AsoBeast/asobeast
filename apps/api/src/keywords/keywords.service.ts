@@ -43,7 +43,7 @@ import { untrackKeywords } from './listing-targets/listing-target-cleanup';
 import { MarketListingRequests } from './market-listing.requests';
 import { playAcquisitions } from './play-acquisitions';
 import { ensureApp, normalizeKeyword, trackedArgs } from './keywords.support';
-import { withNewestMetrics } from './newest-metrics';
+import { newestScores, withNewestMetrics } from './newest-metrics';
 import { withRankingHistories } from './ranking-history';
 
 @Injectable()
@@ -209,26 +209,14 @@ export class KeywordsService {
       orderBy: { createdAt: 'asc' },
       select: {
         keywordId: true,
-        keyword: {
-          select: {
-            text: true,
-            country: true,
-            metrics: {
-              orderBy: { date: 'desc' },
-              take: 1,
-              select: { traffic: true, difficulty: true },
-            },
-          },
-        },
+        keyword: { select: { text: true, country: true } },
       },
     });
 
     const appIds = [appId, ...competitors.map((competitor) => competitor.id)];
-    const latest = await latestPositions(
-      this.prisma,
-      appIds,
-      tracked.map((row) => row.keywordId),
-    );
+    const keywordIds = tracked.map((row) => row.keywordId);
+    const scores = await newestScores(this.prisma, keywordIds);
+    const latest = await latestPositions(this.prisma, appIds, keywordIds);
 
     const rows = tracked.map((row) => {
       const you = latest.get(positionKey(appId, row.keywordId)) ?? null;
@@ -237,13 +225,13 @@ export class KeywordsService {
         positions[competitor.id] =
           latest.get(positionKey(competitor.id, row.keywordId)) ?? null;
       }
-      const metric = row.keyword.metrics[0] ?? null;
+      const score = scores.get(row.keywordId);
       return {
         keywordId: row.keywordId,
         text: row.keyword.text,
         country: row.keyword.country,
-        traffic: metric?.traffic ?? null,
-        difficulty: metric?.difficulty ?? null,
+        traffic: score?.traffic ?? null,
+        difficulty: score?.difficulty ?? null,
         you,
         positions,
         gap: isGap(you, positions),

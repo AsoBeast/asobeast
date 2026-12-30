@@ -187,6 +187,22 @@ describe('CompetitorsController (e2e)', () => {
     expect(you?.name).toBe('Habit Tracker');
     expect(analysis.positionMap).toHaveLength(2);
   });
+
+  it('says which competitor has no check yet', async () => {
+    const id = await seed();
+    const added = await addCompetitor(id, '999');
+
+    const response = await api
+      .get(`/apps/${id}/competitors/analysis`)
+      .expect(200);
+    const { positionMap } = response.body as CompetitorAnalysis;
+
+    expect(positionMap).toHaveLength(3);
+    expect(
+      positionMap.filter(({ checked }) => !checked).map(({ appId }) => appId),
+    ).toEqual([added.id]);
+  });
+
   interface Check {
     date: Date;
     you: number | null;
@@ -483,6 +499,39 @@ describe('CompetitorsController (e2e)', () => {
     );
 
     expect(you).toMatchObject({ titleChars: 3, subtitleChars: 3 });
+  });
+
+  it('tells an unread subtitle from an empty one for you and a competitor', async () => {
+    const id = await seed();
+    const unreadRows = async () =>
+      (
+        (await api.get(`/apps/${id}/competitors/analysis`).expect(200))
+          .body as CompetitorAnalysis
+      ).metadataComparison.map(({ isYou, subtitleUnread }) => [
+        isYou,
+        subtitleUnread,
+      ]);
+    const mark = (where: object, subtitleUnread: boolean) =>
+      prisma.appSnapshot.updateMany({
+        where,
+        data: { subtitle: null, subtitleUnread },
+      });
+
+    await mark({}, false);
+    expect(await unreadRows()).toEqual([
+      [true, undefined],
+      [false, undefined],
+    ]);
+    await mark({ appId: id }, true);
+    expect(await unreadRows()).toEqual([
+      [true, true],
+      [false, undefined],
+    ]);
+    await mark({}, true);
+    expect(await unreadRows()).toEqual([
+      [true, true],
+      [false, true],
+    ]);
   });
 
   it('discovers untracked apps from serp entries, excluding known apps', async () => {

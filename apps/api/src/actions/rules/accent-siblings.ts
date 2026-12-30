@@ -1,4 +1,5 @@
-import { normalizeText, searchKey, TrackedKeywordItem } from '@asobeast/shared';
+import { normalizeText, TrackedKeywordItem } from '@asobeast/shared';
+import { spellingKey } from '../../keywords/spelling-key';
 
 type Sibling = Pick<
   TrackedKeywordItem,
@@ -17,25 +18,8 @@ export interface SiblingFacts {
   qualifies(keywordId: string): boolean;
 }
 
-const STROKE_LETTERS: ReadonlyMap<string, string> = new Map([
-  ['đ', 'd'],
-  ['ł', 'l'],
-  ['ø', 'o'],
-  ['ð', 'd'],
-  ['ħ', 'h'],
-  ['ı', 'i'],
-  ['ß', 'ss'],
-  ['æ', 'ae'],
-  ['œ', 'oe'],
-]);
-
-const siblingKey = (text: string): string =>
-  [...searchKey(text)]
-    .map((letter) => STROKE_LETTERS.get(letter) ?? letter)
-    .join('');
-
 const hasMarks = (text: string): boolean =>
-  normalizeText(text) !== siblingKey(text);
+  normalizeText(text) !== spellingKey(text);
 
 const byPreference = (left: Sibling, right: Sibling): number =>
   Number(hasMarks(right.text)) - Number(hasMarks(left.text)) ||
@@ -44,7 +28,7 @@ const byPreference = (left: Sibling, right: Sibling): number =>
 const bucketsOf = (keywords: readonly Sibling[]): Sibling[][] => {
   const buckets = new Map<string, Sibling[]>();
   for (const keyword of keywords.filter(({ active }) => active)) {
-    const key = `${keyword.country}:${siblingKey(keyword.text)}`;
+    const key = `${keyword.country}:${spellingKey(keyword.text)}`;
     buckets.set(key, [...(buckets.get(key) ?? []), keyword]);
   }
   return [...buckets.values()].filter(

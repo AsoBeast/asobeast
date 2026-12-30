@@ -22,6 +22,19 @@ export function skipsRateLimit(
   );
 }
 
+const SKIP_DAY_BUDGET_KEY = 'rate:skip-day';
+
+export const SkipDayBudget = () => SetMetadata(SKIP_DAY_BUDGET_KEY, true);
+
+export function skipsDayBudget(
+  reflector: Reflector,
+  context: ExecutionContext,
+): boolean {
+  return (
+    reflector.get<boolean>(SKIP_DAY_BUDGET_KEY, context.getHandler()) === true
+  );
+}
+
 export const RateLimitClass = (rateClass: RateClass) =>
   SetMetadata(RATE_CLASS_KEY, rateClass);
 

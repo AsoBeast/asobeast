@@ -8,14 +8,15 @@ import {
   listedFormOf,
   MetadataField,
   MetadataFieldAudit,
-  namesPrice,
   normalizeText,
   PlacementBlock,
   PlacementRemoval,
+  readsInAnotherScript,
   STORE_FIELD_LIMITS,
   tokenize,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { claimBlock } from './claim-blocks';
 import { FieldSwap, FieldSwaps, fieldSwaps } from './field-swap';
 import { STRONG_FIELDS } from './strong-fields';
 import {
@@ -25,6 +26,7 @@ import {
   withDraft,
 } from './draft-coverage';
 import { judgeKeywordCoverage } from './keyword-coverage-judge';
+import { areLeftoverWords } from './leftover-words';
 import { keywordFieldRemoval, withoutWords } from './keyword-field-move';
 import {
   actionCoverageOf,
@@ -34,7 +36,11 @@ import {
   lintedFields,
   ListingAuditInputs,
 } from './listing-audit-builder';
-import { isStoreTranslation } from './listing-field-audits';
+import {
+  isStoreTranslation,
+  LintSubject,
+  ListingFieldTexts,
+} from './listing-field-audits';
 import { keywordFieldOf } from './listing-surfaces';
 import { swapFactsOf } from './swap-facts';
 
@@ -106,8 +112,8 @@ export function placementPurpose(
 }
 
 const ONLY_FREE_WORDS = 'only-free-words';
+const LEFTOVER_WORDS = 'leftover-words';
 export const KEYWORD_FIELD_UNSAVED = 'keyword-field-unsaved';
-export const PRICE_TERM = 'price-term';
 export const NOTHING_TO_REPLACE = 'nothing-to-replace';
 export const TOO_MANY_KEEPS = 'too-many-keeps';
 export const SWAP_MAX_KEEPS = 30;
@@ -149,6 +155,17 @@ function missingWords(
 
 const counts = (issue: LintIssue): boolean =>
   issue.severity === 'error' || COUNTED_WARNINGS.has(issue.rule);
+
+const countedLintSubject = (subject: LintSubject): LintSubject => ({
+  ...subject,
+  trackedKeywords: [],
+});
+
+const withoutUnchangedDescription = (
+  texts: ListingFieldTexts,
+  draft: ListingDraftTexts,
+): ListingFieldTexts =>
+  draft.description === undefined ? { ...texts, description: '' } : texts;
 
 const issueKey = (field: MetadataField, issue: LintIssue): string =>
   `${field}\u0000${issue.rule}\u0000${issue.offendingText ?? ''}`;
@@ -194,8 +211,11 @@ function blocksOf(
     draftedListing(audit.app, sources, target, audit.market) ?? audit.view;
   const drafted = lintedFields(
     audit,
-    auditedTexts({ ...audit, sources, view }),
-    built.lintSubject,
+    withoutUnchangedDescription(
+      auditedTexts({ ...audit, sources, view }),
+      draft,
+    ),
+    countedLintSubject(built.lintSubject),
   );
   const before = countedIssues(built.fields);
   const added = [
@@ -285,10 +305,27 @@ function swapIn(
 function blockBeforeDraft(
   inputs: PlacementInputs,
   { field, words }: PlacementMeasure,
-  { limit, chars }: FieldRoom,
+  { limit, chars, current }: FieldRoom,
 ): PlacementBlock | null {
-  const { store } = inputs.audit.app;
-  if (field !== 'description' && namesPrice(words)) return PRICE_TERM;
+  const { app, view, ownNames, adFree = false } = inputs.audit;
+  const { store } = app;
+  const claim = claimBlock({
+    field,
+    keyword: inputs.keyword.text,
+    words,
+    current,
+    paid: (view?.price ?? 0) > 0,
+    adFree,
+    ownNames,
+  });
+  if (claim) return claim;
+  if (
+    store === Store.APP_STORE &&
+    field !== 'keywordField' &&
+    areLeftoverWords(words, contentWordsOf(inputs.keyword.text))
+  ) {
+    return LEFTOVER_WORDS;
+  }
   if (field === 'keywordField' && !keywordFieldKnown(inputs)) {
     return KEYWORD_FIELD_UNSAVED;
   }
@@ -333,6 +370,13 @@ function placementIn(
     blockedBy: blocked.length > 0 ? blocked : swap.blockedBy,
     ...(removes ? { removes } : {}),
     ...(missing?.forms ? { forms: missing.forms } : {}),
+    ...(field !== 'keywordField' &&
+    readsInAnotherScript(
+      words,
+      current || fieldValue(inputs.built.fields, 'title'),
+    )
+      ? { otherScript: true as const }
+      : {}),
   };
 }
 

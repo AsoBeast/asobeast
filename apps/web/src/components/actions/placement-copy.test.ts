@@ -30,6 +30,53 @@ describe("FIELD_NAME", () => {
   });
 });
 
+describe("placementStep for words that need a joining word", () => {
+  const subtitle = (words: string) => placement({ field: "subtitle", words });
+  const keywordField = (words: string) =>
+    placement({ field: "keywordField", words });
+
+  it("never tells a person to write a phrase without its joining word", () => {
+    expect(placementStep("to do list", [subtitle("do list")])).toBe(
+      'Add the words "do" and "list" to the subtitle. In text people read, work them into a phrase that makes sense, such as "to do list" if it fits',
+    );
+    expect(placementStep("how to draw", [subtitle("how draw")])).toBe(
+      'Add the words "how" and "draw" to the subtitle. In text people read, work them into a phrase that makes sense, such as "how to draw" if it fits',
+    );
+  });
+
+  it("names the words apart when a word between them is already listed", () => {
+    expect(
+      placementStep("photo collage editor", [subtitle("photo editor")]),
+    ).toBe(
+      'Add the words "photo" and "editor" to the subtitle ("collage" is already in your listing). In text people read, work them into a phrase that makes sense',
+    );
+  });
+
+  it("never leaves a lone joining word to stand by itself", () => {
+    expect(placementStep("to do list", [subtitle("do")])).toBe(
+      'Add "do" to the subtitle ("list" is already in your listing). In text people read, work it into a phrase that makes sense',
+    );
+    expect(placementStep("habit tracker", [subtitle("tracker")])).toBe(
+      'Add "tracker" to the subtitle ("habit" is already in your listing)',
+    );
+    expect(placementStep("to do list", [keywordField("do")])).toBe(
+      'Add "do" to the keyword field ("list" is already in your listing)',
+    );
+  });
+
+  it("never offers a phrase that names the price", () => {
+    expect(placementStep("draw to win free", [subtitle("draw win")])).toBe(
+      'Add the words "draw" and "win" to the subtitle. In text people read, work them into a phrase that makes sense',
+    );
+  });
+
+  it("asks for no phrase in the keyword field", () => {
+    expect(placementStep("how to draw", [keywordField("how,draw")])).toBe(
+      'Add "how draw" to the keyword field',
+    );
+  });
+});
+
 describe("placementStep", () => {
   it("names the one field the keyword goes into", () => {
     expect(placementStep("free vpn", [placement()])).toBe(
@@ -254,6 +301,15 @@ describe("blockedStep", () => {
   it("says a keyword of free words only has nothing to add", () => {
     expect(blockedStep("free apps", ["only-free-words"])).toBe(
       'No field takes "free apps" cleanly (words the App Store ignores); keep tracking it as it is or pause it',
+    );
+  });
+
+  it("asks for no listing change when only leftover words are missing", () => {
+    expect(blockedStep("chess com", ["leftover-words"])).toBe(
+      'Leave your title and subtitle as they are for "chess com": the words missing there say nothing on their own',
+    );
+    expect(blockedStep("chess com", ["leftover-words", "too-long"])).toBe(
+      'No field takes "chess com" cleanly (words that say nothing on their own and too long for the field); keep tracking it as it is or pause it',
     );
   });
 

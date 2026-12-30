@@ -34,6 +34,7 @@ import { HealthModule } from './health/health.module';
 import { QuotaModule } from './auth/quota.module';
 import { LocaleHeadersInterceptor } from './i18n/locale-headers.interceptor';
 import { JobsModule } from './jobs/jobs.module';
+import { KeywordLoadModule } from './keyword-load/keyword-load.module';
 import { KeywordDiscoveryModule } from './keyword-discovery/keyword-discovery.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -62,6 +63,7 @@ import { envConfigModule } from './config/env-config.module';
     AppsModule,
     KeywordDiscoveryModule,
     AnalyticsModule,
+    KeywordLoadModule,
     AnnotationsModule,
     ChecklistModule,
     KeywordInspectionsModule,

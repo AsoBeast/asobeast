@@ -155,6 +155,7 @@ export interface ActionPlacement {
   removes?: PlacementRemoval;
   forms?: Record<string, string>;
   keeps?: string[];
+  otherScript?: true;
 }
 
 export type KeywordHoldRule = Extract<

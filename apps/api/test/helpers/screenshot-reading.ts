@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { Queue } from 'bullmq';
 import sharp from 'sharp';
-import { QUEUES } from '../../src/jobs/jobs.types';
+import { QUEUES, readScreenshotsJobId } from '../../src/jobs/jobs.types';
 import type { OcrLine } from '../../src/screenshots/caption-text';
 import type { OcrEngine } from '../../src/screenshots/ocr-engine';
 import type { OcrLanguage } from '../../src/screenshots/ocr-languages';
@@ -57,4 +57,14 @@ export const readsFinished = (
     const busy =
       (await queue.getActiveCount()) + (await queue.getWaitingCount());
     return pending === 0 && busy === 0;
+  });
+
+export const retriesFinished = (app: INestApplication, snapshotId: string) =>
+  until(async () => {
+    const queue = app.get<Queue>(getQueueToken(QUEUES.SCREENSHOTS), {
+      strict: false,
+    });
+    const job = await queue.getJob(readScreenshotsJobId(snapshotId));
+    if (await job?.isDelayed()) await job?.promote();
+    return (await job?.isFailed()) ?? false;
   });

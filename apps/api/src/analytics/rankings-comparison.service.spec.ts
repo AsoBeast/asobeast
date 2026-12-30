@@ -2,12 +2,17 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AnnotationsService } from '../annotations/annotations.service';
 import { ChangesService } from '../changes/changes.service';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  historiesOf,
+  historyWindows,
+} from '../rankings/check-histories.fixture';
 import { RankingsComparisonService } from './rankings-comparison.service';
 
 const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
 
 interface TrackedQuery {
-  select: { keyword?: { select: { rankings: { where: unknown } } } };
+  where: { appId: string };
+  select: { keyword?: unknown };
 }
 
 interface RankingQuery {
@@ -18,9 +23,11 @@ interface RankingQuery {
 const build = ({
   checkDays = ['2026-11-30', '2026-11-29', '2026-10-30', '2026-10-28'],
   app = { id: 'app_1' },
+  tracked = [{ keywordId: 'kw_1', keyword: { metrics: [], rankings: [] } }],
 }: {
   checkDays?: string[];
   app?: { id: string } | null;
+  tracked?: { keywordId: string; keyword: { metrics: []; rankings: [] } }[];
 } = {}) => {
   const dates = checkDays.map(day).sort((a, b) => b.getTime() - a.getTime());
   const matching = ({ where }: RankingQuery) =>
@@ -32,7 +39,7 @@ const build = ({
   const trackedFindMany = jest.fn((query: TrackedQuery) =>
     Promise.resolve(
       query.select.keyword
-        ? []
+        ? tracked
         : [{ keywordId: 'kw_1', createdAt: day('2026-01-01') }],
     ),
   );
@@ -49,6 +56,7 @@ const build = ({
       ),
     },
     trackedKeyword: { findMany: trackedFindMany },
+    $queryRaw: historiesOf(trackedFindMany),
   };
   const changes = { between: jest.fn().mockResolvedValue([]) };
   const annotations = { between: jest.fn().mockResolvedValue([]) };
@@ -57,10 +65,7 @@ const build = ({
     changes as unknown as ChangesService,
     annotations as unknown as AnnotationsService,
   );
-  const rankingWindows = () =>
-    trackedFindMany.mock.calls
-      .map(([query]) => query.select.keyword?.select.rankings.where)
-      .filter((where) => where !== undefined);
+  const rankingWindows = () => historyWindows(prisma.$queryRaw);
   return { service, prisma, changes, annotations, rankingWindows };
 };
 
@@ -201,11 +206,13 @@ describe('RankingsComparisonService', () => {
     expect(rankingWindows()).toEqual([
       {
         appId: 'app_1',
-        date: { gte: day('2026-10-29'), lte: day('2026-10-31') },
+        from: '2026-10-29',
+        to: '2026-10-31',
       },
       {
         appId: 'app_1',
-        date: { gte: day('2026-11-29'), lte: day('2026-11-30') },
+        from: '2026-11-29',
+        to: '2026-11-30',
       },
     ]);
   });

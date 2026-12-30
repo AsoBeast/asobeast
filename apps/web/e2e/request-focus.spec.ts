@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
 import type {
   ActionListResult,
@@ -3537,5 +3538,70 @@ test.describe("the time settings keep focus", () => {
     await page.keyboard.press("Enter");
 
     await expectFocusKeptWhileHeld(clock, held);
+  });
+});
+
+test.describe("admin AI settings keep focus", () => {
+  test.beforeEach(({ context }) =>
+    seedCookie(context, "e2e_ai_session", randomUUID()),
+  );
+
+  for (const [label, name, path, method] of [
+    [
+      "Save settings",
+      /^(Save settings|Saving\.\.\.)$/,
+      /\/api\/backend\/admin\/ai$/,
+      "PUT",
+    ],
+    [
+      "Test connection",
+      /^(Test connection|Testing\.\.\.)$/,
+      /\/api\/backend\/admin\/ai\/test$/,
+      "POST",
+    ],
+  ] as const) {
+    test(`${label} keeps focus while its request runs`, async ({ page }) => {
+      const held = await holdRequest(page, path, method);
+      await page.goto("/admin/ai");
+      const control = page.getByRole("button", { name });
+
+      await pressFromKeyboard(control);
+
+      await expectFocusKeptWhileHeld(control, held);
+    });
+  }
+
+  test("Clear key returns focus on Escape and hands it to API key on confirm", async ({
+    page,
+  }) => {
+    await page.request.put("/api/backend/admin/ai", {
+      data: { apiKey: "sk-focus-test" },
+    });
+    await page.goto("/admin/ai");
+    const opener = page.getByRole("button", { name: "Clear key" });
+
+    await pressFromKeyboard(opener);
+    const dialog = page.getByRole("alertdialog", {
+      name: "Clear stored API key?",
+    });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    const held = await holdRequest(page, /\/api\/backend\/admin\/ai$/, "PUT");
+    await pressFromKeyboard(opener);
+    const confirm = dialog.getByRole("button", {
+      name: /^(Clear key|Clearing…)$/,
+    });
+    await pressFromKeyboard(confirm);
+
+    await expect(confirm).toHaveAttribute("aria-disabled", "true");
+    await expect(confirm).toBeFocused();
+    held.release();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel("API key")).toBeFocused();
   });
 });

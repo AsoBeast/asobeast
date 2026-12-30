@@ -4,6 +4,7 @@ import { STRONG_FIELDS } from '../metadata/strong-fields';
 import type { ActionContext, ActionContextApp } from './action-context';
 import { ActionMarketMetadata, appListings } from './action-market-metadata';
 import type { ListingSubject } from './listing-loss';
+import { auditFactorOf } from './rules/audit-fix-factor';
 import { lintFieldOf } from './rules/metadata-fix-lint';
 
 export interface ListingReadSubject extends ListingSubject {
@@ -28,6 +29,11 @@ const lintReadsSubtitle = (subject: ListingReadSubject): boolean => {
   return field === null || SUBTITLE_READING_LINT_FIELDS.has(field);
 };
 
+const SUBTITLE_FACTOR = 'subtitle';
+
+const auditReadsSubtitle = ({ evidence }: ListingReadSubject): boolean =>
+  (auditFactorOf(evidence) ?? SUBTITLE_FACTOR) === SUBTITLE_FACTOR;
+
 const keywordUnread = (
   listing: ActionMarketMetadata,
   keywordId: string | null,
@@ -41,6 +47,9 @@ export function unreadListing(
   app: ActionContextApp,
   subject: ListingReadSubject,
 ): boolean {
+  if (subject.rule === 'audit.fix_factor') {
+    return app.subtitleUnread && auditReadsSubtitle(subject);
+  }
   const listing = appListings(app).find(
     (entry) => entry.country === subject.country,
   );

@@ -1,7 +1,21 @@
-import { ActionItem, ActionRule, MetadataField } from '@asobeast/shared';
+import {
+  ActionItem,
+  ActionRule,
+  MetadataField,
+  positionWeight,
+} from '@asobeast/shared';
+import { freeTurns } from '../keyword-load/keyword-turns.fixture';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  historiesOf,
+  historyWindows,
+} from '../rankings/check-histories.fixture';
+import { measureOutcome } from './action-outcome';
 import { ActionSeriesReader } from './action-series.reader';
 import { conversionPercent } from './action-trend';
+import { comparableVisibility } from './rules/comparable-visibility';
+import { confirmedRankings } from './rules/confirmed-checks';
+import { trackedKeyword } from './rules/rule-context.fixture';
 
 const TODAY = new Date('2026-07-30T00:00:00.000Z');
 
@@ -39,12 +53,14 @@ const item = (
 
 const buildPrisma = () => {
   const empty = jest.fn(() => Promise.resolve([]));
+  const findTracked = jest.fn(empty);
   return {
+    $queryRaw: historiesOf(findTracked),
     keywordRanking: {
       findMany: jest.fn(empty),
       findFirst: jest.fn().mockResolvedValue(null),
     },
-    trackedKeyword: { findMany: jest.fn(empty) },
+    trackedKeyword: { findMany: findTracked },
     auditScore: { findMany: jest.fn(empty) },
     review: { findMany: jest.fn(empty) },
     appSnapshot: {
@@ -62,7 +78,8 @@ const buildPrisma = () => {
 
 const calls = (prisma: ReturnType<typeof buildPrisma>): number =>
   Object.values(prisma).reduce(
-    (total, model) => total + model.findMany.mock.calls.length,
+    (total, model) =>
+      total + ('findMany' in model ? model.findMany.mock.calls.length : 0),
     0,
   );
 
@@ -70,10 +87,12 @@ const read = async (
   subject: ActionItem,
   prisma: ReturnType<typeof buildPrisma> = buildPrisma(),
 ) => {
+  const { during, turns } = freeTurns();
   const trend = await new ActionSeriesReader(
     prisma as unknown as PrismaService,
+    turns,
   ).read(subject, TODAY);
-  return { prisma, trend };
+  return { prisma, trend, during };
 };
 
 describe('ActionSeriesReader', () => {
@@ -178,27 +197,24 @@ describe('ActionSeriesReader', () => {
     expect(calls(prisma)).toBe(1);
   });
 
-  it('reads the visibility rankings from the day before the window', async () => {
-    const { prisma, trend } = await read(item('market.improve_country'));
+  it('takes a turn only to read the whole list of the app', async () => {
+    const market = await read(item('market.improve_country'));
+    const keyword = await read(item('keyword.defend'));
 
-    expect(prisma.trackedKeyword.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: expect.objectContaining({
-          keyword: expect.objectContaining({
-            select: expect.objectContaining({
-              rankings: expect.objectContaining({
-                where: expect.objectContaining({
-                  date: {
-                    gte: new Date('2026-06-24T00:00:00.000Z'),
-                    lte: TODAY,
-                  },
-                }) as unknown,
-              }) as unknown,
-            }) as unknown,
-          }) as unknown,
-        }) as unknown,
-      }),
-    );
+    expect(market.during.mock.calls.map(([appId]) => appId)).toEqual(['app_1']);
+    expect(keyword.during).not.toHaveBeenCalled();
+  });
+
+  it('reads the visibility rankings from the day before the window', async () => {
+    const prisma = buildPrisma();
+    prisma.trackedKeyword.findMany.mockResolvedValueOnce([
+      { keywordId: 'kw_1', keyword: { metrics: [], rankings: [] } },
+    ] as never);
+    const { trend } = await read(item('market.improve_country'), prisma);
+
+    expect(historyWindows(prisma.$queryRaw)).toEqual([
+      { appId: 'app_1', from: '2026-06-24', to: '2026-07-30' },
+    ]);
     expect(trend?.points[0]?.date).toBe('2026-06-25');
   });
 
@@ -306,6 +322,220 @@ describe('ActionSeriesReader', () => {
       ]);
 
       expect(points.every((point) => !point.checked)).toBe(true);
+    });
+  });
+
+  describe('a visibility day the store answered badly', () => {
+    type Checks = readonly (number | null | undefined)[];
+
+    const LAST = 29;
+    const dateOf = (day: number): string =>
+      new Date(Date.UTC(2026, 6, day)).toISOString().slice(0, 10);
+
+    const checkedDaily = (keywordId: string, checks: Checks) => ({
+      keywordId,
+      source: 'MANUAL',
+      relevance: null,
+      keyword: {
+        text: keywordId,
+        country: 'de',
+        metrics: [],
+        rankings: checks.flatMap((position, index) =>
+          position === undefined
+            ? []
+            : [
+                {
+                  date: new Date(
+                    `${dateOf(LAST - checks.length + 1 + index)}T00:00:00.000Z`,
+                  ),
+                  position,
+                  depth: 200,
+                  resultCount: null,
+                },
+              ],
+        ),
+      },
+    });
+
+    const trendOf = async (
+      rows: readonly Checks[],
+      rule: ActionRule = 'rank.investigate_unexplained_drop',
+    ) => {
+      const prisma = buildPrisma();
+      prisma.trackedKeyword.findMany.mockResolvedValueOnce(
+        rows.map((checks, index) =>
+          checkedDaily(`kw_${index}`, checks),
+        ) as never,
+      );
+      const { trend } = await read(item(rule, null), prisma);
+      if (trend === null) throw new Error('no trend');
+      return trend;
+    };
+
+    const together = (...checks: Checks): Checks[] => [checks, checks, checks];
+
+    const shownOver = async (
+      rows: readonly Checks[],
+      rule?: ActionRule,
+    ): Promise<(number | null | undefined)[]> =>
+      (await trendOf(rows, rule)).points
+        .slice(-rows[0].length - 1, -1)
+        .map((point) => (point.checked ? point.value : undefined));
+
+    const at = (position: number | null): number =>
+      Math.round(positionWeight(position) * 1000) / 10;
+
+    const outcomeOf = async (rows: readonly Checks[], closedDay: number) =>
+      measureOutcome(
+        await trendOf(rows),
+        new Date(`${dateOf(closedDay)}T10:00:00.000Z`),
+      );
+
+    const GAP = [undefined, undefined, undefined];
+
+    it.each<{ shows: string; checks: Checks; levels: Checks }>([
+      {
+        shows: 'the level of the drop on one newest day out of the results',
+        checks: [3, 3, 3, 9, 9, 9, null],
+        levels: [3, 3, 3, 9, 9, 9, 9],
+      },
+      {
+        shows: 'the level of the drop once the day after is as before',
+        checks: [3, 3, 3, 9, 9, null, 9],
+        levels: [3, 3, 3, 9, 9, 9, 9],
+      },
+      {
+        shows: 'the level before a missed check beside the bad day',
+        checks: [3, 3, undefined, null, 3],
+        levels: [3, 3, undefined, 3, 3],
+      },
+      {
+        shows: 'a fall to nothing from its first day once a second shows it',
+        checks: [3, 3, 3, 3, 3, null, null],
+        levels: [3, 3, 3, 3, 3, null, null],
+      },
+      {
+        shows: 'zero for keywords that never ranked',
+        checks: [null, null, null, null, null],
+        levels: [null, null, null, null, null],
+      },
+      {
+        shows: 'the only check of new keywords',
+        checks: [null],
+        levels: [null],
+      },
+      {
+        shows: 'a recovery on its first day',
+        checks: [3, 3, 9, 9, 9, 3],
+        levels: [3, 3, 9, 9, 9, 3],
+      },
+      {
+        shows: 'one good day',
+        checks: [9, 9, 3, 9],
+        levels: [9, 9, 3, 9],
+      },
+      {
+        shows: 'no point for a lower first check after a long gap',
+        checks: [3, 3, ...GAP, 9],
+        levels: [3, 3, ...GAP, undefined],
+      },
+      {
+        shows: 'the fall after a long gap once a second check confirms it',
+        checks: [3, 3, ...GAP, 9, 9],
+        levels: [3, 3, ...GAP, 9, 9],
+      },
+    ])('shows $shows', async ({ checks, levels }) => {
+      expect(await shownOver(together(...checks))).toEqual(
+        levels.map((position) =>
+          position === undefined ? undefined : at(position),
+        ),
+      );
+    });
+
+    it('keeps the level when one keyword of the market has the bad day', async () => {
+      const steady = [9, 9, 9, 9, 9];
+
+      expect(await shownOver([steady, steady, [9, 9, 9, 9, null]])).toEqual(
+        steady.map(at),
+      );
+    });
+
+    it('leaves out a keyword whose lower check after a long gap waits', async () => {
+      const steady = [9, 9, 9, 9, 9, 9];
+
+      expect(await shownOver([steady, steady, [3, 3, ...GAP, 40]])).toEqual(
+        steady.map(at),
+      );
+    });
+
+    it('keeps the level on the first days it charts', async () => {
+      const everyDay = (badDay: number): number[] =>
+        Array.from({ length: 36 }, (_, index) => (index === badDay ? 90 : 9));
+
+      for (const badDay of [0, 1]) {
+        const { points } = await trendOf(together(...everyDay(badDay)));
+
+        expect(points[0]).toMatchObject({ date: '2026-06-25', value: at(9) });
+      }
+    });
+
+    it('charts a market action from the same reading', async () => {
+      expect(
+        await shownOver(together(9, 9, 9, null), 'market.improve_country'),
+      ).toEqual([at(9), at(9), at(9), at(9)]);
+    });
+
+    it('ends on the level the rank drop rules quote', async () => {
+      const checks: Checks = [3, 3, 3, 9, 9, 9, null];
+      const trend = await trendOf(together(...checks));
+      const keywords = ['kw_0', 'kw_1', 'kw_2'].map((keywordId) =>
+        trackedKeyword({ keywordId, country: 'de', traffic: null }),
+      );
+      const dates = checks.map((_, index) =>
+        dateOf(LAST - checks.length + 1 + index),
+      );
+      const rankings = new Map(
+        keywords.map(({ keywordId }) => [
+          keywordId,
+          checks.map((position, index) => ({
+            date: dates[index],
+            position: position ?? null,
+          })),
+        ]),
+      );
+
+      expect(trend.points.filter((point) => point.checked).at(-1)?.value).toBe(
+        comparableVisibility(
+          keywords,
+          confirmedRankings(rankings, keywords),
+          dates.slice(0, 3),
+          dates.slice(-3),
+        )?.after,
+      );
+    });
+
+    it('does not measure a done action by one bad day', async () => {
+      expect(
+        await outcomeOf(together(9, 9, 9, 9, 9, 9, null), 25),
+      ).toMatchObject({ change: 0, verdict: 'unchanged' });
+    });
+
+    it('does not measure a done action from a bad day it was closed on', async () => {
+      expect(
+        await outcomeOf(together(9, 9, 9, null, 9, 9, 9, 9), 25),
+      ).toMatchObject({ before: at(9), change: 0, verdict: 'unchanged' });
+    });
+
+    it('measures a fall after the close once a second day shows it', async () => {
+      expect(
+        await outcomeOf(together(9, 9, 9, 9, 9, null, null), 25),
+      ).toMatchObject({ before: at(9), after: 0, verdict: 'worsened' });
+    });
+
+    it('keeps measuring while the only check after a pause is lower', async () => {
+      expect(await outcomeOf(together(3, 3, ...GAP, 9), 25)).toMatchObject({
+        verdict: 'pending',
+      });
     });
   });
 
@@ -548,7 +778,10 @@ describe('ActionSeriesReader conversion', () => {
     };
     return {
       prisma,
-      reader: new ActionSeriesReader(prisma as unknown as PrismaService),
+      reader: new ActionSeriesReader(
+        prisma as unknown as PrismaService,
+        freeTurns().turns,
+      ),
     };
   };
 

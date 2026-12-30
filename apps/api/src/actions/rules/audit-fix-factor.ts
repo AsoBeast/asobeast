@@ -6,6 +6,7 @@ import type {
   ActionContextApp,
 } from '../action-context';
 import type { ActionDetector, DetectedAction } from '../action-rule';
+import { isRecord } from './metadata-fix-lint';
 import { dateDaysAgo } from './window';
 
 export const AUDIT_WEAK_SCORE = 5;
@@ -18,6 +19,13 @@ export const AUDIT_OUTCOME_FACTORS: ReadonlySet<string> = new Set([
   'ratings',
   'conversion',
 ]);
+
+export const auditFactorOf = (evidence: unknown): string | null =>
+  isRecord(evidence) &&
+  evidence.rule === 'audit.fix_factor' &&
+  typeof evidence.factorId === 'string'
+    ? evidence.factorId
+    : null;
 
 function isFresh(snapshot: ActionAuditSnapshot, now: Date): boolean {
   return snapshot.date >= dateDaysAgo(now, AUDIT_MAX_SNAPSHOT_AGE_DAYS);

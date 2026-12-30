@@ -111,7 +111,11 @@ export function AuditActionPlan({
   const unanswered = unansweredCount(audit.unlocks);
 
   return (
-    <section id="action-plan" aria-labelledby={headingId}>
+    <section
+      id="action-plan"
+      aria-labelledby={headingId}
+      className="scroll-mt-20"
+    >
       <Tabs defaultValue="quickWins" className="gap-0">
         <Card className="@container/plan gap-0 py-0">
           <div className="flex min-h-[47px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-1.5">

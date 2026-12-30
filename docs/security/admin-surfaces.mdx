@@ -10,10 +10,10 @@ Five administrative surfaces ship with AsoBeast: the admin area of the web app a
 
 | Address | What a caller who is not the operator gets |
 | --- | --- |
-| The admin pages of the web app: `/admin`, `/admin/capacity`, `/admin/workspaces`, `/admin/users` and `/admin/apps` | The not found view inside the app shell, with HTTP status `200` and a `noindex` robots tag. Nothing from the admin area loads |
+| The admin pages of the web app: `/admin`, `/admin/capacity`, `/admin/workspaces`, `/admin/users`, `/admin/apps` and `/admin/ai` | The not found view inside the app shell, with HTTP status `200` and a `noindex` robots tag. Nothing from the admin area loads |
 | `/admin/queues` and `/metrics` on the web origin | A real `404` with the not found envelope |
 | `/docs`, `/docs-json` and `/docs-yaml` on the web origin | A real `404` with the not found envelope under `API_DOCS=owner`, the default, and under `API_DOCS=off`. Under `API_DOCS=public` they are served to anyone |
-| The API endpoints below `/admin`: the support tooling, `/admin/capacity` and `/admin/proxy-pool`, reached through `/api/backend` on the web origin | A real `404` with the same envelope |
+| The API endpoints below `/admin`: the support tooling, `/admin/capacity`, `/admin/proxy-pool` and `/admin/ai`, reached through `/api/backend` on the web origin | A real `404` with the same envelope |
 | Any other address, an unknown one below `/admin` such as `/admin/whatever` included | The not found page of the framework, with HTTP status `404`, for every signed in visitor. An anonymous visitor is sent to the sign in page first |
 
 The second, third and fourth rows are literal: an anonymous caller, a caller with a refused credential, a customer and a read scoped token all get the identical `404` envelope, for every HTTP method but the `OPTIONS` preflight that every `/api/backend` path answers with `204`, from a gate that runs before any other check, so no `401`, `402`, `403`, `405` or `429` can tell a scanner that the route exists. An anonymous visitor to an admin page is sent to the sign in page, like every other page of the app.
@@ -56,6 +56,7 @@ The web app has an **Admin** area at `/admin` for the platform operator. It appe
 | Workspaces | every workspace with its stage and plan, a trial's end, a renewal that stops, a failed payment, a suspension and a pending deletion with who asked, members, apps and keyword markets; filtered by stage and by what needs a look through `?stage=` and `?flag=`; a workspace's name opens [its details and support actions](#workspace-details) | `GET /admin/support/workspaces`, `GET /admin/support/workspaces/{id}` and the four `POST` actions under it |
 | Users | every account, newest first, with its workspace, the workspace's stage and whether its email is confirmed | `GET /admin/support/users` |
 | Apps | every tracked app with its workspace, store, home market, competitors and keyword markets | `GET /admin/support/apps` |
+| AI | the instance-wide AI provider key, optional base URL, model and a connection test | `GET /admin/ai`, `PUT /admin/ai`, `POST /admin/ai/test` |
 
 Keyword markets count one phrase once per workspace, however many of its apps track it, which is the number the workspace's own plan card shows. The Overview and Workspaces tabs follow that rule, and the Overview total adds the workspaces together, so a phrase two workspaces track counts once in each. The Apps tab counts what each app tracks, so its rows can add up to more than the workspace figure.
 
@@ -121,11 +122,11 @@ With billing off the trial and payment steps, the rates and the trial figures ar
 
 With billing on, the support tooling, the queue dashboard, the metrics scrape and the OpenAPI surface under the default `owner` setting need an entitled operator. An operator whose own workspace has no plan in force receives `404` from every one of them, exactly as a customer does, although `GET /auth/me` still reports `platformOperator: true` next to `entitled: false`. A plan is in force while a paid plan has not expired or a trial is running. The state is a natural one on a hosted instance: the bootstrap account starts its trial at checkout like everyone else, and a trial that ends without a plan closes the area again.
 
-The admin area reads `platformOperator`, `entitled` and `trialAwaitsCheckout` from `GET /auth/me` and follows the same rule, so it says why instead of showing six tabs that cannot load.
+The admin area reads `platformOperator`, `entitled` and `trialAwaitsCheckout` from `GET /auth/me` and follows the same rule, so it says why instead of showing seven tabs that cannot load.
 
 | Operator state | What the admin area shows |
 | --- | --- |
-| A plan is in force | The six tabs |
+| A plan is in force | The seven tabs |
 | No plan, and the trial is offered at checkout | A notice that the admin area opens with the trial, with a link to start it and to this page |
 | No plan, any other reason: the trial ended, the plan expired or none was ever set | A notice that the workspace needs a plan, with a link to the plans and to this page |
 

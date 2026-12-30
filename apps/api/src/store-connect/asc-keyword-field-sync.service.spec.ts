@@ -457,6 +457,25 @@ describe('AscKeywordFieldSync.run', () => {
     );
   });
 
+  it('imports every keyword of a field written with chinese commas', async () => {
+    const { service, writer } = build({
+      served: [
+        {
+          locale: 'en-US',
+          keywords: '写真，加工，動画，編集，保存，共有，日記',
+        },
+      ],
+    });
+
+    await service.run();
+
+    expect(writer.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phrases: ['写真', '加工', '動画', '編集', '保存', '共有', '日記'],
+      }),
+    );
+  });
+
   it('drops phrases AsoBeast cannot track', async () => {
     const { service, writer } = build({
       served: [

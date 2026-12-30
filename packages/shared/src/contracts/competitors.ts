@@ -6,6 +6,7 @@ export interface CompetitorMetadataRow {
   titleChars: number;
   subtitle: string | null;
   subtitleChars: number;
+  subtitleUnread?: boolean;
 }
 
 export const GAP_TOP = 30;
@@ -63,6 +64,7 @@ export interface PositionMapPoint {
   visibility: number;
   ratingAvg: number | null;
   isYou: boolean;
+  checked?: boolean;
 }
 
 export interface CompetitorAnalysis {

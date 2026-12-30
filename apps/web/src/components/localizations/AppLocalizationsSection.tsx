@@ -64,16 +64,6 @@ const HEADING_ID = "app-localizations-heading";
 const PENDING_LOCALIZATIONS_NOTE =
   "More languages may be on their way. The App Store did not answer every language in time, so the rest are read in the background, and any the app ships appear here once they are.";
 
-function useScrollIntoViewOnHash(ready: boolean) {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (ready && window.location.hash === `#${LOCALIZATIONS_SECTION_ID}`) {
-      ref.current?.scrollIntoView({ block: "start" });
-    }
-  }, [ready]);
-  return ref;
-}
-
 function useRefreshWhenReadLands(id: string, pending: boolean) {
   const client = useQueryClient();
   const wasPending = useRef(pending);
@@ -212,7 +202,6 @@ export function AppLocalizationsSection({
     ...appLocalizationsOptions(id),
     retry: false,
   });
-  const sectionRef = useScrollIntoViewOnHash(data !== undefined);
   useRefreshWhenReadLands(id, data?.pending === true);
   const controls = useFocusGroupClaim(
     STORE_IMPORT_FOCUS_KEY,
@@ -222,7 +211,6 @@ export function AppLocalizationsSection({
 
   return (
     <section
-      ref={sectionRef}
       id={LOCALIZATIONS_SECTION_ID}
       aria-labelledby={HEADING_ID}
       className="scroll-mt-20"

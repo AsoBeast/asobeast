@@ -6,6 +6,7 @@ import {
   trackSelectedLabel,
   withoutTicks,
   withTick,
+  withoutTexts,
 } from "./suggestion-selection";
 
 describe("trackSelectedLabel", () => {
@@ -33,6 +34,15 @@ describe("withTick", () => {
     expect([...withTick(start, "timer", true)]).toEqual(["focus", "timer"]);
     expect([...withTick(start, "focus", false)]).toEqual([]);
     expect([...start]).toEqual(["focus"]);
+  });
+});
+
+describe("withoutTexts", () => {
+  it("keeps what was ticked after the others were sent", () => {
+    const ticked = new Set(["focus", "timer", "sleep"]);
+
+    expect([...withoutTexts(ticked, ["focus", "timer"])]).toEqual(["sleep"]);
+    expect([...ticked]).toEqual(["focus", "timer", "sleep"]);
   });
 });
 

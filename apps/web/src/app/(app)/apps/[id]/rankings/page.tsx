@@ -10,6 +10,7 @@ import {
   RankingsHeaderSkeleton,
 } from "@/components/rankings/skeletons";
 import { selectionForMarket } from "@/components/rankings/selection";
+import { fetchUnlessBusy } from "@/lib/fetch-unless-busy";
 import { getQueryClient } from "@/lib/get-query-client";
 import {
   annotationsOptions,
@@ -47,17 +48,20 @@ export default async function RankingsPage({
 
   const queryClient = getQueryClient();
   const [tracked] = await Promise.all([
-    queryClient.fetchQuery(keywordsOptions(id)),
+    fetchUnlessBusy(queryClient, keywordsOptions(id)),
     queryClient.fetchQuery(keywordCountriesOptions(id)).catch(() => null),
   ]);
-  const scoped = country
-    ? tracked.filter((item) => item.country === country)
-    : tracked;
-  const effective = selectionForMarket(scoped, selected);
-
-  void queryClient.prefetchQuery(
-    rankingsOptions(id, { ...presetToRange(range), keywordIds: effective }),
-  );
+  if (tracked) {
+    const scoped = country
+      ? tracked.filter((item) => item.country === country)
+      : tracked;
+    void queryClient.prefetchQuery(
+      rankingsOptions(id, {
+        ...presetToRange(range),
+        keywordIds: selectionForMarket(scoped, selected),
+      }),
+    );
+  }
   void queryClient.prefetchQuery(serpMoversOptions(id, moverDays, country));
   await queryClient.prefetchQuery(annotationsOptions(id));
 

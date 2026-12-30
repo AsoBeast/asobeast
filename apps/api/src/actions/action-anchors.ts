@@ -2,10 +2,12 @@ import type { ActionRule } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ActionContextApp } from './action-context';
 import { actionFingerprint, FingerprintInput } from './action-fingerprint';
-import { daysBetween } from './rules/drop-onset';
+import { daysBetween } from './rules/window';
+import { REGRESSION_MIN_VISIBILITY_DROP } from './rules/rank-investigate-drop';
 
 export const ANCHOR_MAX_DAYS = 42;
 export const RANK_ANCHOR_MAX_DAYS = 27;
+export const KEYWORD_ANCHOR_MAX_DAYS = 14;
 
 export const ANCHORED_RULES = [
   'rank.investigate_unexplained_drop',
@@ -36,6 +38,17 @@ function sinceOf(evidence: unknown): string | null {
   if (typeof evidence !== 'object' || evidence === null) return null;
   const since = (evidence as Record<string, unknown>).since;
   return typeof since === 'string' && DAY_PATTERN.test(since) ? since : null;
+}
+
+export function isSmallRankFall(evidence: unknown): boolean {
+  return (
+    typeof evidence === 'object' &&
+    evidence !== null &&
+    'visibilityDelta' in evidence &&
+    typeof evidence.visibilityDelta === 'number' &&
+    evidence.visibilityDelta > 0 &&
+    evidence.visibilityDelta < REGRESSION_MIN_VISIBILITY_DROP
+  );
 }
 
 export const isAnchoredRule = (rule: string): rule is AnchoredRule =>
@@ -78,6 +91,10 @@ export const anchorExpired = (
   now: Date,
   maxDays: number,
 ): boolean => daysBetween(anchor.since, utcDayOf(now)) > maxDays;
+
+export const smallRankFallRanOut = (anchor: ActionAnchor, now: Date): boolean =>
+  isSmallRankFall(anchor.evidence) &&
+  anchorExpired(anchor, now, KEYWORD_ANCHOR_MAX_DAYS);
 
 export function anchorOf(
   app: ActionContextApp,

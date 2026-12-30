@@ -1,5 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
+import { historiesOf } from '../rankings/check-histories.fixture';
+import { auditScoresOf, type StoredAuditScore } from './audit-scores.fixture';
 import { DigestService } from './digest.service';
 import { PortfolioSignals } from './portfolio-signals.service';
 
@@ -13,7 +15,7 @@ describe('DigestService.buildDigest', () => {
     [Record<string, unknown>]
   >();
   const reviewCount = jest.fn<Promise<number>, [Record<string, unknown>]>();
-  const auditScoreFindFirst = jest.fn();
+  let auditScores: StoredAuditScore[];
   const actionGroupBy = jest.fn();
 
   beforeEach(async () => {
@@ -23,8 +25,7 @@ describe('DigestService.buildDigest', () => {
     trackedFindMany.mockReset();
     changeEventCount.mockReset();
     reviewCount.mockReset();
-    auditScoreFindFirst.mockReset();
-    auditScoreFindFirst.mockResolvedValue(null);
+    auditScores = [];
     actionGroupBy.mockReset();
     actionGroupBy.mockResolvedValue([]);
 
@@ -38,9 +39,10 @@ describe('DigestService.buildDigest', () => {
             app: { findMany: appFindMany },
             keywordRanking: { findFirst: rankingFindFirst },
             trackedKeyword: { findMany: trackedFindMany },
+            $queryRaw: historiesOf(trackedFindMany),
             changeEvent: { count: changeEventCount },
             review: { count: reviewCount },
-            auditScore: { findFirst: auditScoreFindFirst },
+            auditScore: auditScoresOf(() => auditScores),
             actionItem: { groupBy: actionGroupBy },
           },
         },
@@ -82,15 +84,10 @@ describe('DigestService.buildDigest', () => {
     ]);
     changeEventCount.mockResolvedValue(3);
     reviewCount.mockResolvedValue(2);
-    auditScoreFindFirst
-      .mockResolvedValueOnce({
-        date: new Date('2026-07-13T00:00:00Z'),
-        overall: 78,
-      })
-      .mockResolvedValueOnce({
-        date: new Date('2026-07-06T00:00:00Z'),
-        overall: 75,
-      });
+    auditScores = [
+      { date: '2026-07-13', overall: 78 },
+      { date: '2026-07-06', overall: 75 },
+    ];
 
     const payload = await service.buildDigest(2);
 
@@ -145,10 +142,7 @@ describe('DigestService.buildDigest', () => {
     trackedFindMany.mockResolvedValue([]);
     changeEventCount.mockResolvedValue(0);
     reviewCount.mockResolvedValue(0);
-    const stale = { date: new Date('2026-07-01T00:00:00Z'), overall: 70 };
-    auditScoreFindFirst
-      .mockResolvedValueOnce(stale)
-      .mockResolvedValueOnce(stale);
+    auditScores = [{ date: '2026-07-01', overall: 70 }];
 
     const payload = await service.buildDigest(2);
 

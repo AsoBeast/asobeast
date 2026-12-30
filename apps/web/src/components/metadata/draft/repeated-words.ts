@@ -1,4 +1,9 @@
-import { countChars, tokenize, type LintIssue } from "@asobeast/shared";
+import {
+  countChars,
+  tokenize,
+  withPlainCommas,
+  type LintIssue,
+} from "@asobeast/shared";
 import { formatList } from "@/lib/format";
 
 const REPEAT_RULES: ReadonlyMap<string, string> = new Map([
@@ -7,10 +12,10 @@ const REPEAT_RULES: ReadonlyMap<string, string> = new Map([
 ]);
 const LISTED_WORDS = 6;
 
+export const isRepeatRule = (rule: string): boolean => REPEAT_RULES.has(rule);
+
 const repeatedWord = (issue: LintIssue): string | null =>
-  REPEAT_RULES.has(issue.rule) && issue.offendingText
-    ? issue.offendingText
-    : null;
+  isRepeatRule(issue.rule) && issue.offendingText ? issue.offendingText : null;
 
 function wordsSentence(words: readonly string[], field: string): string {
   const quoted = words.map((word) => `"${word}"`);
@@ -82,7 +87,8 @@ export function removeRepeats(
   repeated: ReadonlySet<string>,
 ): RepeatRemoval {
   let words = 0;
-  const terms = keywordField.split(",").flatMap((term) => {
+  const plain = withPlainCommas(keywordField);
+  const terms = plain.split(",").flatMap((term) => {
     const parts = term.trim().split(/\s+/).filter(Boolean);
     const results = parts.map((part) => withoutRepeats(part, repeated));
     const removed = results.reduce((sum, result) => sum + result.removed, 0);

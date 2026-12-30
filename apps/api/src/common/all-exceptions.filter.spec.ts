@@ -13,6 +13,7 @@ import { AiAllowanceExceededError } from '../ai/ai-allowance.errors';
 import { RateLimitExceededError } from '../auth/rate-limit/rate-limit.errors';
 import { RedisUnavailableError } from '../redis/redis.errors';
 import { DatabaseUnavailableError } from '../health/health.errors';
+import { KeywordLoadBusyError } from '../keyword-load/keyword-load.errors';
 import {
   DatabaseBusyError,
   DatabaseUnreachableError,
@@ -603,6 +604,26 @@ describe('AllExceptionsFilter', () => {
     expect(envelope.message).not.toContain('P2028');
     expect(headers['Retry-After']).toBe('10');
     expect(tracked).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('answers a read that waited too long for its turn with 503 and reports nothing', () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    const { status, envelope, headers, tracked } = capture(
+      new KeywordLoadBusyError(),
+    );
+
+    expect(status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(envelope).toMatchObject({
+      statusCode: 503,
+      error: 'Service Unavailable',
+      message:
+        'The server is busy with other requests, so this one was not served. Try again in 5 seconds.',
+      retryAfterSeconds: 5,
+    });
+    expect(headers['Retry-After']).toBe('5');
+    expect(tracked).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalled();
   });
 

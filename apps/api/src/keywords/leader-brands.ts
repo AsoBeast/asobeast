@@ -5,15 +5,17 @@ import {
   BRAND_NAME_MAX_WORDS,
   containsName,
   contentWords,
-  developerWordsOf,
   JOINED_NAME_MIN_CHARS,
-  leaderBrandWordsOf,
   registeredWordsOf,
   spellsJoined,
-  titleWordsOf,
 } from './brand-words';
 import { describedByOthers } from './descriptive-phrase';
 import { latinSpellingOf } from './latin-spelling';
+import {
+  leaderDeveloperWords,
+  leaderNameWords,
+  leaderTitleWords,
+} from './leader-names';
 import {
   carriesKeyword,
   groupKey,
@@ -26,6 +28,7 @@ import {
   OwnIdentity,
   packagedUnder,
   sameWords,
+  sitedUnder,
   startsWith,
 } from './leader-words';
 
@@ -136,7 +139,7 @@ const spellingsOf = (words: readonly string[]): readonly string[][] => {
 };
 
 const isExactName = (leader: SerpLeader, words: readonly string[]) => {
-  const name = leaderBrandWordsOf(leader.title);
+  const name = leaderNameWords(leader);
   return spellingsOf(words).some((spelling) => sameWords(name, spelling));
 };
 
@@ -144,7 +147,7 @@ export const namesInAnyForm = (
   leader: SerpLeader,
   words: readonly string[],
 ) => {
-  const name = leaderBrandWordsOf(leader.title);
+  const name = leaderNameWords(leader);
   return spellingsOf(words).some(
     (spelling) =>
       (name.length === spelling.length &&
@@ -157,8 +160,23 @@ export const publishesUnderWord = (
   leader: SerpLeader,
   words: readonly string[],
 ) =>
-  startsWith(developerWordsOf(leader.developer), words) &&
-  holdsInARow(titleWordsOf(leader.title), words);
+  startsWith(leaderDeveloperWords(leader), words) &&
+  holdsInARow(leaderTitleWords(leader), words);
+
+export function keepsToItself(
+  leader: SerpLeader,
+  name: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean {
+  const others = leaders.filter(
+    (other) =>
+      !isOwnLeader(other, own) &&
+      groupKey(other) !== groupKey(leader) &&
+      carriesKeyword(other, name),
+  );
+  return new Set(others.map(groupKey)).size <= LEADER_IMITATOR_GROUPS;
+}
 
 const keepsPackageName = (
   leader: SerpLeader,
@@ -176,6 +194,15 @@ const keepsPackageName = (
   );
 };
 
+const keepsSiteName = (
+  leader: SerpLeader,
+  words: readonly string[],
+  leaders: readonly SerpLeader[],
+  own: OwnIdentity,
+): boolean =>
+  sitedUnder(leader, words.join('')) &&
+  keepsToItself(leader, words, leaders, own);
+
 export function sharesLeaderName(
   words: readonly string[],
   leaders: readonly SerpLeader[],
@@ -191,7 +218,8 @@ export function sharesLeaderName(
           !isOwnLeader(leader, own) &&
           (namesInAnyForm(leader, words) ||
             publishesUnderWord(leader, words) ||
-            keepsPackageName(leader, words, leaders)),
+            keepsPackageName(leader, words, leaders) ||
+            keepsSiteName(leader, words, leaders, own)),
       )
   );
 }
@@ -266,16 +294,14 @@ function publisherOwns(
   const titles = leadingPublisher(leaders, own);
   if (titles.length === 0) return false;
   const publisher = groupKey(titles[0]);
-  const developerWords = developerWordsOf(titles[0].developer);
+  const developerWords = leaderDeveloperWords(titles[0]);
   const otherTitles = leaders
     .filter((leader) => groupKey(leader) !== publisher)
-    .map((leader) => titleWordsOf(leader.title));
+    .map(leaderTitleWords);
   return words.some(
     (word) =>
       holdsWord(developerWords, word) &&
-      titles.some((title) =>
-        holdsWord(leaderBrandWordsOf(title.title), word),
-      ) &&
+      titles.some((title) => holdsWord(leaderNameWords(title), word)) &&
       !otherTitles.some((titleWords) => holdsWord(titleWords, word)),
   );
 }
@@ -287,7 +313,7 @@ function holdsFirstLeaderName(
 ): boolean {
   const rivals = leaders.filter((leader) => !isOwnLeader(leader, own));
   if (rivals.length < LEADER_NAME_MIN_LEADERS) return false;
-  const name = leaderBrandWordsOf(rivals[0].title);
+  const name = leaderNameWords(rivals[0]);
   if (name.length === 0 || name.length >= words.length) return false;
   return holdsInARow(words, name) && rivalsAlone(name, leaders, rivals);
 }
@@ -323,12 +349,12 @@ function holdsRivalName(
 ): boolean {
   return leaders.some((leader) => {
     if (isOwnLeader(leader, own)) return false;
-    const name = leaderBrandWordsOf(leader.title);
+    const name = leaderNameWords(leader);
     return (
       name.length > 0 &&
       name.length < words.length &&
       holdsInARow(words, name) &&
-      startsWith(developerWordsOf(leader.developer), name) &&
+      startsWith(leaderDeveloperWords(leader), name) &&
       keepsOwnName(leader, name, leaders, own)
     );
   });
@@ -397,20 +423,17 @@ const publishedUnderTheName: LeaderWay = (words, leaders, own) =>
 const LATIN_LETTER = /\p{Script=Latin}/u;
 
 const publisherWordOf = (leader: SerpLeader): string | undefined =>
-  developerWordsOf(leader.developer)[0];
+  leaderDeveloperWords(leader)[0];
 
 const namesItsPublisher = (leader: SerpLeader): boolean => {
   const publisher = publisherWordOf(leader);
   return (
-    publisher !== undefined && holdsWord(titleWordsOf(leader.title), publisher)
+    publisher !== undefined && holdsWord(leaderTitleWords(leader), publisher)
   );
 };
 
 const sameHouse = (first: SerpLeader, leader: SerpLeader): boolean =>
-  startsWith(
-    developerWordsOf(leader.developer),
-    developerWordsOf(first.developer),
-  ) ||
+  startsWith(leaderDeveloperWords(leader), leaderDeveloperWords(first)) ||
   (publisherWordOf(leader) === publisherWordOf(first) &&
     namesItsPublisher(first) &&
     namesItsPublisher(leader));
@@ -434,7 +457,7 @@ function answeredByOnePublisher(
     titles.includes(second) &&
     titles.length >= UNWRITTEN_NAME_MIN_TITLES &&
     !leaders.some((leader) =>
-      words.some((word) => holdsWord(titleWordsOf(leader.title), word)),
+      words.some((word) => holdsWord(leaderTitleWords(leader), word)),
     )
   );
 }

@@ -1,8 +1,6 @@
-import {
-  asksPossibleBrand,
-  type ActionItem,
-  type ActionStatus,
-} from "@asobeast/shared";
+import { asksPossibleBrand, type ActionItem } from "@asobeast/shared";
+import { LIVE_STATUSES, waitsToChange } from "./action-waiting";
+import { wordsToDraft } from "./placement-copy";
 
 const metadataHref = (appId: string, country: string): string =>
   `/apps/${appId}/metadata?market=${country}`;
@@ -50,8 +48,6 @@ export function actionHref(item: ActionItem): string {
   }
 }
 
-const LIVE_STATUSES: readonly ActionStatus[] = ["OPEN", "SNOOZED"];
-
 export function workbenchDraftLink(item: ActionItem): string | null {
   if (!LIVE_STATUSES.includes(item.status)) return null;
   const evidence = item.evidence;
@@ -67,7 +63,7 @@ export function workbenchDraftLink(item: ActionItem): string | null {
   const draft = new URLSearchParams({
     mode: "draft",
     draftField: placement.field,
-    draftAdd: placement.words,
+    draftAdd: wordsToDraft(item.scope.keywordText, placement),
   });
   return `${metadataHref(item.scope.appId, item.scope.country)}&${draft.toString()}`;
 }
@@ -87,4 +83,9 @@ const SECTION_LABEL: Record<string, string> = {
 export function actionSection(href: string): string {
   const segment = href.split("?")[0].split("/")[3] ?? "";
   return SECTION_LABEL[segment] ?? "the app";
+}
+
+export function actionLinkLabel(item: ActionItem): string {
+  const section = actionSection(actionHref(item));
+  return waitsToChange(item) ? `Open ${section}` : `Fix it in ${section}`;
 }

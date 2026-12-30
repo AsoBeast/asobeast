@@ -1,7 +1,7 @@
 import { isUnsegmented } from '@asobeast/shared';
 import { sameWord } from '../scoring/plurals';
 import { SerpLeader } from '../scoring/score-signals';
-import { titleWordsOf } from './brand-words';
+import { leaderTitleWords } from './leader-names';
 import { groupKey } from './leader-words';
 
 export const DESCRIPTIVE_MIN_PUBLISHERS = 3;
@@ -36,7 +36,7 @@ export function describedByOthers(
     .filter((leader) => groupKey(leader) !== publisher)
     .map((leader) => ({
       group: groupKey(leader),
-      titleWords: titleWordsOf(leader.title),
+      titleWords: leaderTitleWords(leader),
     }));
   const uses = (titleWords: readonly string[], part: string) =>
     titleWords.some((titleWord) => holdsPart(titleWord, part));

@@ -36,6 +36,8 @@ The description weighs 15 on Google Play because Google Play indexes it. On the 
 
 Every factor is a group of checks scored 0 to 10. A check that cannot be answered yet, for example because it needs competitors or the creative analysis, is listed as unanswered with what would answer it. The share of a factor's checks that are answered is its confidence, and the overall score weights each factor by its weight times its confidence. A factor measured by one light check therefore moves the overall far less than a factor measured completely, and missing data neither inflates nor lowers the score.
 
+A subtitle AsoBeast could not read from the App Store is not treated as an empty one. The Subtitle factor then has no score and no advice, and the measured share is lower until a later refresh reads the subtitle. The score of such a day leaves the factor out, so it can move once the subtitle is read. A subtitle that was read and is empty is still scored and advised on.
+
 The overall confidence is the share of the rubric that was measured. The page shows it next to the score.
 
 | Grade | Overall | Label |
@@ -176,8 +178,8 @@ Audit score rows follow `RETENTION_AUDIT_SCORES_DAYS`, which defaults to `0` and
 
 ## Troubleshooting
 
-- **The score changed after upgrading.** The rubric changed to v4: a description that is not in English is no longer scored on its call to action and social proof, and words too small to matter no longer count as repeats. An app without iPad screenshots is no longer marked down for them, because the App Store lists an iPhone app as compatible with iPad too. The opening of a description is judged by its first line, and awards count as social proof. Compare points after the "Rubric v4" marker with each other, not with the points before it.
-- **A factor says not measured.** None of its checks can be answered yet. Follow the unlock it shows, or read the limitation if public data cannot measure it.
+- **The score changed after upgrading.** The rubric changed to v4: a description that is not in English is no longer scored on its call to action and social proof, words too small to matter no longer count as repeats, and a keyword such as best puzzle games is judged by the words the title and subtitle may carry, puzzle games. When those words are no phrase of their own, as in top 40 radio or 100% free sudoku, the audit passes over the keyword, unless the listing already holds it or those words: the title for the title check, the title or the subtitle for the subtitle check. An app without iPad screenshots is no longer marked down for them, because the App Store lists an iPhone app as compatible with iPad too. The opening of a description is judged by its first line, and awards count as social proof. Compare points after the "Rubric v4" marker with each other, not with the points before it.
+- **A factor says not measured.** None of its checks can be answered yet. Follow the unlock it shows, or read the limitation if public data cannot measure it. A subtitle that could not be read needs nothing from you: the next refresh tries again.
 - **The analysis is outdated.** Your icon, screenshots, competitor icons or `AI_MODEL` changed since the last analysis. Its checks stay unanswered until you analyze again.
 - **The analysis failed.** The page shows the reason. See the error table in [Enable the optional AI features](/guides/ai-features#troubleshooting).
 - **The score differs between an iOS and an Android listing of the same product.** Expected. The factors and weights differ by store.

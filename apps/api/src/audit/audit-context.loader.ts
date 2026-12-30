@@ -14,7 +14,7 @@ import type { KeywordPlacements } from '../metadata/keyword-placements';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScreenshotsService } from '../screenshots/screenshots.service';
 import { pageExtractFacts } from '../store-providers/page-extract-facts';
-import { extractRawFacts } from '../store-providers/raw-facts';
+import { extractRawFacts, showsNoAds } from '../store-providers/raw-facts';
 import { effectiveRun } from './audit-run-state';
 import { AuditAiService } from './audit-ai.service';
 import { readCaptionTexts } from './screenshot-captions';
@@ -393,12 +393,15 @@ export class AuditContextLoader {
       country: app.country,
       title: latest?.title ?? '',
       subtitle: latest?.subtitle ?? null,
+      subtitleUnread: latest?.subtitleUnread ?? false,
       summary: latest?.summary ?? null,
       description: latest?.description ?? '',
       keywordField,
       ratingAvg: latest?.ratingAvg ?? null,
       ratingCount: latest?.ratingCount ?? null,
       storeUpdatedAt: latest?.storeUpdatedAt ?? null,
+      paid: (latest?.price ?? 0) > 0,
+      adFree: showsNoAds(latest?.raw),
       now: new Date(),
       rawFacts: facts,
       extract,

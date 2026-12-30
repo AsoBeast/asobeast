@@ -5,6 +5,7 @@ import { TeamCard } from "@/components/settings/TeamCard";
 import { TimeCard } from "@/components/settings/TimeCard";
 import { ChecklistSettingsCard } from "@/components/checklist/ChecklistSettingsCard";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionBoundary } from "@/components/layout/SectionBoundary";
 import { ReplyTemplatesCard } from "@/components/settings/ReplyTemplatesCard";
 import { SettingsIndex } from "@/components/settings/SettingsIndex";
 import { SettingsSection } from "@/components/settings/SettingsSection";
@@ -71,9 +72,11 @@ export default async function SettingsPage({
                 title="Capacity"
                 headed={false}
               >
-                <Suspense fallback={<BudgetCardSkeleton />}>
-                  <BudgetCard />
-                </Suspense>
+                <SectionBoundary title="Capacity could not be loaded">
+                  <Suspense fallback={<BudgetCardSkeleton />}>
+                    <BudgetCard />
+                  </Suspense>
+                </SectionBoundary>
               </SettingsSection>
             ) : null}
 
@@ -86,19 +89,27 @@ export default async function SettingsPage({
             </SettingsSection>
 
             <SettingsSection id="alerts" title="Alerts">
-              <Suspense fallback={<DeliveryCardSkeleton />}>
-                <DeliveryCard />
-              </Suspense>
-              <div id="webhooks" className="scroll-mt-20">
-                <Suspense fallback={<WebhooksCardSkeleton />}>
-                  <WebhooksCard />
-                </Suspense>
-              </div>
-              <div id="email-alerts" className="scroll-mt-20">
-                <Suspense fallback={<EmailAlertsCardSkeleton />}>
-                  <EmailAlertsCard />
-                </Suspense>
-              </div>
+              <section>
+                <SectionBoundary title="Delivery could not be loaded">
+                  <Suspense fallback={<DeliveryCardSkeleton />}>
+                    <DeliveryCard />
+                  </Suspense>
+                </SectionBoundary>
+              </section>
+              <section id="webhooks" className="scroll-mt-20">
+                <SectionBoundary title="Webhooks could not be loaded">
+                  <Suspense fallback={<WebhooksCardSkeleton />}>
+                    <WebhooksCard />
+                  </Suspense>
+                </SectionBoundary>
+              </section>
+              <section id="email-alerts" className="scroll-mt-20">
+                <SectionBoundary title="Email alerts could not be loaded">
+                  <Suspense fallback={<EmailAlertsCardSkeleton />}>
+                    <EmailAlertsCard />
+                  </Suspense>
+                </SectionBoundary>
+              </section>
             </SettingsSection>
 
             <SettingsSection

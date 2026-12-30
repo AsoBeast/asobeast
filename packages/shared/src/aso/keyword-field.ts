@@ -6,8 +6,13 @@ export interface ParsedKeywordField {
   duplicatesRemoved: number;
 }
 
+const OTHER_COMMAS = /[，、،､﹐﹑]/gu;
+
+export const withPlainCommas = (text: string): string =>
+  text.replace(OTHER_COMMAS, ',');
+
 export function parseKeywordField(text: string): ParsedKeywordField {
-  const parts = text
+  const parts = withPlainCommas(text)
     .split(',')
     .map((part) => normalizeText(part))
     .filter((part) => part.length > 0);
@@ -19,10 +24,13 @@ export function keywordFieldChars(phrases: readonly string[]): number {
   return countChars(phrases.join(','));
 }
 
+export const fitsKeywordField = (phrases: readonly string[]): boolean =>
+  keywordFieldChars(phrases) <= KEYWORD_FIELD_CHAR_LIMIT;
+
 export function packKeywordField(phrases: readonly string[]): string[] {
   const packed: string[] = [];
   for (const phrase of phrases) {
-    if (keywordFieldChars([...packed, phrase]) <= KEYWORD_FIELD_CHAR_LIMIT) {
+    if (fitsKeywordField([...packed, phrase])) {
       packed.push(phrase);
     }
   }

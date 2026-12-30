@@ -49,6 +49,7 @@ import {
   listKeywordInspections,
   getAction,
   getActionActivity,
+  getAdminAiSettings,
   getAdminApps,
   getAdminConversion,
   getAdminDepartures,
@@ -174,6 +175,7 @@ import {
   hasPendingScreenshots,
   SCREENSHOT_POLL_MS,
 } from "./screenshot-captions";
+import { busyRetry } from "@/lib/query-retry";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -307,6 +309,8 @@ export const appKeys = {
   marketSuggestions: (id: string) =>
     [...appKeys.detail(id), "market-suggestions"] as const,
   firstRun: (id: string) => [...appKeys.detail(id), "first-run"] as const,
+  reportProgress: (id: string) =>
+    [...appKeys.detail(id), "report-progress"] as const,
   runStatus: (id: string) => [...appKeys.detail(id), "run-status"] as const,
   screenshots: (id: string, market?: string, localization?: string) =>
     [
@@ -465,6 +469,7 @@ export const adminKeys = {
   departures: () => [...adminKeys.all, "departures"] as const,
   capacity: () => [...adminKeys.all, "capacity"] as const,
   proxyPool: () => [...adminKeys.all, "proxy-pool"] as const,
+  ai: () => [...adminKeys.all, "ai"] as const,
   workspaces: () => [...adminKeys.all, "workspaces"] as const,
   workspace: (workspaceId: string) =>
     [...adminKeys.workspaces(), workspaceId] as const,
@@ -505,6 +510,13 @@ export const adminProxyPoolOptions = queryOptions({
   queryKey: adminKeys.proxyPool(),
   queryFn: getProxyPool,
   staleTime: ADMIN_STALE_MS,
+});
+
+export const adminAiSettingsOptions = queryOptions({
+  queryKey: adminKeys.ai(),
+  queryFn: getAdminAiSettings,
+  staleTime: ADMIN_STALE_MS,
+  refetchOnWindowFocus: "always",
 });
 
 export const adminWorkspacesOptions = queryOptions({
@@ -904,7 +916,7 @@ export const coveragePreviewOptions = (
     queryKey: appKeys.coveragePreview(id, request),
     queryFn: () => previewListingCoverage(id, request),
     staleTime: 30_000,
-    retry: false,
+    ...busyRetry,
     placeholderData: keepPreviousData,
   });
 
@@ -1183,7 +1195,7 @@ export const competitorSuggestionsOptions = (id: string) =>
     queryKey: appKeys.competitorSuggestions(id),
     queryFn: () => getCompetitorSuggestions(id),
     staleTime: ONE_DAY_MS,
-    retry: false,
+    ...busyRetry,
   });
 
 export const discoveryOptions = (id: string, days: number) =>
@@ -1489,7 +1501,7 @@ export const storeHealthOptions = queryOptions({
 
 export const FIRST_RUN_POLL_MS = 15_000;
 
-const collectingNow = (status: FirstRunStatus | undefined): boolean =>
+export const collectingNow = (status: FirstRunStatus | undefined): boolean =>
   status?.stages.some(
     (stage) => !stage.complete && stage.stage !== "history",
   ) ?? false;

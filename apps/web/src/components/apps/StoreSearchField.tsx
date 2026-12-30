@@ -190,6 +190,7 @@ export function StoreSearchField({
           aria-invalid={shownError !== null}
           aria-describedby={shownError ? `${errorId} ${hintId}` : hintId}
           aria-controls={listed ? listId : undefined}
+          className="scroll-mt-28"
         />
         {children}
       </div>

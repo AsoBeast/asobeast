@@ -1,3 +1,5 @@
+import { isValidTimeZone, type ClockFormat } from './time-zone';
+
 const MONTHS = [
   'Jan',
   'Feb',
@@ -24,7 +26,7 @@ const UTC_PATTERN =
 
 interface UtcValue {
   date: UtcDay;
-  clock: string | null;
+  instant: Date | null;
 }
 
 function utcValue(value: string): UtcValue | null {
@@ -45,7 +47,7 @@ function utcValue(value: string): UtcValue | null {
   if (roundTrip.some((part, index) => part !== parts[index + 1])) return null;
   return {
     date: { year, month, day },
-    clock: match[4] === undefined ? null : `${match[4]}:${match[5]}`,
+    instant: match[4] === undefined ? null : instant,
   };
 }
 
@@ -72,8 +74,67 @@ export function formatUtcDateRange(from: string, to: string): string {
   return `${start.day} to ${end.day} ${monthOf(end)} ${end.year}`;
 }
 
+const twoDigits = (value: number): string => String(value).padStart(2, '0');
+
+export function formatWallClock(wall: Date, clock: ClockFormat): string {
+  const hours = wall.getUTCHours();
+  const minutes = twoDigits(wall.getUTCMinutes());
+  if (clock === '24h') return `${twoDigits(hours)}:${minutes}`;
+  return `${hours % 12 || 12}:${minutes} ${hours < 12 ? 'AM' : 'PM'}`;
+}
+
+export function utcOffsetLabel(minutes: number): string {
+  if (minutes === 0) return 'UTC';
+  const size = Math.abs(minutes);
+  const rest = size % 60;
+  const hours = Math.floor(size / 60);
+  return `UTC${minutes < 0 ? '-' : '+'}${hours}${rest ? `:${twoDigits(rest)}` : ''}`;
+}
+
+const MINUTE_MS = 60_000;
+
+function wallClockIn(instant: Date, zone: string): Date {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((each) => each.type === type)?.value);
+  return new Date(
+    Date.UTC(
+      part('year'),
+      part('month') - 1,
+      part('day'),
+      part('hour'),
+      part('minute'),
+      part('second'),
+    ),
+  );
+}
+
+export function formatInstantIn(
+  iso: string,
+  zone: string,
+  clock: ClockFormat,
+): string {
+  const instant = utcValue(iso)?.instant;
+  if (!instant) return iso;
+  const wall = wallClockIn(instant, isValidTimeZone(zone) ? zone : 'UTC');
+  const offset = Math.round((wall.getTime() - instant.getTime()) / MINUTE_MS);
+  const date = {
+    year: wall.getUTCFullYear(),
+    month: wall.getUTCMonth() + 1,
+    day: wall.getUTCDate(),
+  };
+  return `${fullDate(date)}, ${formatWallClock(wall, clock)} ${utcOffsetLabel(offset)}`;
+}
+
 export function formatUtcInstant(iso: string): string {
-  const parsed = utcValue(iso);
-  if (!parsed?.clock) return iso;
-  return `${fullDate(parsed.date)}, ${parsed.clock} UTC`;
+  return formatInstantIn(iso, 'UTC', '24h');
 }

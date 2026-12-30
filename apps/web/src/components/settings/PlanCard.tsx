@@ -1,6 +1,5 @@
 "use client";
 
-import { Suspense } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -160,9 +159,7 @@ export function PlanCard() {
         ) : null}
       </dl>
       <div className="px-(--card-spacing) pb-3 empty:hidden">
-        <Suspense fallback={null}>
-          <KeywordLimitNotice />
-        </Suspense>
+        <KeywordLimitNotice />
       </div>
     </SettingsPanel>
   );

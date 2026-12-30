@@ -39,7 +39,7 @@ function FieldRow({
   weak = false,
 }: {
   label: string;
-  covered: number;
+  covered: number | null;
   total: number;
   weak?: boolean;
 }) {
@@ -53,13 +53,19 @@ function FieldRow({
       >
         {label}
       </dt>
-      <dd className="contents">
-        <ShareTrack share={total === 0 ? 0 : covered / total} />
-        <span className="numeric text-right text-dense">
-          <span className="font-semibold">{formatNumber(covered)}</span>
-          <span className="text-muted-foreground">{` of ${formatNumber(total)}`}</span>
-        </span>
-      </dd>
+      {covered === null ? (
+        <dd className="col-span-2 text-right text-dense text-muted-foreground">
+          Not read
+        </dd>
+      ) : (
+        <dd className="contents">
+          <ShareTrack share={total === 0 ? 0 : covered / total} />
+          <span className="numeric text-right text-dense">
+            <span className="font-semibold">{formatNumber(covered)}</span>
+            <span className="text-muted-foreground">{` of ${formatNumber(total)}`}</span>
+          </span>
+        </dd>
+      )}
     </div>
   );
 }

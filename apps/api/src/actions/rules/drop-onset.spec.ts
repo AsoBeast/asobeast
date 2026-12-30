@@ -1,5 +1,4 @@
 import {
-  daysBetween,
   dropConfirmed,
   dropOnset,
   keywordsFallConfirmed,
@@ -41,15 +40,19 @@ const inputOf = (positions: RankedPositions, minDrop: number) => {
     rankingDays: series.rankingDaysByKeyword,
     beforeDates: BEFORE,
     laterDates: LATER,
+    threshold: 5,
+    minKeywords: 3,
     minDrop,
     recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
   };
 };
 
 const onsetOf = (positions: RankedPositions, minDrop = 5): string | null =>
-  dropOnset(inputOf(positions, minDrop));
+  dropOnset(inputOf(positions, minDrop))?.day ?? null;
 
-const four = (positions: readonly (number | undefined)[]): RankedPositions => ({
+const four = (
+  positions: readonly (number | null | undefined)[],
+): RankedPositions => ({
   kw_1: positions,
   kw_2: positions,
   kw_3: positions,
@@ -100,9 +103,11 @@ describe('dropOnset', () => {
         rankingDays: series.rankingDaysByKeyword,
         beforeDates: BEFORE,
         laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
         minDrop: 5,
         recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
-      }),
+      })?.day,
     ).toBe(dateAt(8));
   });
 
@@ -129,6 +134,97 @@ describe('dropOnset', () => {
     const positions = row(fromIndex(8));
     positions[DAYS - 1] = 2;
     expect(onsetOf(four(positions))).toBeNull();
+  });
+});
+
+describe('dropOnset with unchecked days', () => {
+  const unchecked = (
+    positions: readonly (number | undefined)[],
+    gap: readonly number[],
+  ) =>
+    positions.map((position, index) =>
+      gap.includes(index) ? undefined : position,
+    );
+  const found = (positions: RankedPositions) =>
+    dropOnset(inputOf(positions, 5));
+  const steady = row([]);
+
+  it('lets no paused keyword show the fall', () => {
+    const input = inputOf(
+      {
+        kw_1: unchecked(row(fromIndex(4)), [4, 5, 6, 7]),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: steady,
+        kw_paused: ALL_DATES.map((_, index) => (index < 5 ? 2 : 60)),
+      },
+      5,
+    );
+
+    expect(
+      dropOnset({
+        ...input,
+        keywords: input.keywords.map((keyword) => ({
+          ...keyword,
+          active: keyword.keywordId !== 'kw_paused',
+        })),
+      })?.day,
+    ).toBe(dateAt(8));
+  });
+
+  it('gives one day for a fall every check shows', () => {
+    expect(found(four(row(fromIndex(8))))).toEqual({
+      mayStart: dateAt(8),
+      day: dateAt(8),
+    });
+  });
+
+  it('waits for a check to show a fall that may have started before it', () => {
+    expect(found(four(unchecked(row(fromIndex(9)), [6, 7, 8])))).toEqual({
+      mayStart: dateAt(6),
+      day: dateAt(9),
+    });
+  });
+
+  it('starts no fall while the checked keywords stand where they were', () => {
+    expect(
+      found({
+        kw_1: unchecked(row(fromIndex(4)), [4, 5, 6, 7]),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: steady,
+      }),
+    ).toEqual({ mayStart: dateAt(4), day: dateAt(8) });
+  });
+
+  it('starts with the keywords that fell though another came back later', () => {
+    expect(
+      found({
+        kw_1: row(fromIndex(5)),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: unchecked(steady, [4, 5, 6, 7, 8]),
+      }),
+    ).toEqual({ mayStart: dateAt(5), day: dateAt(5) });
+  });
+
+  it('reads a keyword that was never checked again at its last check', () => {
+    expect(
+      found({
+        kw_1: row(fromIndex(5)),
+        kw_2: steady,
+        kw_3: steady,
+        kw_4: unchecked(steady, fromIndex(3)),
+      }),
+    ).toEqual({ mayStart: dateAt(5), day: dateAt(5) });
+  });
+
+  it('gives nothing for a gap that ends in a recovery', () => {
+    expect(found(four(unchecked(row([4]), [5, 6, 7])))).toBeNull();
+  });
+
+  it('gives nothing without a fall', () => {
+    expect(found(four(unchecked(steady, [5, 6])))).toBeNull();
   });
 });
 
@@ -268,6 +364,33 @@ describe('keywordsOnset', () => {
 });
 
 describe('keywordsFallConfirmed', () => {
+  it('never takes a search that listed no apps for the second day', () => {
+    const series = rankedSeries(
+      'us',
+      four([...row([]).slice(0, DAYS - 2), null, 30]),
+      FROM,
+    );
+    const confirmedOver = (resultCount: number | null): boolean =>
+      keywordsFallConfirmed({
+        keywords: series.trackedKeywords,
+        rankingDays: new Map(
+          [...series.rankingDaysByKeyword].map(([keywordId, days]) => [
+            keywordId,
+            days.map((day) =>
+              day.position === null ? { ...day, resultCount } : day,
+            ),
+          ]),
+        ),
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
+      });
+
+    expect(confirmedOver(null)).toBe(true);
+    expect(confirmedOver(0)).toBe(false);
+  });
+
   it('needs more than half of the fallen keywords on a day that missed some', () => {
     const confirmedWith = (checked: number): boolean => {
       const series = rankedSeries('us', missedOnNewestDay(checked), FROM);
@@ -285,10 +408,33 @@ describe('keywordsFallConfirmed', () => {
     expect(confirmedWith(4)).toBe(false);
     expect(confirmedWith(5)).toBe(true);
   });
-});
 
-describe('daysBetween', () => {
-  it('counts calendar days between two dates', () => {
-    expect(daysBetween('2026-07-18', '2026-07-28')).toBe(10);
+  it('reads a day between as a recovery only when it checked every fallen keyword', () => {
+    const between = DAYS - 2;
+    const fallen = row(fromIndex(DAYS - 3));
+    const onDayBetween = (position: number | undefined) =>
+      fallen.map((low, index) => (index === between ? position : low));
+    const confirmedWith = (position: number | undefined): boolean => {
+      const series = rankedSeries(
+        'us',
+        {
+          ...four(fallen),
+          kw_1: onDayBetween(position),
+          kw_2: onDayBetween(2),
+        },
+        FROM,
+      );
+      return keywordsFallConfirmed({
+        keywords: series.trackedKeywords,
+        rankingDays: series.rankingDaysByKeyword,
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
+      });
+    };
+
+    expect(confirmedWith(undefined)).toBe(true);
+    expect(confirmedWith(2)).toBe(false);
   });
 });

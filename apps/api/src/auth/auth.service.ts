@@ -18,14 +18,19 @@ import {
   type ApiTokenScope,
   type AuthStatus,
   type AuthUser,
-  type Locale,
 } from '@asobeast/shared';
 import { Prisma, type ApiToken, type User } from '@prisma/client';
 import { revokeApiTokens } from './api-token-revocation';
-import type { AccountUser, ResolvedToken, SessionClaims } from './auth.types';
+import type {
+  AccountUser,
+  ResolvedToken,
+  SessionClaims,
+  SignUpOrigin,
+} from './auth.types';
 import { isPlatformOperator } from './platform-operator';
 import type { CreateTokenDto } from './dto/create-token.dto';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
+import { DetectedTimeZones } from './detected-time-zones.service';
 import { EmailVerificationService } from './email-verification.service';
 import { sha256 } from './password-hash';
 import { canStartTrial } from './trial-grant';
@@ -66,6 +71,7 @@ export class AuthService {
     private readonly sessions: SessionStore,
     private readonly trialOffers: TrialOffers,
     private readonly entrySteps: EntrySteps,
+    private readonly detectedZones: DetectedTimeZones,
   ) {}
 
   private beforeSignIn<T>(work: () => Promise<T>): Promise<T> {
@@ -81,13 +87,13 @@ export class AuthService {
 
   async register(
     dto: RegisterDto,
-    locale: Locale | null,
+    origin: SignUpOrigin,
     visitor: string | null,
   ): Promise<{ user: AccountUser; token: string }> {
     await this.signupCapacity.assertRoomForOneMore();
     const giveBack = await this.signupGate.admit(visitor);
     return this.beforeSignIn(async () => {
-      const user = await this.createAccount(dto, locale, giveBack);
+      const user = await this.createAccount(dto, origin, giveBack);
       await this.verification.invite(user);
       return { user, token: await this.openSession(user) };
     });
@@ -102,11 +108,11 @@ export class AuthService {
 
   private async createAccount(
     dto: RegisterDto,
-    locale: Locale | null,
+    origin: SignUpOrigin,
     giveBack: GiveBack,
   ): Promise<AccountUser> {
     try {
-      return await this.storeAccount(dto, locale);
+      return await this.storeAccount(dto, origin);
     } catch (error) {
       await giveBack();
       throw error;
@@ -115,7 +121,7 @@ export class AuthService {
 
   private async storeAccount(
     dto: RegisterDto,
-    locale: Locale | null,
+    origin: SignUpOrigin,
   ): Promise<AccountUser> {
     const email = normalizeEmail(dto.email);
     const passwordHash = await argon2.hash(dto.password);
@@ -138,7 +144,7 @@ export class AuthService {
           passwordHash,
           name: dto.name ?? null,
           role: bootstrap || ownWorkspace ? 'owner' : 'member',
-          locale,
+          ...origin,
           ...termsAcceptance(this.billing),
         },
         include: { workspace: true },
@@ -185,7 +191,10 @@ export class AuthService {
     return DEFAULT_WORKSPACE_ID;
   }
 
-  login(dto: LoginDto): Promise<{ user: AccountUser; token: string }> {
+  login(
+    dto: LoginDto,
+    detectedTimeZone: string | null,
+  ): Promise<{ user: AccountUser; token: string }> {
     return this.beforeSignIn(async () => {
       const email = normalizeEmail(dto.email);
       const user = await this.prisma.user.findUnique({
@@ -197,6 +206,7 @@ export class AuthService {
       if (!user || !valid) {
         throw new UnauthorizedException('Invalid email or password');
       }
+      await this.detectedZones.remember(user, detectedTimeZone);
       return { user, token: await this.openSession(user) };
     });
   }

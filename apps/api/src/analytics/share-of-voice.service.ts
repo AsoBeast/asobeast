@@ -1,56 +1,78 @@
 import { Injectable } from '@nestjs/common';
 import { AppSummary, VisibilityHistory } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { addDays, KeywordWindow, TrackedRow } from './analytics.support';
-import { BrandKeywords } from './brand-keywords';
-import { RivalDates, rivalRankings } from './rival-rankings';
+import { KeywordLoadBusyError } from '../keyword-load/keyword-load.errors';
+import { chunksOf } from '../common/chunks';
+import { dayChecks } from '../rankings/day-checks';
 import {
-  rivalRows,
+  addDays,
+  DAY_MS,
+  KeywordWindow,
+  referenceDate,
+  TrackedRow,
+  trackedRows,
+  visibilityPoints,
+} from './analytics.support';
+import { BrandKeywords } from './brand-keywords';
+import {
+  DailyVoice,
+  dailyVoices,
+  DayVoice,
+  dayVoices,
   SHARE_DELTA_DAYS,
   shareOfVoicePoints,
   shareOfVoiceSummary,
 } from './share-of-voice';
 
-export interface ShareRange {
+const CHECKS_PER_KEYWORD = 31;
+
+interface ShareRange {
   from: Date;
   to: Date;
 }
 
-interface Voices {
-  rows: readonly TrackedRow[];
-  rivals: readonly (readonly TrackedRow[])[];
-}
+const daysOf = ({ from, to }: ShareRange): Date[] =>
+  Array.from(
+    { length: (to.getTime() - from.getTime()) / DAY_MS + 1 },
+    (_, day) => addDays(from, day),
+  );
+
+const readsOf = (appIds: readonly string[], days: readonly Date[]) => {
+  const daysPerRead = Math.max(
+    1,
+    Math.floor(CHECKS_PER_KEYWORD / appIds.length),
+  );
+  return chunksOf(days, daysPerRead).flatMap((part) =>
+    chunksOf(appIds, CHECKS_PER_KEYWORD).map((apps) => ({
+      appIds: apps,
+      days: part,
+    })),
+  );
+};
+
+type Lists = readonly (readonly TrackedRow[])[];
+
+const listsOf = (
+  rows: readonly TrackedRow[],
+  { excluded }: ShareContext,
+): Lists =>
+  excluded
+    ? [rows, rows.filter((row) => !excluded.has(row.keywordId))]
+    : [rows];
+
+const sharesOf = <T>([shareOfVoice, nonBrandedShareOfVoice]: readonly T[]) => ({
+  shareOfVoice,
+  ...(nonBrandedShareOfVoice === undefined ? {} : { nonBrandedShareOfVoice }),
+});
 
 interface ShareScope {
   appId: string;
   country: string | undefined;
 }
 
-const withoutKeywords = (
-  voices: Voices,
-  excluded: ReadonlySet<string>,
-): Voices => {
-  const kept = (rows: readonly TrackedRow[]) =>
-    rows.filter((row) => !excluded.has(row.keywordId));
-  return { rows: kept(voices.rows), rivals: voices.rivals.map(kept) };
-};
-
 export interface ShareContext {
   competitorIds: string[];
   excluded: ReadonlySet<string> | null;
-}
-
-function measuredWith<T>(
-  voices: Voices,
-  excluded: ReadonlySet<string> | null,
-  measure: (voices: Voices) => T,
-): { shareOfVoice: T; nonBrandedShareOfVoice?: T } {
-  return {
-    shareOfVoice: measure(voices),
-    ...(excluded
-      ? { nonBrandedShareOfVoice: measure(withoutKeywords(voices, excluded)) }
-      : {}),
-  };
 }
 
 @Injectable()
@@ -75,54 +97,84 @@ export class ShareOfVoiceService {
   }
 
   async summary(
-    { competitorIds, excluded }: ShareContext,
-    { rows, referenceDate }: KeywordWindow,
+    context: ShareContext,
+    { rows, referenceDate: reference }: KeywordWindow,
   ): Promise<Pick<AppSummary, 'shareOfVoice' | 'nonBrandedShareOfVoice'>> {
-    const measure = ({ rows, rivals }: Voices) =>
-      shareOfVoiceSummary(rows, rivals, referenceDate);
-    if (referenceDate === null || competitorIds.length === 0) {
-      return {
-        shareOfVoice: measure({ rows, rivals: competitorIds.map(() => []) }),
-      };
+    const { competitorIds } = context;
+    if (reference === null || competitorIds.length === 0) {
+      const unread = competitorIds.map((): DailyVoice => new Map());
+      return { shareOfVoice: shareOfVoiceSummary(rows, unread, reference) };
     }
-    const voices = await this.voices(rows, competitorIds, {
-      in: [referenceDate, addDays(referenceDate, -SHARE_DELTA_DAYS)],
-    });
-    return measuredWith(voices, excluded, measure);
+    const lists = listsOf(rows, context);
+    const voices = await this.voices(competitorIds, lists, [
+      reference,
+      addDays(reference, -SHARE_DELTA_DAYS),
+    ]);
+    return sharesOf(
+      lists.map((list, index) =>
+        shareOfVoiceSummary(list, voices[index], reference),
+      ),
+    );
   }
 
   async history(
     scope: ShareScope,
-    rows: readonly TrackedRow[],
     range: ShareRange,
-  ): Promise<
-    Pick<VisibilityHistory, 'shareOfVoice' | 'nonBrandedShareOfVoice'>
-  > {
-    const { competitorIds, excluded } = await this.context(scope);
-    if (competitorIds.length === 0) {
-      return { shareOfVoice: [] };
-    }
-    const voices = await this.voices(rows, competitorIds, range);
-    return measuredWith(voices, excluded, ({ rows, rivals }) =>
-      shareOfVoicePoints(rows, rivals),
+    left?: AbortSignal,
+  ): Promise<VisibilityHistory> {
+    const [context, reference] = await Promise.all([
+      this.context(scope),
+      referenceDate(this.prisma, scope),
+    ]);
+    const rows = await trackedRows(
+      this.prisma,
+      scope,
+      addDays(reference ?? range.from, -1),
+      range.to,
     );
+    const lists = listsOf(rows, context);
+    const voices = await this.voices(
+      [scope.appId, ...context.competitorIds],
+      lists,
+      daysOf(range),
+      left,
+    );
+    const [[you]] = voices;
+    const latestPoints = new Map(
+      visibilityPoints(rows, reference).map((point) => [
+        point.date,
+        point.visibility,
+      ]),
+    );
+    return {
+      points: [...you].map(([date, voice]) => ({
+        date,
+        visibility: latestPoints.get(date) ?? voice,
+      })),
+      ...sharesOf(
+        voices.map(([own, ...rivals]) => shareOfVoicePoints(own, rivals)),
+      ),
+    };
   }
 
   private async voices(
-    rows: readonly TrackedRow[],
-    competitorIds: readonly string[],
-    dates: RivalDates,
-  ): Promise<Voices> {
-    const rankings = await rivalRankings(
-      this.prisma,
-      { competitorIds, keywordIds: rows.map((row) => row.keywordId) },
-      dates,
-    );
-    return {
-      rows,
-      rivals: competitorIds.map((id) =>
-        rivalRows(rows, rankings.get(id) ?? new Map()),
+    appIds: readonly string[],
+    lists: Lists,
+    days: readonly Date[],
+    left?: AbortSignal,
+  ): Promise<DailyVoice[][]> {
+    const keywordIds = lists[0].map((row) => row.keywordId);
+    const parts: DayVoice[][][] = [];
+    for (const read of readsOf(appIds, days)) {
+      if (left?.aborted) throw new KeywordLoadBusyError();
+      const checks = await dayChecks(this.prisma, { ...read, keywordIds });
+      parts.push(dayVoices(lists, checks));
+    }
+    return lists.map((_, index) =>
+      dailyVoices(
+        appIds,
+        parts.flatMap((part) => part[index]),
       ),
-    };
+    );
   }
 }

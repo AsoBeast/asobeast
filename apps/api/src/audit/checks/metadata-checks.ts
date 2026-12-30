@@ -12,6 +12,10 @@ import {
   lintShortDescription,
   lintSubtitle,
   lintTitle,
+  claimsInTitle,
+  cutClaims,
+  readApart,
+  titleNameOf,
   readsAsEnglish,
   STORE_FIELD_LIMITS,
 } from '@asobeast/shared';
@@ -21,6 +25,7 @@ import {
   AuditContext,
   AuditKeyword,
   brandTier,
+  bucketTexts,
   charUsageScore,
   check,
   COMPETITORS_UNLOCK,
@@ -32,12 +37,15 @@ import {
   lintContext,
   lintScore,
   listingTargets,
+  priorityKeywords,
   quoteList,
   RubricCheck,
+  safeTargets,
   TITLE_FULL_CHARS,
   TITLE_PARTIAL_CHARS,
   uniquenessScore,
 } from '../audit-scoring';
+import { backsKeyword } from '../../metadata/claim-blocks';
 import type { KeywordPlacement } from '../../metadata/keyword-placements';
 import {
   bestTitleMatch,
@@ -109,15 +117,61 @@ const KEYWORD_FIELD_FIXES: Readonly<Record<string, string>> = Object.freeze({
     'Spaces after commas spend characters Apple does not index.',
 });
 
-const uncoveredTargets = (context: AuditContext): AuditKeyword[] =>
-  listingTargets(context.keywords).filter((keyword) => keyword.uncovered);
+const writableTargets = (context: AuditContext): AuditKeyword[] =>
+  listingTargets(context).filter(
+    ({ text }) => !claimsInTitle(text, context.ownNames),
+  );
+
+interface CarriedTarget extends AuditKeyword {
+  sources: AuditKeyword[];
+}
+
+type CarryingField = 'title' | 'subtitle';
+
+const carriedText = (
+  context: AuditContext,
+  field: CarryingField,
+  keyword: string,
+): string => {
+  const { title, subtitle, ownNames, languages } = context;
+  const names = [...ownNames, titleNameOf(title).text];
+  const cut = cutClaims(keyword, names, languages);
+  const plain = cutClaims(keyword, ownNames, languages);
+  const heldIn = (words: string, texts: string[]) =>
+    texts.find(
+      (text) =>
+        text !== '' && backsKeyword(context, text) && coversPhrase(words, text),
+    );
+  const held =
+    heldIn(title, [keyword, cut.text, plain.text]) ??
+    (field === 'subtitle'
+      ? heldIn(subtitle ?? '', [cut.text, plain.text, keyword])
+      : undefined);
+  if (held !== undefined) return held;
+  return cut.readsAlone && !claimsInTitle(cut.text, ownNames) ? cut.text : '';
+};
+
+const carriedTargets = (
+  context: AuditContext,
+  field: CarryingField,
+): CarriedTarget[] => {
+  const carried = new Map<string, CarriedTarget>();
+  for (const keyword of safeTargets(context)) {
+    const text = carriedText(context, field, keyword.text);
+    if (text === '' || !backsKeyword(context, text)) continue;
+    const target = carried.get(text) ?? { ...keyword, text, sources: [] };
+    target.sources.push(keyword);
+    carried.set(text, target);
+  }
+  return [...carried.values()];
+};
 
 const candidateKeyword = (
   context: AuditContext,
   unused: number,
 ): AuditKeyword | null =>
-  uncoveredTargets(context).find(
-    (keyword) => countChars(keyword.text) + 1 <= unused,
+  writableTargets(context).find(
+    (keyword) => keyword.uncovered && countChars(keyword.text) + 1 <= unused,
   ) ?? null;
 
 const lengthAdvice = (
@@ -166,9 +220,10 @@ const policyAdvice = (
 };
 
 export const titleChecks = (context: AuditContext): RubricCheck[] => {
-  const primary = listingTargets(context.keywords).filter(
+  const primary = carriedTargets(context, 'title').filter(
     (keyword) => keyword.bucket === 'primary',
   );
+  const tracksPrimary = bucketTexts(context.keywords, 'primary').length > 0;
   const match = bestTitleMatch(context.title, primary);
   const tier = brandTier(context.ratingCount);
   const chars = countChars(context.title);
@@ -193,8 +248,8 @@ export const titleChecks = (context: AuditContext): RubricCheck[] => {
           : match.score === 0
             ? BRAND_TITLE_SCORE[tier]
             : match.score,
-      detail: titleKeywordDetail(match, primary),
-      unlock: KEYWORDS_UNLOCK,
+      detail: titleKeywordDetail(match, primary, tracksPrimary),
+      unlock: tracksPrimary ? null : KEYWORDS_UNLOCK,
       advice: titleKeywordAdvice(match, primary[0] ?? null, TITLE_LIMIT),
     }),
     check({
@@ -252,12 +307,24 @@ const cleanPlacementIn =
       : [];
   };
 
+interface AdviceTarget extends KeywordPlacement {
+  keyword: string;
+}
+
 const adviceTarget = (
   context: AuditContext,
   field: MetadataField,
   missing: readonly AuditKeyword[],
-): KeywordPlacement | null =>
-  missing.flatMap(cleanPlacementIn(context, field))[0] ?? null;
+): AdviceTarget | null =>
+  missing.flatMap((keyword) =>
+    cleanPlacementIn(
+      context,
+      field,
+    )(keyword).map((placement) => ({
+      ...placement,
+      keyword: keyword.text,
+    })),
+  )[0] ?? null;
 
 const quotedWords = (words: readonly string[]): string => {
   const quoted = words.map((word) => `\u201c${word}\u201d`);
@@ -266,6 +333,14 @@ const quotedWords = (words: readonly string[]): string => {
     : `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
 };
 
+const isApart = ({ keyword, words }: AdviceTarget): boolean =>
+  readApart(keyword, words.split(' '));
+
+const wordsToWrite = (target: AdviceTarget): string =>
+  isApart(target)
+    ? quotedWords(target.words.split(' '))
+    : `\u201c${target.words}\u201d`;
+
 const removalSentence = (placement: KeywordPlacement): string =>
   placement.removes
     ? ` Take ${quotedWords(placement.removes.words.split(','))} out of your keyword field so it does not repeat the subtitle.`
@@ -273,11 +348,33 @@ const removalSentence = (placement: KeywordPlacement): string =>
 
 export const SUBTITLE_COVERAGE_SAMPLE = 5;
 
+const unreadSubtitleCheck = (): RubricCheck =>
+  check({
+    id: 'subtitle-read',
+    label: 'Subtitle',
+    source: 'store',
+    weight: 1,
+    score: null,
+    detail:
+      'The subtitle could not be read from the App Store, so it is not scored. The next refresh tries again.',
+  });
+
+const nothingToLookFor = (
+  tracked: AuditKeyword[],
+  carried: CarriedTarget[],
+): string =>
+  carried.flatMap(({ sources }) => sources).length < tracked.length
+    ? 'None of your priority keywords outside the title can be judged in the subtitle.'
+    : 'No priority keywords outside the title to look for.';
+
 export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
+  if (context.subtitleUnread) return [unreadSubtitleCheck()];
   const subtitle = context.subtitle ?? '';
   const empty = subtitle.trim().length === 0;
   const chars = countChars(subtitle);
-  const outsideTitle = listingTargets(context.keywords)
+  const tracked = priorityKeywords(context.keywords);
+  const carried = carriedTargets(context, 'subtitle');
+  const outsideTitle = carried
     .filter((keyword) => !coversPhrase(context.title, keyword.text))
     .slice(0, SUBTITLE_COVERAGE_SAMPLE);
   const covered = outsideTitle.filter((keyword) =>
@@ -286,7 +383,11 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
   const missing = outsideTitle.filter(
     (keyword) => !coversPhrase(subtitle, keyword.text),
   );
-  const target = adviceTarget(context, 'subtitle', missing);
+  const target = adviceTarget(
+    context,
+    'subtitle',
+    missing.flatMap(({ sources }) => sources),
+  );
   const repetition = lintSubtitle(subtitle, lintContext(context)).filter(
     (issue) => issue.rule === 'repeats-title-word',
   );
@@ -305,17 +406,17 @@ export const subtitleChecks = (context: AuditContext): RubricCheck[] => {
             : coverageScore(covered.length),
       detail:
         outsideTitle.length === 0
-          ? 'No priority keywords outside the title to look for.'
+          ? nothingToLookFor(tracked, carried)
           : `${covered.length} of ${outsideTitle.length} priority keywords appear in the subtitle.`,
-      unlock: KEYWORDS_UNLOCK,
+      unlock: tracked.length > 0 ? null : KEYWORDS_UNLOCK,
       advice: target
         ? {
-            title: `Add \u201c${target.words}\u201d to your subtitle`,
+            title: `Add ${wordsToWrite(target)} to your subtitle`,
             fix: `The subtitle is indexed right after the title. It covers ${
               covered.length === 0
                 ? 'none'
                 : quoteList(covered.map((keyword) => keyword.text))
-            } of your priority keywords; add \u201c${target.words}\u201d.${removalSentence(target)}`,
+            } of your priority keywords; add ${wordsToWrite(target)}${isApart(target) ? ' in a phrase that makes sense' : ''}.${removalSentence(target)}`,
           }
         : missing.length > 0
           ? null
@@ -387,7 +488,9 @@ export const keywordFieldChecks = (context: AuditContext): RubricCheck[] => {
   const hygiene = policyIssues(
     lintKeywordField(field, lintContext(context), KEYWORD_FIELD_CHAR_LIMIT),
   );
-  const candidates = uncoveredTargets(context);
+  const candidates = listingTargets(context).filter(
+    (keyword) => keyword.uncovered,
+  );
   const rated = context.keywords.filter(
     (keyword) =>
       keyword.source === KeywordSource.KEYWORD_FIELD && keyword.relevance > 0,
@@ -564,7 +667,7 @@ const coverageShareScore = (share: number): number =>
   round1((share / 0.25) * 4);
 
 const descriptionKeywordChecks = (context: AuditContext): RubricCheck[] => {
-  const priority = listingTargets(context.keywords);
+  const priority = listingTargets(context);
   const sample = priority.slice(0, DESCRIPTION_COVERAGE_SAMPLE);
   const missing = sample.filter(
     (keyword) => !coversPhrase(context.description, keyword.text),
@@ -704,7 +807,7 @@ export const shortDescriptionChecks = (
   const summary = context.summary ?? '';
   const empty = summary.trim().length === 0;
   const summaryChars = countChars(summary);
-  const priority = listingTargets(context.keywords).slice(0, COVERAGE_SAMPLE);
+  const priority = listingTargets(context).slice(0, COVERAGE_SAMPLE);
   const missing = priority.filter(
     (keyword) => !coversPhrase(summary, keyword.text),
   );
@@ -732,8 +835,8 @@ export const shortDescriptionChecks = (
       unlock: KEYWORDS_UNLOCK,
       advice: target
         ? {
-            title: `Add “${target.words}” to your short description`,
-            fix: `Google Play indexes the ${SHORT_DESCRIPTION_LIMIT} character short description right after the title. Work “${target.words}” in naturally.`,
+            title: `Add ${wordsToWrite(target)} to your short description`,
+            fix: `Google Play indexes the ${SHORT_DESCRIPTION_LIMIT} character short description right after the title. Work ${wordsToWrite(target)} in naturally.`,
           }
         : null,
     }),

@@ -83,6 +83,8 @@ import {
   FIRST_RUN_HISTORY_DAYS,
   FIRST_RUN_STAGES,
   APP_RUN_STAGES,
+  KEYWORD_TAG_MAX_LENGTH,
+  KEYWORD_TAGS_MAX,
   OVERALL_GENRE,
   PLAN_LIMITS,
   RANK_DEPTH,
@@ -2515,6 +2517,8 @@ export const RANKINGS_FAIL_COOKIE = "e2e-fail-rankings";
 
 export const BUSY_SUMMARY_COOKIE = "e2e-busy-summary";
 export const BUSY_ACTIONS_COOKIE = "e2e-busy-actions";
+export const BUSY_ONCE_COOKIE = "e2e-busy-once";
+export const DAY_BUDGET_SPENT_COOKIE = "e2e-day-budget-spent";
 export const SLOW_PORTFOLIO_COOKIE = "e2e-slow-portfolio";
 
 export const APP_GP_CHANGE_IMPACT: ChangeImpactReport = {
@@ -4530,6 +4534,38 @@ DATASETS[APP_BULK_FOCUS_ID] = {
   keywords: structuredClone(DATASETS[APP_TAGS_ID].keywords),
 };
 
+export const APP_MANY_TAGS_ID = "app-many-tags";
+
+const EIGHTY_TAGS = [
+  ...Array.from(
+    { length: 77 },
+    (_, index) => `theme ${String(index + 1).padStart(2, "0")}`,
+  ),
+  "cafe",
+  "café",
+  "漢".repeat(KEYWORD_TAG_MAX_LENGTH),
+];
+
+DATASETS[APP_MANY_TAGS_ID] = {
+  ...DATASETS[APP_TAGS_ID],
+  detail: { ...APP_1_DETAIL, id: APP_MANY_TAGS_ID, name: "Many Tags Lab" },
+  keywords: [
+    ...DATASETS[APP_TAGS_ID].keywords.slice(0, 2),
+    ...Array.from(
+      { length: EIGHTY_TAGS.length / KEYWORD_TAGS_MAX },
+      (_, index) => ({
+        ...DATASETS[APP_TAGS_ID].keywords[2],
+        keywordId: `kw-many-tags-${index + 1}`,
+        text: `tagged keyword ${index + 1}`,
+        tags: EIGHTY_TAGS.slice(
+          index * KEYWORD_TAGS_MAX,
+          (index + 1) * KEYWORD_TAGS_MAX,
+        ),
+      }),
+    ),
+  ],
+};
+
 export const APP_REPLIES_ID = "app-replies";
 
 DATASETS[APP_REPLIES_ID] = {
@@ -5288,6 +5324,28 @@ export function rateLimitedEnvelope(path: string): ApiErrorEnvelope {
       upgradeTo: "indie",
     },
     retryAfterSeconds: RATE_LIMIT_RESET_SECONDS,
+  };
+}
+
+const DAY_RESET_SECONDS = 9 * 60 * 60;
+
+export function dayBudgetEnvelope(path: string): ApiErrorEnvelope {
+  const limit = PLAN_LIMITS.indie.apiRequestsPerDay as number;
+  return {
+    statusCode: 429,
+    error: "Too Many Requests",
+    message: `Rate limit reached: the indie plan allows ${limit} requests per day. Wait 9 hours before the next one, because retrying before then will fail.`,
+    path,
+    timestamp: new Date().toISOString(),
+    rateLimit: {
+      window: "day",
+      rateClass: "read",
+      plan: "indie",
+      limit,
+      resetSeconds: DAY_RESET_SECONDS,
+      upgradeTo: "ultimate",
+    },
+    retryAfterSeconds: DAY_RESET_SECONDS,
   };
 }
 
@@ -6863,6 +6921,12 @@ const recommendation = (
 
 const APP_STORE_LIMITATIONS = [
   {
+    id: "in-app-events",
+    label: "Past in-app events and their performance",
+    detail:
+      "The page shows the events that are live or upcoming. With App Store Connect connected, the readiness panel also reads when the last event ended; how each event performed stays App Store Connect only.",
+  },
+  {
     id: "review-replies",
     label: "Replies to reviews",
     detail: "The App Store review feed carries no developer replies.",
@@ -7433,6 +7497,8 @@ export const AUDIT_HISTORY_POINTS = [
 const LONG_TEXT =
   "Kiedy pomiar nie potwierdza oczekiwan, audyt nazywa dokladnie ten warunek, ktory nie zostal spelniony, zamiast powtarzac ogolne stwierdzenie o brakujacych danych w tym miejscu";
 
+export const PRIVATE_FIELD_WORD = "tomatillo";
+
 export const LONG_AUDIT: AppAuditResult = {
   ...APP_AUDIT,
   appId: "app-long",
@@ -7447,7 +7513,20 @@ export const LONG_AUDIT: AppAuditResult = {
       detail: LONG_TEXT,
       fix: LONG_TEXT,
     })),
-    highImpact: APP_AUDIT.recommendations.highImpact,
+    highImpact: [
+      ...APP_AUDIT.recommendations.highImpact,
+      {
+        ...recommendation(
+          "keywordField",
+          "keyword-field-hygiene",
+          `Remove "${PRIVATE_FIELD_WORD}" from your keyword field`,
+          3.1,
+          "minutes",
+          "keywords",
+        ),
+        fix: `Take ${PRIVATE_FIELD_WORD} out of the field.`,
+      },
+    ],
     strategic: APP_AUDIT.recommendations.strategic,
   },
 };

@@ -1,3 +1,6 @@
+export { promisesNoAds } from './ad-claims';
+export { cutClaims } from './claim-cut';
+export type { ClaimCut } from './claim-cut';
 export * from './limits';
 export * from './coverage-preview-limits';
 export { readsAsEnglish } from './english-text';
@@ -9,7 +12,13 @@ export * from './free-words';
 export * from './lint';
 export * from './own-names';
 export * from './plurals';
-export { policyClaims } from './policy-claims';
+export {
+  claimsInTitle,
+  offersFree,
+  policyClaims,
+  UNPROVABLE_TERMS,
+  unprovableClaims,
+} from './policy-claims';
 export * from './price-terms';
 export * from './scores';
 export * from './seasonal';

@@ -158,19 +158,25 @@ function ListingText({
                   className={cn(
                     "wrap-anywhere",
                     line.text === null && "text-muted-foreground",
+                    line.count === null && "col-span-2",
                   )}
                 >
-                  {line.text ?? `No ${line.label.toLowerCase()}`}
+                  {line.text ??
+                    (line.unread
+                      ? "Not read"
+                      : `No ${line.label.toLowerCase()}`)}
                 </dd>
-                <dd
-                  className={cn(
-                    "numeric text-right text-caption",
-                    line.over ? "text-destructive" : "text-faint-foreground",
-                  )}
-                >
-                  <span aria-hidden>{line.count}</span>
-                  <span className="sr-only">{`${line.count.replace("/", " of ")} characters`}</span>
-                </dd>
+                {line.count === null ? null : (
+                  <dd
+                    className={cn(
+                      "numeric text-right text-caption",
+                      line.over ? "text-destructive" : "text-faint-foreground",
+                    )}
+                  >
+                    <span aria-hidden>{line.count}</span>
+                    <span className="sr-only">{`${line.count.replace("/", " of ")} characters`}</span>
+                  </dd>
+                )}
               </div>
             ))}
           </dl>

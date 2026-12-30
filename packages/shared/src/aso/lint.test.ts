@@ -334,6 +334,15 @@ describe('lintKeywordField', () => {
     );
   });
 
+  it('reads other commas as the plain one', () => {
+    const issues = lintKeywordField('ab، صورة');
+
+    expect(rules(issues)).toContain('space-after-comma');
+    expect(
+      issues.find((issue) => issue.rule === 'short-keyword')?.offendingText,
+    ).toBe('ab');
+  });
+
   it('flags plural-form when the singular stem is present', () => {
     expect(rules(lintKeywordField('goal,goals,water'))).toContain(
       'plural-form',

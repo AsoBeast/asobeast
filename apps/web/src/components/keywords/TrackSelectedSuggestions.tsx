@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { addKeywords, ApiError } from "@/lib/api";
 import { invalidateKeywordMutation } from "@/lib/queries";
+import { tryAgainIfBusy } from "@/lib/query-retry";
 import {
   TRACK_SELECTED_FAILED,
   trackingSelectedMessage,
@@ -39,7 +40,7 @@ export function useTrackSelected(
   const track = useMutation({
     mutationKey,
     mutationFn: ({ texts }: TrackSelectedRequest) =>
-      addKeywords(id, texts, country),
+      tryAgainIfBusy(() => addKeywords(id, texts, country)),
     onSuccess: (_items, { texts, scope }) => {
       invalidateKeywordMutation(queryClient, id);
       onTracked(texts, scope);

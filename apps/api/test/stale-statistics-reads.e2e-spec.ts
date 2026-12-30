@@ -1,11 +1,14 @@
 import { Store } from '@prisma/client';
 import {
+  type AppSummary,
   CompetitorsSinceYesterday,
   type TrackedKeywordItem,
   FIRST_RUN_HISTORY_DAYS,
   type AppRunStatus,
   type FirstRunStatus,
   type KeywordComparison,
+  type RankingSeries,
+  type VisibilityHistory,
   type WorkspaceRunStatus,
 } from '@asobeast/shared';
 import { addDays } from '../src/analytics/days';
@@ -18,6 +21,7 @@ import {
 const STATEMENT_LIMIT_MS = 1_000;
 const KEYWORDS = 1_000;
 const DAYS = 60;
+const CHART_DAYS = 31;
 const RIVALS = 5;
 const PAUSED_FOR_DAYS = 30;
 const DORMANT_FOR_DAYS = 100;
@@ -285,6 +289,53 @@ describe('Reads under stale statistics (e2e)', () => {
       expect(latestPosition).toBe(
         1 + (Number(keywordId.replace('kw-', '')) % 40),
       );
+    }
+  });
+
+  it('answers the visibility of an app', async () => {
+    const { points } = await read<VisibilityHistory>(
+      `/apps/${stack.appId}/visibility-history`,
+    );
+
+    expect(points).toHaveLength(CHART_DAYS);
+  });
+
+  it('answers the share of voice of an app on every day of the chart', async () => {
+    const { shareOfVoice } = await read<VisibilityHistory>(
+      `/apps/${stack.appId}/visibility-history?compare=competitors`,
+    );
+
+    expect(shareOfVoice).toHaveLength(CHART_DAYS);
+    expect(shareOfVoice?.at(-1)).toMatchObject({
+      share: 14.3,
+      competitors: RIVALS + 1,
+    });
+    expect(shareOfVoice?.at(-2)).toMatchObject({
+      share: 16.7,
+      competitors: RIVALS,
+    });
+  });
+
+  it('answers the share of voice of the app summary', async () => {
+    const { shareOfVoice } = await read<AppSummary>(
+      `/apps/${stack.appId}/summary`,
+    );
+
+    expect(shareOfVoice).toEqual({
+      current: 14.3,
+      delta7d: -2.4,
+      competitors: RIVALS + 1,
+    });
+  });
+
+  it('answers the ranking history of an app', async () => {
+    const { series } = await read<RankingSeries>(
+      `/apps/${stack.appId}/rankings`,
+    );
+
+    expect(series).toHaveLength(KEYWORDS);
+    for (const { points } of series) {
+      expect(points).toHaveLength(CHART_DAYS);
     }
   });
 });
