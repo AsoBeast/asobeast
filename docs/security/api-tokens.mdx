@@ -52,7 +52,7 @@ The card lists only your own tokens, so an owner cannot revoke the token of a me
 
 Changing your password, or recovering a forgotten one, revokes every token the account holds at once. Mint the tokens you still need again afterwards.
 
-Revoking a token, changing the password and removing a member also work when the workspace has used its [requests of the day](/api-reference/rate-limits#what-each-plan-allows). Creating a token does not, so after a password change on such a day you mint new tokens from 00:00 UTC. The limit per minute still applies: when a busy script has used it up, try again in the next minute.
+Revoking a token, changing the password and removing a member also work while a script or a leaked token uses up the [limits of the workspace](/api-reference/rate-limits#what-each-plan-allows), whether per minute, per day or in parallel. Creating a token does not, so after a password change you mint new tokens once the limit reopens, for a spent day at 00:00 UTC.
 
 Rate limits count per workspace rather than per token, so a second token adds no capacity and revoking one does not free any. See [Rate limits and quotas](/api-reference/rate-limits).
 
