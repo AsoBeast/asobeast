@@ -188,17 +188,22 @@ test("a link to the pages table opens the overview at its heading", async ({
     .toBe(true);
 });
 
-test("the table follows the market switch", async ({ page }) => {
+test("the table follows the market switch", async ({ page, context }) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
   await withPages(page, (country) =>
     country === "pl" ? PL_PAGES : DEFAULT_PAGES,
   );
   await page.goto("/apps/app-1");
 
   await expect(pagesSection(page).locator("tbody tr")).toHaveCount(0);
+  await expect(pagesSection(page).getByText("in all markets")).toBeVisible();
 
   await page.getByRole("combobox", { name: "Market" }).click();
   await page.getByRole("option", { name: "PL · Poland" }).click();
 
+  await expect(pagesSection(page).getByText("in PL")).toBeVisible();
   const table = pagesSection(page).locator("tbody");
   await expect(table.locator("tr")).toHaveCount(1);
   await expect(table.locator("tr").first()).toContainText("Default Page");

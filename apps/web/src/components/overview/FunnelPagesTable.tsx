@@ -36,9 +36,11 @@ const NO_RATIO_NOTE = [
 export function FunnelPagesTable({
   pages,
   store,
+  country,
 }: {
   pages: readonly StoreFunnelPage[] | undefined;
   store: Store;
+  country: string | null;
 }) {
   const rows = funnelPageRows(pages);
   const columns = useMemo(() => funnelPageColumns(store), [store]);
@@ -60,8 +62,11 @@ export function FunnelPagesTable({
         scrollFocus="overflow"
       >
         <TableCaption>
-          Conversion per page is Get taps over product page views, not over
-          impressions. The figures cover the last 28 complete days.
+          {`Conversion per page is Get taps over product page views, not over impressions. The figures cover the last 28 complete days${
+            country === null
+              ? " in all markets"
+              : ` in ${country.toUpperCase()}`
+          }.`}
         </TableCaption>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (

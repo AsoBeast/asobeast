@@ -216,7 +216,11 @@ function FunnelTiles({ report }: { report: StoreFunnelReport }) {
             .join(" ")}
         </p>
       )}
-      <FunnelPagesTable pages={report.pages} store={report.store} />
+      <FunnelPagesTable
+        pages={report.pages}
+        store={report.store}
+        country={report.country}
+      />
       <CardFooter>
         {[
           `${copy.console}.`,
