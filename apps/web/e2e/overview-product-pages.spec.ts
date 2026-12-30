@@ -38,6 +38,11 @@ const LOST_PAGES: StoreFunnelPage[] = [
   pageRow("Empty page", null, null, 0, 0),
 ];
 
+const SILENT_DEFAULT_PAGES: StoreFunnelPage[] = [
+  pageRow("Default Page", 0, null, 500, 0),
+  pageRow("Welcome", 0.04, null),
+];
+
 const PL_PAGES: StoreFunnelPage[] = [pageRow("Default Page", 0.02, 1, 180, 4)];
 
 const withPages = (
@@ -121,6 +126,31 @@ test("shows a dash with a reason when Apple reports no conversion", async ({
   await expect(empty).not.toContainText("0%");
   await expect(empty.locator("td").nth(1)).toContainText("0");
   await expect(empty.locator("td").nth(2)).toContainText("0");
+});
+
+test("says the default page has no conversion when no page has a ratio", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => SILENT_DEFAULT_PAGES);
+  await page.goto("/apps/app-1");
+
+  const section = pagesSection(page);
+  await expect(section).toBeVisible();
+  await expect(section.getByText("which shows 100%")).toHaveCount(0);
+  await expect(
+    section.getByText("has no conversion to compare with"),
+  ).toBeVisible();
+  const defaultRow = section.locator("tbody tr").filter({
+    has: page.getByRole("cell", { name: "Default Page", exact: true }),
+  });
+  await expect(defaultRow).toBeVisible();
+  await expect(defaultRow).toContainText("0.0%");
+  await expect(defaultRow).toContainText("—");
+  await expect(defaultRow).not.toContainText("100%");
 });
 
 test("shows no product pages table without pages in the answer", async ({

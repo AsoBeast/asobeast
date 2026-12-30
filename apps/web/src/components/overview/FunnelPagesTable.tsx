@@ -13,13 +13,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { funnelPageRows } from "@/lib/funnel-pages";
+import { funnelPageRows, hasReportedRatio } from "@/lib/funnel-pages";
 import { numericProps } from "@/lib/table/column-visibility";
 import { funnelPageColumns } from "./funnel-page-columns";
 
 const BLOCK = "border-t border-border px-(--card-spacing) py-3";
 const HEADING_ID = "product-pages";
 const NOTE = "text-dense text-muted-foreground";
+
+const RATIO_NOTE = [
+  "vs default reads each page against the default product page, which shows",
+  "100%. Apple names a page for only part of the traffic, so the pages do",
+  "not add up to the figures in this card.",
+].join(" ");
+
+const NO_RATIO_NOTE = [
+  "The default product page has no conversion to compare with in these days,",
+  "so vs default shows a dash. Apple names a page for only part of the",
+  "traffic, so the pages do not add up to the figures in this card.",
+].join(" ");
 
 export function FunnelPagesTable({
   pages,
@@ -82,9 +94,7 @@ export function FunnelPagesTable({
         </TableBody>
       </Table>
       <p className={NOTE}>
-        vs default reads each page against the default product page, which shows
-        100%. Apple names a page for only part of the traffic, so the pages do
-        not add up to the figures in this card.
+        {hasReportedRatio(rows) ? RATIO_NOTE : NO_RATIO_NOTE}
       </p>
     </section>
   );

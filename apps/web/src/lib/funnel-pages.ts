@@ -9,6 +9,7 @@ export interface FunnelPageRow {
 }
 
 const PERCENT = 100;
+const DEFAULT_PAGE_TITLE = "default product page";
 
 export function funnelPageRows(
   pages: readonly StoreFunnelPage[] | undefined,
@@ -21,3 +22,9 @@ export function funnelPageRows(
     ratioPercent: page.ratio === null ? null : Math.round(page.ratio * PERCENT),
   }));
 }
+
+export const isDefaultPageRow = (title: string): boolean =>
+  title.trim().toLowerCase() === DEFAULT_PAGE_TITLE;
+
+export const hasReportedRatio = (rows: readonly FunnelPageRow[]): boolean =>
+  rows.some((row) => row.ratioPercent !== null);

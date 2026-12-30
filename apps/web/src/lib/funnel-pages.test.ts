@@ -1,6 +1,6 @@
 import type { StoreFunnelPage } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
-import { funnelPageRows } from "./funnel-pages";
+import { funnelPageRows, hasReportedRatio } from "./funnel-pages";
 
 const page = (
   title: string,
@@ -72,5 +72,29 @@ describe("funnelPageRows", () => {
     expect(rows[0]?.pageViews).toBe(0);
     expect(rows[0]?.gets).toBe(0);
     expect(rows[0]?.conversion).toBeNull();
+  });
+});
+
+describe("hasReportedRatio", () => {
+  it("holds when a row has a ratio beside rows without one", () => {
+    const rows = funnelPageRows([
+      page("Default Page", 0.08, 1),
+      page("Welcome", null, null, 0, 0),
+    ]);
+
+    expect(hasReportedRatio(rows)).toBe(true);
+  });
+
+  it("fails when no row has a ratio", () => {
+    const rows = funnelPageRows([
+      page("Default Page", 0, null, 500, 0),
+      page("Welcome", 0.04, null),
+    ]);
+
+    expect(hasReportedRatio(rows)).toBe(false);
+  });
+
+  it("fails without rows", () => {
+    expect(hasReportedRatio([])).toBe(false);
   });
 });
