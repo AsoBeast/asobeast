@@ -1,4 +1,4 @@
-import { isUnsegmented } from '@asobeast/shared';
+import { hasInflectedStemScript, isUnsegmented } from '@asobeast/shared';
 import { INFLECTION_STEM_CHARS, pluralsOf } from '../scoring/plurals';
 import {
   type BrandName,
@@ -21,20 +21,23 @@ class NameIndex {
     return this.names.get(key) ?? [];
   }
 
-  within(text: string): BrandName[] {
+  piecesOf(text: string): string[] {
     return [...this.lengths].flatMap((length) =>
       Array.from(
         { length: Math.max(0, text.length - length + 1) },
-        (_, start) => this.at(text.slice(start, start + length)),
-      ).flat(),
+        (_, start) => text.slice(start, start + length),
+      ),
     );
   }
 }
 
-const inflectionsOf = (word: string): string[] =>
-  word.length < INFLECTION_STEM_CHARS
-    ? pluralsOf(word)
-    : [...pluralsOf(word), `${word.slice(0, INFLECTION_STEM_CHARS)}-`];
+function inflectionsOf(word: string): string[] {
+  const stem = word.slice(0, INFLECTION_STEM_CHARS);
+  const inflects =
+    stem.length === INFLECTION_STEM_CHARS &&
+    Array.from(stem).every(hasInflectedStemScript);
+  return inflects ? [...pluralsOf(word), `${stem}-`] : pluralsOf(word);
+}
 
 const joinedRuns = (words: readonly string[]): string[] =>
   words.flatMap((_, start) => {
@@ -70,11 +73,17 @@ export function rivalNameFinder(
     if (spelled.length >= JOINED_NAME_MIN_CHARS) joined.add(spelled, name);
   }
 
-  const candidatesOf = (words: readonly string[]): BrandName[] => [
-    ...words.flatMap(inflectionsOf).flatMap((form) => inflected.at(form)),
-    ...words.filter(isUnsegmented).flatMap((word) => unsegmented.within(word)),
-    ...joinedRuns(words).flatMap((run) => joined.at(run)),
-  ];
-  return (words) =>
-    candidatesOf(words).some((name) => containsName(words, name));
+  return (words) => {
+    const holdsOneOf = (index: NameIndex, keys: readonly string[]): boolean =>
+      keys.some((key) =>
+        index.at(key).some((name) => containsName(words, name)),
+      );
+    return (
+      holdsOneOf(inflected, words.flatMap(inflectionsOf)) ||
+      words
+        .filter(isUnsegmented)
+        .some((word) => holdsOneOf(unsegmented, unsegmented.piecesOf(word))) ||
+      holdsOneOf(joined, joinedRuns(words))
+    );
+  };
 }

@@ -49,6 +49,7 @@ describe('rivalNameFinder', () => {
     ['nothing in an empty keyword', 'halyk', ''],
   ])('finds no %s', (_case, name, keyword) => {
     expect(rivalNameFinder([wordsOf(name)])(wordsOf(keyword))).toBe(false);
+    expect(containsName(wordsOf(keyword), wordsOf(name))).toBe(false);
   });
 
   it('finds nothing without a name', () => {
@@ -157,5 +158,28 @@ describe('the work of rivalNameFinder', () => {
     }
 
     expect(compared.mock.calls.length).toBeLessThan(20_000);
+  });
+
+  it('compares few pairs of latin names that begin with the same letters', () => {
+    const wordOf = (index: number) => `fitness${wordAt(index, syllables)}`;
+    const finds = rivalNameFinder(
+      Array.from({ length: 2_000 }, (_, index) => [wordOf(index)]),
+    );
+    compared.mockClear();
+
+    for (let index = 0; index < 10_000; index += 1) finds([wordOf(index)]);
+
+    expect(compared.mock.calls.length).toBeLessThan(20_000);
+  });
+
+  it('stops at the first name a keyword holds', () => {
+    const finds = rivalNameFinder(
+      Array.from({ length: 2_000 }, (_, index) => ['楽天', `店${index}`]),
+    );
+    compared.mockClear();
+
+    expect(finds(['楽天市場', '店0'])).toBe(true);
+
+    expect(compared).toHaveBeenCalledTimes(1);
   });
 });
