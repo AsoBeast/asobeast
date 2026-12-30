@@ -79,6 +79,9 @@ const cellTexts = (page: Page) =>
 const pagesSection = (page: Page) =>
   page.locator("section:has(#product-pages)");
 
+const noteOf = (page: Page, words: string) =>
+  pagesSection(page).locator("p").filter({ hasText: words });
+
 test("lists each product page in the order the API answers", async ({
   page,
   context,
@@ -89,6 +92,7 @@ test("lists each product page in the order the API answers", async ({
   await withPages(page, () => DEFAULT_PAGES);
   await page.goto("/apps/app-1");
 
+  const section = pagesSection(page);
   await expect(page.locator("#product-pages")).toBeVisible();
   expect(await cellTexts(page)).toEqual([
     ["Default Page", "500", "40", "8.0%", "100%"],
@@ -96,18 +100,18 @@ test("lists each product page in the order the API answers", async ({
     ["Onboarding tour", "500", "40", "12.0%", "150%"],
   ]);
   await expect(
-    pagesSection(page).getByText(
-      "Conversion per page is Get taps over product page views",
-    ),
+    noteOf(page, "Conversion per page is Get taps over product page views"),
   ).toBeVisible();
+  await expect(noteOf(page, "last 28 complete days")).toBeVisible();
   await expect(
-    pagesSection(page).getByText("last 28 complete days"),
-  ).toBeVisible();
-  await expect(
-    pagesSection(page).getByText(
+    noteOf(
+      page,
       "Apple names a page for only part of the traffic, so the pages do not add up to the figures in this card",
     ),
   ).toBeVisible();
+  await expect(section.locator("table caption")).toHaveText(
+    "Product pages with their product page views, Get taps, conversion and conversion against the default page in all markets.",
+  );
 });
 
 test("shows a dash with a reason when Apple reports no conversion", async ({
@@ -145,10 +149,8 @@ test("says the default page has no conversion when no page has a ratio", async (
 
   const section = pagesSection(page);
   await expect(section).toBeVisible();
-  await expect(section.getByText("which shows 100%")).toHaveCount(0);
-  await expect(
-    section.getByText("has no conversion to compare with"),
-  ).toBeVisible();
+  await expect(noteOf(page, "which shows 100%")).toHaveCount(0);
+  await expect(noteOf(page, "has no conversion to compare with")).toBeVisible();
   const defaultRow = section.locator("tbody tr").filter({
     has: page.getByRole("cell", { name: "Default Page", exact: true }),
   });
@@ -203,17 +205,62 @@ test("the table follows the market switch", async ({ page, context }) => {
   await page.goto("/apps/app-1");
 
   await expect(pagesSection(page).locator("tbody tr")).toHaveCount(3);
-  await expect(pagesSection(page).getByText("in all markets")).toBeVisible();
+  await expect(noteOf(page, "in all markets")).toBeVisible();
 
   await page.getByRole("combobox", { name: "Market" }).click();
   await page.getByRole("option", { name: "PL · Poland" }).click();
 
-  await expect(pagesSection(page).getByText("in PL")).toBeVisible();
+  await expect(noteOf(page, "in PL")).toBeVisible();
+  await expect(pagesSection(page).locator("table caption")).toHaveText(
+    / in PL\.$/,
+  );
   const table = pagesSection(page).locator("tbody");
   await expect(table.locator("tr")).toHaveCount(1);
   await expect(table.locator("tr").first()).toContainText("Default Page");
   await expect(table.locator("tr").first()).toContainText("180");
   await expect(table.locator("tr").first()).toContainText("2.0%");
+});
+
+test("the caption and the note stay inside the card at a phone width", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => DEFAULT_PAGES);
+  await page.goto("/apps/app-1");
+
+  await expect(pagesSection(page).locator("tbody tr")).toHaveCount(3);
+  const card = page.locator("#store-funnel");
+  const right = await card.evaluate(
+    (node) => node.getBoundingClientRect().right,
+  );
+
+  const edges = await pagesSection(page).evaluate((section) => {
+    const range = document.createRange();
+    return ["in all markets", "Apple names a page"].map((words) => {
+      const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+      const found: DOMRect[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.includes(words)) continue;
+        if (node.parentElement?.closest(".sr-only")) continue;
+        range.selectNodeContents(node);
+        found.push(...range.getClientRects());
+      }
+      return Array.from(found, (rect) => rect.right);
+    });
+  });
+  for (const line of edges) {
+    expect(line.length).toBeGreaterThan(0);
+    for (const edge of line) {
+      expect(edge).toBeLessThanOrEqual(right);
+    }
+  }
+  await expect(pagesSection(page).locator("table caption")).toHaveText(
+    / in all markets\.$/,
+  );
 });
 
 test("shows no product pages table on google play", async ({ page }) => {

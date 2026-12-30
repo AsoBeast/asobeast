@@ -27,6 +27,14 @@ const RATIO_NOTE = [
   "not add up to the figures in this card.",
 ].join(" ");
 
+const CAPTION =
+  "Product pages with their product page views, Get taps, conversion and" +
+  " conversion against the default page";
+
+const DAYS =
+  "Conversion per page is Get taps over product page views, not over impressions." +
+  " The figures cover the last 28 complete days";
+
 const NO_RATIO_NOTE = [
   "The default product page has no conversion to compare with in these days,",
   "so vs default shows a dash. Apple names a page for only part of the",
@@ -50,6 +58,8 @@ export function FunnelPagesTable({
     columns,
     getRowId: (row) => row.title,
   });
+  const scope =
+    country === null ? " in all markets" : ` in ${country.toUpperCase()}`;
   if (rows.length === 0) return null;
   return (
     <section className={BLOCK}>
@@ -61,13 +71,7 @@ export function FunnelPagesTable({
         scrollLabel="Product pages table"
         scrollFocus="overflow"
       >
-        <TableCaption>
-          {`Conversion per page is Get taps over product page views, not over impressions. The figures cover the last 28 complete days${
-            country === null
-              ? " in all markets"
-              : ` in ${country.toUpperCase()}`
-          }.`}
-        </TableCaption>
+        <TableCaption className="sr-only">{`${CAPTION}${scope}.`}</TableCaption>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
@@ -98,6 +102,7 @@ export function FunnelPagesTable({
           ))}
         </TableBody>
       </Table>
+      <p className={NOTE}>{`${DAYS}${scope}.`}</p>
       <p className={NOTE}>
         {hasReportedRatio(rows) ? RATIO_NOTE : NO_RATIO_NOTE}
       </p>
