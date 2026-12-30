@@ -12,6 +12,7 @@ import { RateLimitGuard } from './rate-limit.guard';
 import { RequestRateLimiter } from './request-rate.limiter';
 
 const USER = {
+  id: 'user_ada',
   workspaceId: 'ws_acme',
   workspace: { plan: 'indie', trialEndsAt: null, planExpiresAt: null },
 } as unknown as AccountUser;
@@ -97,13 +98,14 @@ describe('RateLimitGuard', () => {
     ).resolves.toBe(true);
   });
 
-  it('leaves the day out for a session on a marked route', async () => {
+  it('counts a session on a marked route per person and leaves the day out', async () => {
     await guard.canActivate(
       contextFor(new FakeResponse(), Routes.prototype.billing),
     );
 
     const scope = {
       workspaceId: 'ws_acme',
+      personId: 'user_ada',
       plan: 'indie',
       limits: { ...PLAN_LIMITS.indie, apiRequestsPerDay: null },
     };
@@ -114,16 +116,24 @@ describe('RateLimitGuard', () => {
   it.each([
     ['a token on a marked route', Routes.prototype.billing, 'token'],
     ['a session on any other route', Routes.prototype.plain, 'session'],
-  ] as const)('keeps the day for %s', async (_case, handler, credential) => {
-    await guard.canActivate(
-      contextFor(new FakeResponse(), handler, credential),
-    );
+  ] as const)(
+    'counts %s for the workspace',
+    async (_case, handler, credential) => {
+      await guard.canActivate(
+        contextFor(new FakeResponse(), handler, credential),
+      );
 
-    expect(consume).toHaveBeenCalledWith(
-      expect.objectContaining({ limits: PLAN_LIMITS.indie }),
-      'write',
-    );
-  });
+      const scope = {
+        workspaceId: 'ws_acme',
+        plan: 'indie',
+        limits: PLAN_LIMITS.indie,
+      };
+      expect(consume.mock.calls).toStrictEqual([[scope, 'write']]);
+      expect(acquire.mock.calls).toStrictEqual([
+        [scope, expect.any(AbortSignal)],
+      ]);
+    },
+  );
 
   it('releases the parallel slot once the response settles', async () => {
     const release = jest.fn().mockResolvedValue(undefined);
@@ -161,11 +171,14 @@ describe('RateLimitGuard', () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
-  it('records the refusal for abuse review', async () => {
+  it.each([
+    ['the workspace', Routes.prototype.plain],
+    ['a person', Routes.prototype.billing],
+  ])('records the refusal of %s for abuse review', async (_case, handler) => {
     consume.mockRejectedValue(REFUSAL);
 
     await expect(
-      guard.canActivate(contextFor(new FakeResponse())),
+      guard.canActivate(contextFor(new FakeResponse(), handler)),
     ).rejects.toBe(REFUSAL);
     expect(recordRefusal).toHaveBeenCalledWith({
       workspaceId: 'ws_acme',

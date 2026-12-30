@@ -82,6 +82,7 @@ interface RedisKeyspace {
   del(...keys: string[]): Promise<number>;
   set(key: string, value: string, mode: 'KEEPTTL'): Promise<unknown>;
   get(key: string): Promise<string | null>;
+  zadd(key: string, score: number, member: string): Promise<unknown>;
 }
 
 async function keyspace(app: INestApplication): Promise<RedisKeyspace> {
@@ -112,15 +113,17 @@ export function spendCredentialBudget(
 export function spendReadBudget(
   app: INestApplication,
   used: number,
+  holder = '*',
 ): Promise<number> {
-  return setCounters(app, 'asobeast:rate:*:read:minute:*', used);
+  return setCounters(app, `asobeast:rate:${holder}:read:minute:*`, used);
 }
 
 export function spendWriteBudget(
   app: INestApplication,
   used: number,
+  holder = '*',
 ): Promise<number> {
-  return setCounters(app, 'asobeast:rate:*:write:minute:*', used);
+  return setCounters(app, `asobeast:rate:${holder}:write:minute:*`, used);
 }
 
 export function spendDayBudget(
@@ -128,6 +131,21 @@ export function spendDayBudget(
   used: number,
 ): Promise<number> {
   return setCounters(app, 'asobeast:rate:*:all:day:*', used);
+}
+
+export async function holdPlaces(
+  app: INestApplication,
+  places: number,
+  holder: string,
+): Promise<void> {
+  const client = await keyspace(app);
+  for (let place = 0; place < places; place += 1) {
+    await client.zadd(
+      `asobeast:concurrency:${holder}`,
+      Date.now(),
+      `held-${place}`,
+    );
+  }
 }
 
 async function clearKeys(
