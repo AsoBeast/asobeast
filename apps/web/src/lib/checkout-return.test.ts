@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkoutReturned,
-  pageReturnedFromCheckout,
+  billingReturnOf,
   checkoutSessionId,
+  pageReturnedFromBilling,
+  returnedFromBilling,
   searchOf,
   trialStartedToast,
-  urlWithoutCheckout,
+  urlWithoutReturn,
 } from "./checkout-return";
 import type { AccountPlan } from "@asobeast/shared";
 import { formatMomentDate } from "./format";
@@ -23,38 +24,49 @@ describe("searchOf", () => {
   });
 });
 
-describe("checkoutReturned", () => {
-  it("recognises the return Stripe sends the customer back with", () => {
-    expect(checkoutReturned("?checkout=complete")).toBe(true);
+describe("billingReturnOf", () => {
+  it("tells a finished checkout from the billing portal", () => {
+    expect(billingReturnOf("?checkout=complete")).toBe("complete");
+    expect(billingReturnOf("?tab=plan&checkout=portal")).toBe("portal");
   });
 
-  it("ignores a page nobody reached from checkout", () => {
-    expect(checkoutReturned("")).toBe(false);
-    expect(checkoutReturned("?tab=plan")).toBe(false);
+  it("ignores a page nobody reached from stripe", () => {
+    expect(billingReturnOf("")).toBeNull();
+    expect(billingReturnOf("?tab=plan")).toBeNull();
   });
 
-  it("ignores a checkout the customer abandoned", () => {
-    expect(checkoutReturned("?checkout=cancelled")).toBe(false);
+  it("ignores a checkout the customer abandoned and an unknown marker", () => {
+    expect(billingReturnOf("?checkout=cancelled")).toBeNull();
+    expect(billingReturnOf("?checkout=toString")).toBeNull();
   });
 });
 
-describe("pageReturnedFromCheckout", () => {
-  it("recognises the return in the search params a page receives", () => {
-    expect(pageReturnedFromCheckout({ checkout: "complete" })).toBe(true);
+describe("returnedFromBilling", () => {
+  it("recognises both returns and nothing else", () => {
+    expect(returnedFromBilling("?checkout=complete")).toBe(true);
+    expect(returnedFromBilling("?checkout=portal")).toBe(true);
+    expect(returnedFromBilling("?checkout=cancelled")).toBe(false);
+  });
+});
+
+describe("pageReturnedFromBilling", () => {
+  it("recognises both returns in the search params a page receives", () => {
+    expect(pageReturnedFromBilling({ checkout: "complete" })).toBe(true);
+    expect(pageReturnedFromBilling({ checkout: "portal" })).toBe(true);
   });
 
   it("reads a repeated marker the way the browser does, by its first value", () => {
     expect(
-      pageReturnedFromCheckout({ checkout: ["complete", "cancelled"] }),
+      pageReturnedFromBilling({ checkout: ["complete", "cancelled"] }),
     ).toBe(true);
     expect(
-      pageReturnedFromCheckout({ checkout: ["cancelled", "complete"] }),
+      pageReturnedFromBilling({ checkout: ["cancelled", "complete"] }),
     ).toBe(false);
   });
 
   it("ignores a page opened without the marker or with another value", () => {
-    expect(pageReturnedFromCheckout({})).toBe(false);
-    expect(pageReturnedFromCheckout({ checkout: "cancelled" })).toBe(false);
+    expect(pageReturnedFromBilling({})).toBe(false);
+    expect(pageReturnedFromBilling({ checkout: "cancelled" })).toBe(false);
   });
 });
 
@@ -74,32 +86,34 @@ describe("checkoutSessionId", () => {
   });
 });
 
-describe("urlWithoutCheckout", () => {
-  it("strips both checkout parameters and keeps the rest", () => {
-    expect(
-      urlWithoutCheckout(
-        "/settings",
-        "?tab=plan&checkout=complete&session_id=cs_test_1",
-      ),
-    ).toBe("/settings?tab=plan");
-  });
+describe("urlWithoutReturn", () => {
+  const settings = (search: string, hash = "") =>
+    urlWithoutReturn({ pathname: "/settings", search, hash });
 
-  it("drops the marker so a reload does not reconcile again", () => {
-    expect(urlWithoutCheckout("/settings", "?checkout=complete")).toBe(
-      "/settings",
+  it("strips both checkout parameters and keeps the rest", () => {
+    expect(settings("?tab=plan&checkout=complete&session_id=cs_test_1")).toBe(
+      "/settings?tab=plan",
     );
   });
 
+  it("drops the marker so a reload does not reconcile again", () => {
+    expect(settings("?checkout=complete")).toBe("/settings");
+    expect(settings("?checkout=portal")).toBe("/settings");
+  });
+
   it("keeps every other parameter the page was opened with", () => {
-    expect(urlWithoutCheckout("/settings", "?checkout=complete&tab=plan")).toBe(
-      "/settings?tab=plan",
+    expect(settings("?checkout=complete&tab=plan")).toBe("/settings?tab=plan");
+  });
+
+  it("keeps the section the address names", () => {
+    expect(settings("?checkout=portal", "#plan")).toBe("/settings#plan");
+    expect(settings("?tab=plan&checkout=portal", "#plan")).toBe(
+      "/settings?tab=plan#plan",
     );
   });
 
   it("leaves a url that never carried the marker alone", () => {
-    expect(urlWithoutCheckout("/settings", "?tab=plan")).toBe(
-      "/settings?tab=plan",
-    );
+    expect(settings("?tab=plan")).toBe("/settings?tab=plan");
   });
 });
 

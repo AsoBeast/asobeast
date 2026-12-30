@@ -1,10 +1,18 @@
 import {
   CHECKOUT_RETURN_COMPLETE,
   CHECKOUT_RETURN_PARAM,
+  CHECKOUT_RETURN_PORTAL,
   CHECKOUT_SESSION_PARAM,
   type AccountPlan,
 } from "@asobeast/shared";
 import { formatMomentDate } from "./format";
+
+const BILLING_RETURNS = [
+  CHECKOUT_RETURN_COMPLETE,
+  CHECKOUT_RETURN_PORTAL,
+] as const;
+
+export type BillingReturn = (typeof BILLING_RETURNS)[number];
 
 export function searchOf(requested: string | null): string {
   if (requested === null) return "";
@@ -12,30 +20,39 @@ export function searchOf(requested: string | null): string {
   return start === -1 ? "" : requested.slice(start);
 }
 
-export function checkoutReturned(search: string): boolean {
-  return (
-    new URLSearchParams(search).get(CHECKOUT_RETURN_PARAM) ===
-    CHECKOUT_RETURN_COMPLETE
-  );
+function returnNamed(marker: string | null | undefined): BillingReturn | null {
+  return BILLING_RETURNS.find((name) => name === marker) ?? null;
 }
 
-export function pageReturnedFromCheckout(
+export function billingReturnOf(search: string): BillingReturn | null {
+  return returnNamed(new URLSearchParams(search).get(CHECKOUT_RETURN_PARAM));
+}
+
+export function returnedFromBilling(search: string): boolean {
+  return billingReturnOf(search) !== null;
+}
+
+export function pageReturnedFromBilling(
   searchParams: Record<string, string | string[] | undefined>,
 ): boolean {
-  const value = searchParams[CHECKOUT_RETURN_PARAM];
-  return (Array.isArray(value) ? value[0] : value) === CHECKOUT_RETURN_COMPLETE;
+  const marker = searchParams[CHECKOUT_RETURN_PARAM];
+  return returnNamed(Array.isArray(marker) ? marker[0] : marker) !== null;
 }
 
 export function checkoutSessionId(search: string): string | undefined {
   return new URLSearchParams(search).get(CHECKOUT_SESSION_PARAM) || undefined;
 }
 
-export function urlWithoutCheckout(pathname: string, search: string): string {
+export function urlWithoutReturn({
+  pathname,
+  search,
+  hash,
+}: Pick<Location, "pathname" | "search" | "hash">): string {
   const params = new URLSearchParams(search);
   params.delete(CHECKOUT_RETURN_PARAM);
   params.delete(CHECKOUT_SESSION_PARAM);
   const rest = params.toString();
-  return rest ? `${pathname}?${rest}` : pathname;
+  return `${pathname}${rest ? `?${rest}` : ""}${hash}`;
 }
 
 export function trialStartedToast(
