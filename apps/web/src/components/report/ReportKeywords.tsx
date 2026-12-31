@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQueries } from "@tanstack/react-query";
 import type { KeywordMover, RankDistribution } from "@asobeast/shared";
 import { bandSegments } from "@/components/charts/rank-bands";
 import { VisibilityPlot } from "@/components/charts/VisibilityPlot";
@@ -97,9 +97,10 @@ export function ReportKeywords({
   country: string;
   reads: ReportReads;
 }) {
-  const { data: keywords } = useSuspenseQuery(reads.keywords);
-  const { data: summary } = useSuspenseQuery(reads.summary);
-  const { data: visibility } = useSuspenseQuery(reads.visibility);
+  const [{ data: keywords }, { data: summary }, { data: visibility }] =
+    useSuspenseQueries({
+      queries: [reads.keywords, reads.summary, reads.visibility],
+    });
   const hidden = fieldKeywords(keywords);
   const popular = popularKeywords(withoutPrivate(keywords, hidden));
 

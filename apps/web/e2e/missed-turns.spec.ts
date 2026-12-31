@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 import type { Page } from "@playwright/test";
 import { MISSED_TURNS_COOKIE } from "./fixtures.mts";
 import { BUSY_LINE } from "./busy-answer.mts";
@@ -8,6 +9,7 @@ import { expect, test } from "./session.mts";
 const APP = "/apps/app-1";
 const MISSED_TURNS = 3;
 const ALL_TURNS_MS = 20_000;
+const LONG_FIRST_LIST_MS = 13_000;
 
 const failures = (page: Page) =>
   page.getByRole("main").getByText(/could not be loaded|Could not load/);
@@ -57,6 +59,25 @@ test("the full report fills in by itself and can then be printed", async ({
   await expect(
     region(page, "Summary").getByRole("img", { name: /^ASO score 74/ }),
   ).toBeVisible();
+});
+
+test("a report section waits for its last list as long as for its first", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [MISSED_TURNS_COOKIE]: `${randomUUID()}:1`,
+  });
+  await page.route("**/api/backend/apps/app-1/keywords?*", async (route) => {
+    await setTimeout(LONG_FIRST_LIST_MS);
+    await route.fallback();
+  });
+  await page.goto(`${APP}/report`);
+
+  await expect(
+    region(page, "Keywords").getByText("Where your keywords rank"),
+  ).toBeVisible({ timeout: ALL_TURNS_MS });
+  await expect(failures(page)).toHaveCount(0);
 });
 
 test("the competitors page fills in by itself", async ({ page }) => {

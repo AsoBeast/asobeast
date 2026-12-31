@@ -20,7 +20,7 @@ export function refusedWithWait(error: unknown): boolean {
   );
 }
 
-function missedItsTurn(error: unknown): boolean {
+export function missedItsTurn(error: unknown): boolean {
   return refusedWithWait(error) && answerOf(error)?.notStarted === true;
 }
 

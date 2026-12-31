@@ -1,3 +1,5 @@
+import { dehydrate, hydrate, QueryObserver } from "@tanstack/react-query";
+import type { ApiErrorEnvelope } from "@asobeast/shared";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import { getQueryClient } from "./get-query-client";
@@ -26,7 +28,55 @@ async function refuseMutation(statusCode: number) {
   return client.getQueryState(authMeKey)?.isInvalidated;
 }
 
+async function streamRefusedList(
+  refusal: Pick<ApiErrorEnvelope, "notStarted">,
+  { shown }: { shown: boolean },
+) {
+  const queryKey = ["keywords", refusal];
+  const server = getQueryClient();
+  void server.prefetchQuery({
+    queryKey,
+    queryFn: () =>
+      Promise.reject(
+        new ApiError({
+          statusCode: 503,
+          error: "Service Unavailable",
+          message: "The server is busy with other requests.",
+          path: "/apps/app-1/keywords",
+          timestamp: "2026-12-31T10:00:00.000Z",
+          retryAfterSeconds: 5,
+          ...refusal,
+        }),
+      ),
+  });
+  const browser = getQueryClient();
+  hydrate(browser, dehydrate(server));
+  if (shown) {
+    new QueryObserver(browser, { queryKey, queryFn: () => [] });
+  }
+  await new Promise((resolve) => setTimeout(resolve));
+  return browser.getQueryState(queryKey)?.status;
+}
+
 describe("getQueryClient", () => {
+  it("forgets a streamed read that missed its turn before anything showed it", async () => {
+    await expect(
+      streamRefusedList({ notStarted: true }, { shown: false }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("keeps the failure of a read that something shows", async () => {
+    await expect(
+      streamRefusedList({ notStarted: true }, { shown: true }),
+    ).resolves.toBe("error");
+  });
+
+  it("keeps the failure of a streamed read that may have run", async () => {
+    await expect(streamRefusedList({}, { shown: false })).resolves.toBe(
+      "error",
+    );
+  });
+
   it("spends no extra request retrying while the server renders", async () => {
     let attempts = 0;
 

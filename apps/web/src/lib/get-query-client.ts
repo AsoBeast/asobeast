@@ -2,11 +2,13 @@ import {
   defaultShouldDehydrateQuery,
   isServer,
   MutationCache,
+  QueryCache,
   QueryClient,
+  type Query,
 } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { authMeKey } from "@/lib/queries";
-import { retryDelayFor, shouldRetry } from "@/lib/query-retry";
+import { missedItsTurn, retryDelayFor, shouldRetry } from "@/lib/query-retry";
 
 const FORBIDDEN = 403;
 
@@ -14,8 +16,18 @@ function refusedByAccountState(error: Error): boolean {
   return error instanceof ApiError && error.envelope.statusCode === FORBIDDEN;
 }
 
+const neverAskedFor = (query: Query<unknown, unknown>) =>
+  query.options.queryFn === undefined;
+
 function makeQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        if (neverAskedFor(query) && missedItsTurn(error)) {
+          client.getQueryCache().remove(query);
+        }
+      },
+    }),
     mutationCache: new MutationCache({
       onError: (error) => {
         if (refusedByAccountState(error)) {
