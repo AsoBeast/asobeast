@@ -1,19 +1,15 @@
 import { execSync } from 'child_process';
 import { join } from 'path';
 import { Prisma, PrismaClient, Store } from '@prisma/client';
-import { addDays, utcToday } from '../src/analytics/days';
+import { addDays, toDateKey, utcToday } from '../src/analytics/days';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
-import { latestPositions, positionKey } from '../src/keywords/keyword-gaps';
+import { latestChecks } from '../src/keywords/latest-checks';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { rowsReadFrom, statementsSent } from './helpers/rows-read';
 import { testDb } from './helpers/test-db';
 
 type Check = [daysAgo: number, position: number | null];
 type History = Record<string, Check[]>;
-
-interface NewestCheck {
-  keywordId: string;
-  position: number | null;
-}
 
 const RECENT: Check[] = [
   [0, 5],
@@ -70,7 +66,9 @@ const HISTORIES: Record<string, History> = {
 
 const KEYWORDS = [...Object.keys(HISTORIES.own), 'never checked'];
 
-describe('latestPositions (e2e)', () => {
+const checkKey = (appId: string, keywordId: string) => `${appId}:${keywordId}`;
+
+describe('latestChecks (e2e)', () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {
@@ -136,45 +134,71 @@ describe('latestPositions (e2e)', () => {
     keywordIds: string[],
   ) => {
     const rows = await prisma.$queryRaw<
-      { appId: string; keywordId: string; position: number | null }[]
+      {
+        appId: string;
+        keywordId: string;
+        date: Date;
+        position: number | null;
+      }[]
     >`
-      SELECT DISTINCT ON ("appId", "keywordId") "appId", "keywordId", "position"
+      SELECT DISTINCT ON ("appId", "keywordId")
+        "appId", "keywordId", "date", "position"
       FROM "KeywordRanking"
       WHERE "appId" IN (${Prisma.join(appIds)})
         AND "keywordId" IN (${Prisma.join(keywordIds)})
       ORDER BY "appId", "keywordId", "date" DESC`;
     return new Map(
-      rows.map((row) => [positionKey(row.appId, row.keywordId), row.position]),
+      rows.map(({ appId, keywordId, date, position }) => [
+        checkKey(appId, keywordId),
+        { day: toDateKey(date), position },
+      ]),
     );
   };
 
+  const service = () =>
+    ({
+      $queryRaw: prisma.$queryRaw.bind(prisma),
+      withTransaction: (run: (tx: PrismaClient) => unknown) => run(prisma),
+    }) as unknown as PrismaService;
+
   const readLatest = async (appIds: string[], keywordIds: string[]) => {
-    const reads: NewestCheck[][] = [];
-    const counted = prisma.$extends({
-      query: {
-        async $allOperations({ args, query }) {
-          const rows = (await query(args)) as NewestCheck[];
-          reads.push(rows);
-          return rows;
-        },
-      },
-    });
-    const latest = await latestPositions(
-      counted as unknown as PrismaService,
-      appIds,
-      keywordIds,
+    const latest = await latestChecks(service(), appIds, keywordIds);
+    return new Map(
+      [...latest].flatMap(([appId, checks]) =>
+        [...checks].map(([keywordId, check]) => [
+          checkKey(appId, keywordId),
+          check,
+        ]),
+      ),
     );
-    return { latest, reads };
+  };
+
+  const positionsOf = (
+    latest: ReadonlyMap<string, { position: number | null }>,
+  ) =>
+    Object.fromEntries(
+      [...latest].map(([key, { position }]) => [key, position]),
+    );
+
+  const checksReadFor = async (appIds: string[], keywordIds: string[]) => {
+    const statements = await statementsSent(prisma, () =>
+      latestChecks(service(), appIds, keywordIds),
+    );
+    let read = 0;
+    for (const statement of statements) {
+      read += await rowsReadFrom(prisma, statement, 'KeywordRanking');
+    }
+    return read;
   };
 
   it('answers what the whole history answers', async () => {
     await seed(HISTORIES);
     const appIds = Object.keys(HISTORIES);
 
-    const { latest } = await readLatest(appIds, KEYWORDS);
+    const latest = await readLatest(appIds, KEYWORDS);
 
     expect(latest).toEqual(await newestOfWholeHistory(appIds, KEYWORDS));
-    expect(Object.fromEntries(latest)).toEqual({
+    expect(positionsOf(latest)).toEqual({
       'own:recent': 5,
       'own:recent miss': null,
       'own:window edge': 7,
@@ -189,120 +213,51 @@ describe('latestPositions (e2e)', () => {
     });
   });
 
-  it('reads one check per app and keyword when every keyword has a recent one', async () => {
-    await seed({ own: { recent: RECENT }, rival: { recent: RECENT } });
+  const daily = (days: number, from = 0): Check[] =>
+    Array.from({ length: days }, (_, day) => [from + day, 7]);
 
-    const { latest, reads } = await readLatest(['own', 'rival'], ['recent']);
+  it('reads one check per app and keyword when every keyword was checked today', async () => {
+    const history = { recent: daily(60), 'recent miss': daily(60) };
+    const apps = ['own', 'first', 'second', 'third'];
+    await seed(Object.fromEntries(apps.map((id) => [id, history])));
 
-    expect(latest).toEqual(
-      new Map([
-        ['own:recent', 5],
-        ['rival:recent', 5],
-      ]),
+    expect(await checksReadFor(apps, Object.keys(history))).toBe(
+      apps.length * Object.keys(history).length,
     );
-    expect(reads).toEqual([
-      [{ keywordId: 'recent', position: 5 }],
-      [{ keywordId: 'recent', position: 5 }],
-    ]);
-  });
-
-  it('looks back only for the keywords an app has no recent check of', async () => {
-    await seed({
-      own: { recent: RECENT, 'just outside': HISTORIES.own['just outside'] },
-      rival: { recent: RECENT, 'just outside': [[0, 2]] },
-    });
-
-    const { latest, reads } = await readLatest(
-      ['own', 'rival'],
-      ['recent', 'just outside'],
-    );
-
-    expect(Object.fromEntries(latest)).toEqual({
-      'own:recent': 5,
-      'own:just outside': 8,
-      'rival:recent': 5,
-      'rival:just outside': 2,
-    });
-    expect(reads).toEqual([
-      [{ keywordId: 'recent', position: 5 }],
-      [{ keywordId: 'just outside', position: 8 }],
-      [
-        { keywordId: 'just outside', position: 2 },
-        { keywordId: 'recent', position: 5 },
-      ],
-    ]);
-  });
-
-  it('looks back once for every app with a gap', async () => {
-    await seed({
-      own: { 'just outside': HISTORIES.own['just outside'] },
-      rival: HISTORIES.dormant,
-    });
-
-    const { reads } = await readLatest(
-      ['own', 'rival'],
-      ['recent', 'just outside', 'old miss'],
-    );
-
-    expect(reads).toEqual([
-      [],
-      [{ keywordId: 'just outside', position: 8 }],
-      [],
-      [
-        { keywordId: 'old miss', position: null },
-        { keywordId: 'recent', position: 21 },
-      ],
-    ]);
   });
 
   it('never reads the history of a checked keyword because another app is new', async () => {
-    const daily = (from: number): Check[] =>
-      Array.from({ length: 60 }, (_, day) => [from + day, 7]);
+    const unchecked = 'old miss';
     await seed({
       own: {
-        recent: daily(0),
-        'recent miss': daily(0),
-        'old miss': daily(20),
+        recent: daily(60),
+        'recent miss': daily(60),
+        [unchecked]: daily(5, 20),
       },
       newcomer: {},
     });
 
-    const { latest, reads } = await readLatest(
+    const read = await checksReadFor(
       ['own', 'newcomer'],
-      ['recent', 'recent miss', 'old miss'],
+      ['recent', 'recent miss', unchecked],
     );
 
-    expect(reads).toEqual([
-      [
-        { keywordId: 'recent', position: 7 },
-        { keywordId: 'recent miss', position: 7 },
-      ],
-      [{ keywordId: 'old miss', position: 7 }],
-      [],
-      [],
-    ]);
-    expect(Object.fromEntries(latest)).toEqual({
-      'own:recent': 7,
-      'own:recent miss': 7,
-      'own:old miss': 7,
-    });
+    expect(read).toBeLessThanOrEqual(2 * 3 + 5);
   });
 
   it('answers only the apps and the keywords asked for', async () => {
     await seed(HISTORIES);
 
-    const { latest } = await readLatest(['rival'], ['just outside']);
+    const latest = await readLatest(['rival'], ['just outside']);
 
-    expect(Object.fromEntries(latest)).toEqual({ 'rival:just outside': 10 });
+    expect(positionsOf(latest)).toEqual({ 'rival:just outside': 10 });
   });
 
   it('reads nothing without a keyword or without an app', async () => {
     await seed(HISTORIES);
 
-    expect(await readLatest(['own'], [])).toEqual({
-      latest: new Map(),
-      reads: [],
-    });
-    expect((await readLatest([], ['recent'])).latest).toEqual(new Map());
+    expect(await checksReadFor(['own'], [])).toBe(0);
+    expect(await readLatest(['own'], [])).toEqual(new Map());
+    expect(await readLatest([], ['recent'])).toEqual(new Map());
   });
 });

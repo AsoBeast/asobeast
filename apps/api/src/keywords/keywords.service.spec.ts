@@ -7,6 +7,8 @@ import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { sentSql } from '../prisma/sent-sql.fixture';
+import { utcToday } from '../analytics/days';
+import { dayRowsOf, readsDays } from '../rankings/day-checks.fixture';
 import { FirstPositionChecks } from './first-position-checks';
 import { KeywordTracker } from './keyword-tracker';
 import * as listingFactsModule from './listing-facts';
@@ -561,39 +563,50 @@ describe('KeywordsService.compare', () => {
   const newestRows =
     (positions: StoredPosition[]) =>
     (...sent: unknown[]): Promise<object[]> => {
-      const { sql, values } = sentSql(sent);
+      const { sql } = sentSql(sent);
       if (sql.includes('"KeywordMetric"')) return Promise.resolve(METRICS);
-      if (sql.includes('"date" <')) return Promise.resolve([]);
+      if (!readsDays(sent)) return Promise.resolve([]);
+      const today = utcToday();
       return Promise.resolve(
-        positions.filter(({ appId }) => appId === values[0]),
+        dayRowsOf(
+          positions.map((stored) => ({ ...stored, date: today })),
+          sent,
+        ),
       );
     };
 
-  const buildPrisma = (positions = POSITIONS) => ({
-    app: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'app1' }),
-      findMany: jest.fn().mockResolvedValue([{ id: 'rival', name: 'Rival' }]),
-    },
-    trackedKeyword: {
-      findMany: jest.fn().mockResolvedValue([
-        {
-          keywordId: 'kwGap',
-          keyword: {
-            text: 'habit tracker',
-            country: 'us',
+  const buildPrisma = (positions = POSITIONS) => {
+    const client = {
+      $queryRaw: jest.fn(newestRows(positions)),
+      $executeRaw: jest.fn().mockResolvedValue(0),
+    };
+    return {
+      app: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'app1' }),
+        findMany: jest.fn().mockResolvedValue([{ id: 'rival', name: 'Rival' }]),
+      },
+      trackedKeyword: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            keywordId: 'kwGap',
+            keyword: {
+              text: 'habit tracker',
+              country: 'us',
+            },
           },
-        },
-        {
-          keywordId: 'kwLead',
-          keyword: {
-            text: 'daily planner',
-            country: 'de',
+          {
+            keywordId: 'kwLead',
+            keyword: {
+              text: 'daily planner',
+              country: 'de',
+            },
           },
-        },
-      ]),
-    },
-    $queryRaw: jest.fn(newestRows(positions)),
-  });
+        ]),
+      },
+      ...client,
+      withTransaction: (run: (tx: typeof client) => unknown) => run(client),
+    };
+  };
 
   it('flags a gap when a competitor leads the top 10 and lists competitors', async () => {
     const service = buildService(buildPrisma());
@@ -672,6 +685,19 @@ describe('KeywordsService.compare', () => {
       .filter((sql) => sql.includes('"KeywordMetric"'));
     expect(scoreRead).toContain('traffic, difficulty');
     expect(scoreRead).not.toContain('stats');
+  });
+
+  it('names the day of the own newest check', async () => {
+    const service = buildService(
+      buildPrisma([
+        { appId: 'app1', keywordId: 'kwGap', position: null },
+        { appId: 'rival', keywordId: 'kwLead', position: 4 },
+      ]),
+    );
+
+    const { checkedOn } = await service.checkedComparison('app1');
+
+    expect(checkedOn).toEqual(new Map([['kwGap', utcDayOf(new Date())]]));
   });
 
   it("asks for the keyword's country", async () => {

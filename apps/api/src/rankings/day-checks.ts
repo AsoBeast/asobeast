@@ -45,6 +45,9 @@ interface DayRow {
   checks: CheckColumns;
 }
 
+export const newestDayFirst = (checks: readonly DayChecks[]): DayChecks[] =>
+  [...checks].sort((a, b) => b.date.getTime() - a.date.getTime());
+
 export async function dayChecks(
   prisma: PrismaService,
   { appIds, keywordIds, days }: AskedChecks,
