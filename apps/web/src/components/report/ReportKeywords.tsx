@@ -1,7 +1,11 @@
 "use client";
 
 import { useQuery, useSuspenseQueries } from "@tanstack/react-query";
-import type { KeywordMover, RankDistribution } from "@asobeast/shared";
+import {
+  utcDayOf,
+  type KeywordMover,
+  type RankDistribution,
+} from "@asobeast/shared";
 import { bandSegments } from "@/components/charts/rank-bands";
 import { VisibilityPlot } from "@/components/charts/VisibilityPlot";
 import {
@@ -97,10 +101,14 @@ export function ReportKeywords({
   country: string;
   reads: ReportReads;
 }) {
-  const [{ data: keywords }, { data: summary }, { data: visibility }] =
-    useSuspenseQueries({
-      queries: [reads.keywords, reads.summary, reads.visibility],
-    });
+  const [
+    { data: keywords, dataUpdatedAt },
+    { data: summary },
+    { data: visibility },
+  ] = useSuspenseQueries({
+    queries: [reads.keywords, reads.summary, reads.visibility],
+  });
+  const today = utcDayOf(dataUpdatedAt);
   const hidden = fieldKeywords(keywords);
   const popular = popularKeywords(withoutPrivate(keywords, hidden));
 
@@ -135,7 +143,11 @@ export function ReportKeywords({
         </>
       )}
       {popular.total === 0 ? null : (
-        <KeywordTable title="Most popular keywords" list={popular} />
+        <KeywordTable
+          title="Most popular keywords"
+          list={popular}
+          today={today}
+        />
       )}
       {hidden.total === 0 ? null : (
         <ReportNote>{leftOutLine(hidden.total)}</ReportNote>

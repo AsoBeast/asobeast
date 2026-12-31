@@ -1,10 +1,11 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import type {
-  CompetitorAnalysis,
-  CompetitorGapKeyword,
-  TrackedKeywordItem,
+import {
+  utcDayOf,
+  type CompetitorAnalysis,
+  type CompetitorGapKeyword,
+  type TrackedKeywordItem,
 } from "@asobeast/shared";
 import {
   Table,
@@ -19,7 +20,7 @@ import { GradedNumber } from "@/components/ui/graded";
 import { formatCountry } from "@/lib/format";
 import { gapRows } from "@/lib/gap-lists";
 import { grade } from "@/lib/grade";
-import { lostPosition } from "@/lib/keyword-checks";
+import { lostPosition, staleCheckDay } from "@/lib/keyword-checks";
 import { gapSentence } from "./gap-sentence";
 import { KEYWORD_CELL, KeywordTable } from "./KeywordTable";
 import { Missing, PositionFigure, ScoreFigure } from "./report-cells";
@@ -66,18 +67,24 @@ function CompetitorCell({
 }
 
 function YourPosition({
+  row,
   check,
-  known,
+  today,
 }: {
+  row: CompetitorGapKeyword;
   check: TrackedKeywordItem | undefined;
-  known: number | null;
+  today: string;
 }) {
   return (
     <PositionFigure
-      position={check ? check.latestPosition : known}
+      position={check ? check.latestPosition : row.yourPosition}
       depth={check?.latestDepth ?? null}
       resultCount={check?.latestResultCount}
       lost={check ? lostPosition(check) : null}
+      staleOn={staleCheckDay(
+        check ?? { active: true, latestCheckedOn: row.lastCheckedOn },
+        today,
+      )}
     />
   );
 }
@@ -87,11 +94,13 @@ function Winnable({
   country,
   keywords,
   hidden,
+  today,
 }: {
   analysis: CompetitorAnalysis;
   country: string;
   keywords: TrackedKeywordItem[];
   hidden: FieldKeywords;
+  today: string;
 }) {
   const winnable = gapRows(analysis.gaps, "winnable", country, country);
   const list = shorten(withoutPrivate(winnable, hidden), WINNABLE_KEYWORDS);
@@ -133,8 +142,9 @@ function Winnable({
               </TableCell>
               <TableCell numeric>
                 <YourPosition
+                  row={row}
                   check={checks.get(row.keywordId)}
-                  known={row.yourPosition}
+                  today={today}
                 />
               </TableCell>
               <TableCell className="whitespace-normal wrap-anywhere">
@@ -169,7 +179,7 @@ export function ReportOpportunities({
   country: string;
   reads: ReportReads;
 }) {
-  const { data: keywords } = useSuspenseQuery(reads.keywords);
+  const { data: keywords, dataUpdatedAt } = useSuspenseQuery(reads.keywords);
   const { data: analysis } = useSuspenseQuery(reads.analysis);
 
   if (!keywords.some(({ active }) => active)) {
@@ -180,6 +190,7 @@ export function ReportOpportunities({
     );
   }
 
+  const today = utcDayOf(dataUpdatedAt);
   const hidden = fieldKeywords(keywords);
   const missing = uncoveredKeywords(keywords);
   const uncovered = uncoveredKeywords(withoutPrivate(keywords, hidden));
@@ -192,13 +203,14 @@ export function ReportOpportunities({
           </ReportNote>
         </ReportBlock>
       ) : (
-        <KeywordTable title={NOT_COVERED} list={uncovered} />
+        <KeywordTable title={NOT_COVERED} list={uncovered} today={today} />
       )}
       <Winnable
         analysis={analysis}
         country={country}
         keywords={keywords}
         hidden={hidden}
+        today={today}
       />
     </>
   );

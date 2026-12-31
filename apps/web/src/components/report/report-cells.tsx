@@ -5,6 +5,7 @@ import {
   NO_APPS_SENTENCE,
 } from "@asobeast/shared";
 import { lastRankedLine } from "@/components/keywords/PositionReadout";
+import { staleCheckLabel } from "@/components/keywords/stale-check";
 import { GradedNumber } from "@/components/ui/graded";
 import { grade, type GradeMetric } from "@/lib/grade";
 import type { LostPosition } from "@/lib/keyword-checks";
@@ -27,16 +28,20 @@ function NoApps() {
   );
 }
 
+const UNDER_FIGURE = "pr-3 text-tick text-faint-foreground";
+
 export function PositionFigure({
   position,
   depth,
   resultCount,
   lost = null,
+  staleOn = null,
 }: {
   position: number | null;
   depth: number | null;
   resultCount?: number | null;
   lost?: LostPosition | null;
+  staleOn?: string | null;
 }) {
   if (position === null && depth === null) {
     return <Missing label="Not checked yet" />;
@@ -56,14 +61,19 @@ export function PositionFigure({
         aligned
       />
     );
-  if (lost === null) return figure;
+  if (lost === null && staleOn === null) return figure;
   return (
     <span className="flex flex-col items-end leading-tight">
       {figure}
-      <span
-        title={lost.on ? lastRankedLine(lost.position, lost.on) : undefined}
-        className="pr-3 text-tick text-faint-foreground"
-      >{`was #${lost.position}`}</span>
+      {lost === null ? null : (
+        <span
+          title={lost.on ? lastRankedLine(lost.position, lost.on) : undefined}
+          className={UNDER_FIGURE}
+        >{`was #${lost.position}`}</span>
+      )}
+      {staleOn === null ? null : (
+        <span className={UNDER_FIGURE}>{staleCheckLabel(staleOn)}</span>
+      )}
     </span>
   );
 }
