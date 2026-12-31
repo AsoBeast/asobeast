@@ -22,6 +22,7 @@ import {
   collectingNow,
   FIRST_RUN_POLL_MS,
 } from "@/lib/queries";
+import { retryDelayFor, retryMissedTurn, retryOnce } from "@/lib/query-retry";
 
 export const FAST_POLLS = 40;
 export const LONG_QUEUE_POLL_MS = 60_000;
@@ -66,6 +67,8 @@ export const figureOf = <T, K extends QueryKey>(
       networkMode: "always",
       staleTime: 0,
       gcTime: 0,
+      retry: retryMissedTurn,
+      retryDelay: retryDelayFor,
     });
   },
 });
@@ -232,7 +235,8 @@ export const reportProgressOptions = (
   figures: readonly Figure[],
   runs: FollowedRuns,
 ) =>
-  queryOptions({
+  queryOptions<ReportProgress>({
     queryKey: appKeys.reportProgress(id),
     queryFn: progressReader(id, figures, runs),
+    retry: environmentManager.isServer() ? false : retryOnce,
   });

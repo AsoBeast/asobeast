@@ -601,6 +601,7 @@ describe('AllExceptionsFilter', () => {
         'The database is busy with other requests, so this one was not served. Try again in 10 seconds.',
       retryAfterSeconds: 10,
     });
+    expect(envelope).not.toHaveProperty('notStarted');
     expect(envelope.message).not.toContain('P2028');
     expect(headers['Retry-After']).toBe('10');
     expect(tracked).toHaveBeenCalledTimes(1);
@@ -621,6 +622,7 @@ describe('AllExceptionsFilter', () => {
       message:
         'The server is busy with other requests, so this one was not served. Try again in 5 seconds.',
       retryAfterSeconds: 5,
+      notStarted: true,
     });
     expect(headers['Retry-After']).toBe('5');
     expect(tracked).not.toHaveBeenCalled();

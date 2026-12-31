@@ -61,6 +61,7 @@ export interface ApiErrorEnvelope {
   rateLimit?: RateLimitDetail;
   aiAllowance?: AiAllowanceDetail;
   retryAfterSeconds?: number;
+  notStarted?: true;
   storeReply?: StoreReplyChangedDetail;
   keptReply?: KeptReplyChangedDetail;
 }

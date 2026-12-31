@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import {
   AI_ANSWER_TIMEOUT_MS,
+  KEYWORD_TURN_WAIT_MS,
   LOCALE_HEADER,
   REQUEST_BODY_LIMIT_BYTES,
   type ApiErrorEnvelope,
@@ -592,6 +593,24 @@ describe("proxyToApi", () => {
   });
 });
 
+async function timeoutOf(
+  sent: NextRequest,
+  segments: string[],
+  env?: Record<string, string>,
+): Promise<number> {
+  stubFetchUntilAborted();
+  const { proxyToApi } = await loadProxy(env);
+  const startedAt = Date.now();
+  const pending = proxyToApi(sent, segments).then((response) => ({
+    status: response.status,
+    waitedMs: Date.now() - startedAt,
+  }));
+  await vi.runAllTimersAsync();
+  const { status, waitedMs } = await pending;
+  expect(status).toBe(504);
+  return waitedMs;
+}
+
 describe("proxyToApi on a route that waits for an AI answer", () => {
   const ASSISTANT = ["apps", "app-1", "metadata", "assistant"];
 
@@ -611,24 +630,6 @@ describe("proxyToApi on a route that waits for an AI answer", () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
-
-  async function timeoutOf(
-    sent: NextRequest,
-    segments: string[],
-    env?: Record<string, string>,
-  ): Promise<number> {
-    stubFetchUntilAborted();
-    const { proxyToApi } = await loadProxy(env);
-    const startedAt = Date.now();
-    const pending = proxyToApi(sent, segments).then((response) => ({
-      status: response.status,
-      waitedMs: Date.now() - startedAt,
-    }));
-    await vi.runAllTimersAsync();
-    const { status, waitedMs } = await pending;
-    expect(status).toBe(504);
-    return waitedMs;
-  }
 
   it("delivers drafts that take 36 seconds", async () => {
     stubFetch(
@@ -676,6 +677,57 @@ describe("proxyToApi on a route that waits for an AI answer", () => {
     const read = request("/api/backend/apps/app-1/metadata/assistant");
 
     expect(await timeoutOf(read, ASSISTANT)).toBe(30_000);
+  });
+});
+
+describe("proxyToApi and the turns of large keyword lists", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const OWN_TIME_MS = 30_000;
+
+  const send = (route: string, env?: Record<string, string>) => {
+    const [method, path] = route.split(" ");
+    const sent = request(`/api/backend/${path}`, {
+      method,
+      ...(method === "GET" ? {} : { body: "{}" }),
+    });
+    return timeoutOf(sent, path.split("/"), env);
+  };
+
+  it.each([
+    "GET portfolio",
+    "GET apps/app-1/competitors/analysis",
+    "GET apps/app-1/keywords",
+    "GET apps/app-1/localizations/en-US/targets",
+    "POST apps/app-1/metadata/coverage-preview",
+    "PATCH apps/app-1/keywords/kw-1",
+  ])("gives %s its full time once its turn came", async (route) => {
+    expect(await send(route)).toBe(OWN_TIME_MS + KEYWORD_TURN_WAIT_MS);
+  });
+
+  it.each([
+    "GET apps",
+    "GET apps/app-1",
+    "GET apps/app-1/changes",
+    "GET auth/me",
+    "DELETE apps/app-1/keywords/kw-1",
+  ])("keeps the ordinary wait of %s", async (route) => {
+    expect(await send(route)).toBe(OWN_TIME_MS);
+  });
+
+  it("adds the turn to a configured limit", async () => {
+    expect(await send("GET portfolio", { API_PROXY_TIMEOUT_MS: "2000" })).toBe(
+      2_000 + KEYWORD_TURN_WAIT_MS,
+    );
   });
 });
 
