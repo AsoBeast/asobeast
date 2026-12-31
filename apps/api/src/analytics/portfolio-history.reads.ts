@@ -106,7 +106,7 @@ export const keywordsOf = (lists: readonly ChartedList[]): string[] => [
   ...new Set(lists.flatMap(({ keywordIds }) => keywordIds)),
 ];
 
-export function dayReads(lists: readonly ChartedList[]): DayRead[] {
+export function historyReads(lists: readonly ChartedList[]): DayRead[] {
   const keywords = lists.reduce((sum, list) => sum + list.keywordIds.length, 0);
   const days = [...new Set(lists.flatMap(daysOf))]
     .sort((a, b) => a - b)

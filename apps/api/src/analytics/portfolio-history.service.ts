@@ -18,7 +18,7 @@ import {
 import {
   chartedList,
   comparedRows,
-  dayReads,
+  historyReads,
   keywordsOf,
   trackedLists,
 } from './portfolio-history.reads';
@@ -52,7 +52,7 @@ export class PortfolioHistoryService {
       })),
     );
     const charts = new PortfolioCharts(lists, newest, days);
-    for (const read of dayReads(lists)) {
+    for (const read of historyReads(lists)) {
       stopOnceLeft(left);
       charts.add(
         await dayChecks(this.prisma, {
