@@ -2,7 +2,11 @@ import type {
   RankInvestigateUnexplainedDropEvidence,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import type { ActionChangeEvent, ActionContextApp } from '../action-context';
+import type {
+  ActionChangeEvent,
+  ActionContext,
+  ActionContextApp,
+} from '../action-context';
 import { scoreImpact } from '../action-impact';
 import { actionFingerprint } from '../action-fingerprint';
 import { detectRankInvestigateDrop } from './rank-investigate-drop';
@@ -13,6 +17,7 @@ import {
   UNEXPLAINED_MIN_BASELINE_POINTS,
   UNEXPLAINED_MIN_VISIBILITY_DROP,
   UNEXPLAINED_WINDOW_DAYS,
+  unexplainedFalls,
 } from './rank-investigate-unexplained-drop';
 import { RANK_ANCHOR_MAX_DAYS } from '../action-anchors';
 import {
@@ -1048,5 +1053,69 @@ describe('rank.investigate_unexplained_drop', () => {
 
     expect(detection.terms.confidence).toBe(0.3);
     expect(detection.dampenedBy).toBeUndefined();
+  });
+
+  describe('one judgement for every rule of a run', () => {
+    const fallingRun = () => {
+      const falling = app([{ country: 'us', fallen: 3 }]);
+      const reads = jest.spyOn(falling.rankingDaysByKeyword, 'get');
+      return { context: actionContext([falling]), reads };
+    };
+    const droppedIn = (context: ActionContext, now = NOW) =>
+      detectRankInvestigateUnexplainedDrop(context, now).map(
+        ({ evidence }) =>
+          (evidence as RankInvestigateUnexplainedDropEvidence).droppedKeywords
+            .length,
+      );
+
+    it('judges a market once for every rule that asks', () => {
+      const { context, reads } = fallingRun();
+      const first = detectRankInvestigateUnexplainedDrop(context, NOW);
+      const falls = unexplainedFalls(actionContext(context.apps), NOW);
+      reads.mockClear();
+
+      expect(detectRankInvestigateUnexplainedDrop(context, NOW)).toEqual(first);
+      expect(unexplainedFalls(context, NOW)).toEqual(falls);
+      expect(first).toHaveLength(1);
+      expect(falls[0].keywordIds).toHaveLength(3);
+      expect(reads).not.toHaveBeenCalled();
+    });
+
+    it('judges again for another day', () => {
+      const { context, reads } = fallingRun();
+      detectRankInvestigateUnexplainedDrop(context, NOW);
+      reads.mockClear();
+      const tomorrow = new Date(NOW.getTime() + 86_400_000);
+
+      const [detection] = detectRankInvestigateUnexplainedDrop(
+        context,
+        tomorrow,
+      );
+
+      expect(reads).toHaveBeenCalled();
+      expect(detection.evidence).toMatchObject({ since: day(-1) });
+    });
+
+    it('judges again for another context of the same app', () => {
+      const { context, reads } = fallingRun();
+      expect(droppedIn(context)).toEqual([3]);
+      reads.mockClear();
+
+      expect(droppedIn({ ...context, rankDropThreshold: 50 })).toEqual([0]);
+      expect(reads).toHaveBeenCalled();
+      expect(droppedIn(context)).toEqual([3]);
+    });
+
+    it('does not remember a judgement that failed', () => {
+      const { context, reads } = fallingRun();
+      reads.mockImplementationOnce(() => {
+        throw new Error('bad data');
+      });
+
+      expect(() => detectRankInvestigateUnexplainedDrop(context, NOW)).toThrow(
+        'bad data',
+      );
+      expect(droppedIn(context)).toEqual([3]);
+    });
   });
 });

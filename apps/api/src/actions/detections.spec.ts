@@ -203,4 +203,27 @@ describe('runDetectors per app', () => {
 
     expect(seen).toEqual([['a'], ['b']]);
   });
+
+  it('hands every rule the same context of an app', () => {
+    const seen: ActionContext[] = [];
+    const recorder = (rule: ActionRule): ActionDetector => ({
+      rule,
+      detect: (context) => {
+        seen.push(context);
+        return [];
+      },
+    });
+    mockDetectors.splice(
+      0,
+      mockDetectors.length,
+      recorder('keyword.defend'),
+      recorder('keyword.prune'),
+    );
+
+    runDetectors(twoApps(), NOW, () => undefined);
+
+    expect(seen).toHaveLength(4);
+    expect(seen[2]).toBe(seen[0]);
+    expect(seen[3]).toBe(seen[1]);
+  });
 });

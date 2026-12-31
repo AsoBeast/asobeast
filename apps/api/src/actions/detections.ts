@@ -34,19 +34,21 @@ export function runDetectors(
 ): { detections: DetectedAction[]; evaluated: EvaluatedRules } {
   const detections: DetectedAction[] = [];
   const evaluated = new Map<ActionRule, Set<string>>();
+  const appContexts = context.apps.map((app) => ({ ...context, apps: [app] }));
 
   for (const detector of ACTION_DETECTORS) {
     const appIds = new Set<string>();
-    for (const app of context.apps) {
+    for (const appContext of appContexts) {
+      const [{ id: appId }] = appContext.apps;
       try {
         detections.push(
           ...detector
-            .detect({ ...context, apps: [app] }, now)
+            .detect(appContext, now)
             .map((detection) => heldWhileUnjudged(context, detection, now)),
         );
-        appIds.add(app.id);
+        appIds.add(appId);
       } catch (error) {
-        onRuleError(detector.rule, error, app.id);
+        onRuleError(detector.rule, error, appId);
       }
     }
     evaluated.set(detector.rule, appIds);
