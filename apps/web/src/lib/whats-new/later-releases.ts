@@ -3,7 +3,7 @@ import type { Release } from "./release-notes";
 export const LATER_RELEASES: readonly Release[] = [
   {
     version: "2.4.0",
-    date: "2026-12-30",
+    date: "2026-12-31",
     title: "A report you can hand over",
     summary:
       "One printable page per app, and Action Center advice you can trust more.",
@@ -116,7 +116,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "More competitor names spotted",
-        text: "A keyword that holds the name of another app, such as whatsapp alternative, is now questioned before it is suggested for your listing.",
+        text: "A keyword that may name another app, such as spanishdict, is now questioned before it is suggested for your listing.",
       },
       {
         kind: "improved",
