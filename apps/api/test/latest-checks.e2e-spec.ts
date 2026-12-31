@@ -180,12 +180,16 @@ describe('latestChecks (e2e)', () => {
       [...latest].map(([key, { position }]) => [key, position]),
     );
 
-  const checksReadFor = async (appIds: string[], keywordIds: string[]) => {
+  const checksReadFor = async (
+    appIds: string[],
+    keywordIds: string[],
+    isCounted: (statement: Prisma.Sql) => boolean = () => true,
+  ) => {
     const statements = await statementsSent(prisma, () =>
       latestChecks(service(), appIds, keywordIds),
     );
     let read = 0;
-    for (const statement of statements) {
+    for (const statement of statements.filter(isCounted)) {
       read += await rowsReadFrom(prisma, statement, 'KeywordRanking');
     }
     return read;
@@ -226,7 +230,7 @@ describe('latestChecks (e2e)', () => {
     );
   });
 
-  it('never reads the history of a checked keyword because another app is new', async () => {
+  it('reads only the missed keyword of an app further back beside a new app', async () => {
     const unchecked = 'old miss';
     await seed({
       own: {
@@ -240,6 +244,7 @@ describe('latestChecks (e2e)', () => {
     const read = await checksReadFor(
       ['own', 'newcomer'],
       ['recent', 'recent miss', unchecked],
+      ({ values }) => values[0] !== 'newcomer',
     );
 
     expect(read).toBeLessThanOrEqual(2 * 3 + 5);

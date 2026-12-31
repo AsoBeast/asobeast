@@ -6,7 +6,7 @@ import {
   dayRowsOf,
   readsDays,
 } from '../rankings/day-checks.fixture';
-import { latestChecks } from './latest-checks';
+import { type LatestCheck, latestChecks } from './latest-checks';
 
 type Stored = [
   appId: string,
@@ -54,7 +54,7 @@ describe('latestChecks', () => {
     const latest = await read(['you', 'rival'], ['a']);
 
     expect(latest).toEqual(
-      new Map([
+      new Map<string, Map<string, LatestCheck>>([
         ['you', new Map([['a', { day: dayAgo(0), position: 4 }]])],
         ['rival', new Map([['a', { day: dayAgo(0), position: null }]])],
       ]),
@@ -120,7 +120,21 @@ describe('latestChecks', () => {
     ]);
   });
 
-  it.each([1, 20])(
+  it('passes over a check dated two days ahead when today has one', async () => {
+    const { read } = build([
+      ['you', 'a', 0, 12],
+      ['you', 'a', -2, 3],
+    ]);
+
+    const latest = await read(['you'], ['a']);
+
+    expect(latest.get('you')?.get('a')).toEqual({
+      day: dayAgo(0),
+      position: 12,
+    });
+  });
+
+  it.each([1, 20, 40])(
     'prefers a check of tomorrow to one of today beside %s competitors',
     async (rivals) => {
       const { read } = build([
