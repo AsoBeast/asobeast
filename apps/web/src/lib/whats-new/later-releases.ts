@@ -116,7 +116,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "improved",
         title: "More competitor names spotted",
-        text: "A keyword that may name another app, such as spanishdict, is now questioned before it is suggested for your listing.",
+        text: "A keyword that may name another app, such as spanishdict, the name of a Spanish learning app, is now questioned before it is suggested for your listing.",
       },
       {
         kind: "improved",
