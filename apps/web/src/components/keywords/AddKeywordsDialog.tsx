@@ -27,9 +27,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addKeywords, ApiError } from "@/lib/api";
 import { invalidateKeywordMutation, keywordsOptions } from "@/lib/queries";
-import { retryOnce, tryAgainIfBusy } from "@/lib/query-retry";
+import { tryAgainIfBusy } from "@/lib/query-retry";
 import { addedToast, newKeywords, parseKeywords } from "./keyword-entry";
 import { MarketAvailabilityNotice } from "./MarketAvailabilityNotice";
+
+const COMPARE_WITHIN_MS = 10_000;
+
+const nullAfter = (ms: number) =>
+  new Promise<null>((resolve) => setTimeout(resolve, ms, null));
 
 export function AddKeywordsDialog({
   appId,
@@ -52,13 +57,15 @@ export function AddKeywordsDialog({
 
   const mutation = useMutation({
     mutationFn: async (list: string[]) => {
-      const tracked = await queryClient
-        .fetchQuery({
-          ...keywordsOptions(appId, market),
-          networkMode: "always",
-          retry: retryOnce,
-        })
-        .catch(() => null);
+      const tracked = await Promise.race([
+        queryClient
+          .fetchQuery({
+            ...keywordsOptions(appId, market),
+            networkMode: "always",
+          })
+          .catch(() => null),
+        nullAfter(COMPARE_WITHIN_MS),
+      ]);
       await tryAgainIfBusy(() => addKeywords(appId, list, market));
       return tracked && newKeywords(list, tracked).length;
     },

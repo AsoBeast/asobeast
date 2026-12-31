@@ -35,7 +35,7 @@ Every failure returns the same JSON envelope, whatever produced it. A single exc
 | `keptReply` | object | Present on `409` when the saved reply is not the text the request says it showed. Holds `code` (`KEPT_REPLY_CHANGED`), the saved `text` (`null` when the reply was discarded) and the updated `review` |
 | `storeReply` | object | Present on `409` when the store shows another reply than the one a post would replace. Holds `code` (`STORE_REPLY_CHANGED`), the `text` in the store (`null` when it was removed) and the updated `review` |
 | `retryAfterSeconds` | number | Present on `429` and on the `503` an unreachable Redis or database, a busy server or a restarting API causes, mirroring the `Retry-After` header |
-| `notStarted` | boolean | Present, and always `true`, on the `503` of a request that loads more than 1,000 keywords and whose turn did not come. The API did no work for it, so sending it again after the wait repeats nothing |
+| `notStarted` | boolean | Present, and always `true`, on the `503` of a request that loads more than 1,000 keywords and whose turn did not come. The API had not loaded the list, so sending it again after the wait repeats nothing |
 
 The shape is `ApiErrorEnvelope` in `@asobeast/shared`, so a TypeScript client can import it rather than redeclare it.
 
