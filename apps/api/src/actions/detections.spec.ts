@@ -6,6 +6,7 @@ import { ActionDetector, DetectedAction } from './action-rule';
 import {
   dedupeByFingerprint,
   runDetectors,
+  runDetectorsInTurns,
   scoreDetection,
   wasEvaluated,
 } from './detections';
@@ -169,7 +170,10 @@ describe('runDetectors per app', () => {
   const twoApps = () =>
     actionContext([contextApp({ id: 'a' }), contextApp({ id: 'b' })]);
 
-  it('keeps the other apps of a rule that throws for one', () => {
+  it.each([
+    ['at once', runDetectors],
+    ['in turns', runDetectorsInTurns],
+  ])('keeps the other apps of a rule that throws, %s', async (_, detectAll) => {
     const failure = new Error('bad data');
     mockDetectors.splice(0, mockDetectors.length, {
       rule: 'keyword.defend',
@@ -180,7 +184,11 @@ describe('runDetectors per app', () => {
     });
     const onRuleError = jest.fn();
 
-    const { detections, evaluated } = runDetectors(twoApps(), NOW, onRuleError);
+    const { detections, evaluated } = await detectAll(
+      twoApps(),
+      NOW,
+      onRuleError,
+    );
 
     expect(detections.map((detection) => detection.appId)).toEqual(['a']);
     expect(wasEvaluated(evaluated, 'keyword.defend', 'a')).toBe(true);
@@ -225,5 +233,43 @@ describe('runDetectors per app', () => {
     expect(seen).toHaveLength(4);
     expect(seen[2]).toBe(seen[0]);
     expect(seen[3]).toBe(seen[1]);
+  });
+});
+
+describe('runDetectorsInTurns', () => {
+  const orderedRun = async (rules: ActionRule[], appIds: string[]) => {
+    const order: string[] = [];
+    mockDetectors.splice(
+      0,
+      mockDetectors.length,
+      ...rules.map((rule) => ({
+        rule,
+        detect: (context: ActionContext) => {
+          order.push(`${rule} ${context.apps[0].id}`);
+          return [];
+        },
+      })),
+    );
+    setImmediate(() => order.push('request'));
+    await runDetectorsInTurns(
+      actionContext(appIds.map((id) => contextApp({ id }))),
+      NOW,
+      () => undefined,
+    );
+    return order;
+  };
+
+  it('lets waiting work run between two apps of one rule', async () => {
+    expect(await orderedRun(['keyword.defend'], ['a', 'b'])).toEqual([
+      'keyword.defend a',
+      'request',
+      'keyword.defend b',
+    ]);
+  });
+
+  it('lets waiting work run between two rules', async () => {
+    expect(
+      await orderedRun(['keyword.defend', 'keyword.prune'], ['a']),
+    ).toEqual(['keyword.defend a', 'request', 'keyword.prune a']);
   });
 });

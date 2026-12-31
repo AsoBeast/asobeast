@@ -30,7 +30,7 @@ import { priorityOf } from './actions.mapper';
 import {
   dedupeByFingerprint,
   EvaluatedRules,
-  runDetectors,
+  runDetectorsInTurns,
   wasEvaluated,
   scoreDetection,
 } from './detections';
@@ -130,7 +130,7 @@ export class ActionsGenerator {
     const wake = await this.wakeExpiredSnoozes(now);
     const context = await this.loader.load(budget, now);
 
-    const { detections, evaluated } = runDetectors(
+    const { detections, evaluated } = await runDetectorsInTurns(
       context,
       now,
       (rule, error, appId) =>

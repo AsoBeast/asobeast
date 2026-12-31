@@ -1,3 +1,4 @@
+import { setImmediate as letRequestsIn } from 'node:timers/promises';
 import { ActionRule } from '@asobeast/shared';
 import { ActionContext } from './action-context';
 import { actionFingerprint } from './action-fingerprint';
@@ -27,11 +28,18 @@ export const wasEvaluated = (
   appId: string,
 ): boolean => evaluated.get(rule)?.has(appId) ?? false;
 
-export function runDetectors(
+type OnRuleError = (rule: ActionRule, error: unknown, appId: string) => void;
+
+export interface DetectorRun {
+  detections: DetectedAction[];
+  evaluated: EvaluatedRules;
+}
+
+function* detectorSteps(
   context: ActionContext,
   now: Date,
-  onRuleError: (rule: ActionRule, error: unknown, appId: string) => void,
-): { detections: DetectedAction[]; evaluated: EvaluatedRules } {
+  onRuleError: OnRuleError,
+): Generator<undefined, DetectorRun> {
   const detections: DetectedAction[] = [];
   const evaluated = new Map<ActionRule, Set<string>>();
   const appContexts = context.apps.map((app) => ({ ...context, apps: [app] }));
@@ -50,10 +58,36 @@ export function runDetectors(
       } catch (error) {
         onRuleError(detector.rule, error, appId);
       }
+      yield;
     }
     evaluated.set(detector.rule, appIds);
   }
   return { detections, evaluated };
+}
+
+export function runDetectors(
+  context: ActionContext,
+  now: Date,
+  onRuleError: OnRuleError,
+): DetectorRun {
+  const steps = detectorSteps(context, now, onRuleError);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+export async function runDetectorsInTurns(
+  context: ActionContext,
+  now: Date,
+  onRuleError: OnRuleError,
+): Promise<DetectorRun> {
+  const steps = detectorSteps(context, now, onRuleError);
+  let step = steps.next();
+  while (!step.done) {
+    await letRequestsIn();
+    step = steps.next();
+  }
+  return step.value;
 }
 
 export function scoreDetection(detection: DetectedAction): ScoredDetection {
