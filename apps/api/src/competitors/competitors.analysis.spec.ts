@@ -8,9 +8,11 @@ import { AppCaptureService } from '../apps/app-capture.service';
 import { QuotaService } from '../auth/quota.service';
 import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { historyWindows } from '../rankings/check-histories.fixture';
+import { askedDays } from '../rankings/day-checks.fixture';
 import { CompetitorsService } from './competitors.service';
 import { gapEntry, PRIMARY, RIVAL } from './competitor-gaps.fixture';
+
+const CHECKED_ON = '2026-11-03';
 
 const appRow = (id: string, delistedAt: Date | null = null) => ({
   id,
@@ -23,22 +25,35 @@ const build = (
   delistedAt: Date | null,
   you: number | null = null,
   unchecked: string[] = [],
+  difficulty: number | null = null,
 ) => {
-  const entry = gapEntry({ you, positions: { [RIVAL]: 5 }, unchecked });
+  const entry = gapEntry({
+    you,
+    positions: { [RIVAL]: 5 },
+    unchecked,
+    difficulty,
+  });
   const comparison: KeywordComparison = {
     competitors: [{ id: RIVAL, name: RIVAL }],
     rows: [entry.row],
+  };
+  const client = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $executeRaw: jest.fn().mockResolvedValue(0),
   };
   const prisma = {
     app: {
       findFirst: jest.fn().mockResolvedValue(appRow(PRIMARY)),
       findMany: jest.fn().mockResolvedValue([appRow(RIVAL, delistedAt)]),
     },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    ...client,
+    withTransaction: (run: (tx: typeof client) => unknown) => run(client),
   };
   const keywords = {
-    compare: jest.fn().mockResolvedValue(comparison),
-    listTracked: jest.fn().mockResolvedValue([entry.item]),
+    checkedComparison: jest.fn().mockResolvedValue({
+      comparison,
+      checkedOn: new Map([[entry.row.keywordId, CHECKED_ON]]),
+    }),
   };
   const service = new CompetitorsService(
     prisma as unknown as PrismaService,
@@ -55,14 +70,16 @@ describe('CompetitorsService.analysis', () => {
 
     await service.analysis(PRIMARY);
 
-    const since = addUtcDays(utcDayOf(new Date()), -(THREAT_WINDOW_DAYS + 1));
+    const today = utcDayOf(new Date());
+    const asked = askedDays(prisma.$queryRaw);
     const [competitors] = prisma.app.findMany.mock.calls[0] as [
       { select: { delistedAt?: boolean } },
     ];
-    expect(historyWindows(prisma.$queryRaw)).toEqual([
-      { appId: PRIMARY, from: since, to: undefined },
-      { appId: RIVAL, from: since, to: undefined },
-    ]);
+    expect(asked.map(({ appIds }) => appIds)).toEqual([[PRIMARY, RIVAL]]);
+    expect(asked[0].days[0]).toBe(addUtcDays(today, 1));
+    expect(asked[0].days.at(-1)).toBe(
+      addUtcDays(today, -(THREAT_WINDOW_DAYS + 1)),
+    );
     expect(competitors.select.delistedAt).toBe(true);
   });
 
@@ -97,6 +114,21 @@ describe('CompetitorsService.analysis', () => {
       delisted: 0,
       markets: [{ country: 'us', keywords: 1, compared: 1 }],
     });
+  });
+
+  it('scores a gap from the comparison and dates it by the own check', async () => {
+    const { service } = build(null, null, [], 4);
+
+    const { gaps } = await service.analysis(PRIMARY);
+
+    expect(gaps.keywordGaps).toEqual([
+      expect.objectContaining({
+        volume: 50,
+        difficulty: 40,
+        opportunity: 60,
+        lastCheckedOn: CHECKED_ON,
+      }),
+    ]);
   });
 
   it('counts a delisted competitor apart and judges nothing against it', async () => {

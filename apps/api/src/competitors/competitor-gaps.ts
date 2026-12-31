@@ -5,7 +5,28 @@ import {
   KeywordComparisonRow,
   TrackedKeywordItem,
 } from '@asobeast/shared';
-import { toDifficulty100 } from '../scoring/formulas';
+import { toDifficulty100, toVolume } from '../scoring/formulas';
+import { computeOpportunity } from '../scoring/opportunity';
+
+export type GapFacts = Pick<
+  TrackedKeywordItem,
+  'volume' | 'opportunity' | 'latestCheckedOn'
+>;
+
+const difficultyOf = ({ difficulty }: KeywordComparisonRow): number | null =>
+  difficulty === null ? null : toDifficulty100(difficulty);
+
+export function gapFacts(
+  row: KeywordComparisonRow,
+  checkedOn: ReadonlyMap<string, string>,
+): GapFacts {
+  const volume = row.traffic === null ? null : toVolume(row.traffic);
+  return {
+    volume,
+    opportunity: computeOpportunity(volume, difficultyOf(row)),
+    latestCheckedOn: checkedOn.get(row.keywordId) ?? null,
+  };
+}
 
 export interface BestCompetitor {
   id: string;
@@ -24,7 +45,7 @@ export function bestCompetitor(
 
 export function gapKeyword(
   row: KeywordComparisonRow,
-  item: TrackedKeywordItem | undefined,
+  item: GapFacts | undefined,
   best: BestCompetitor | undefined,
   gap: number | null,
 ): CompetitorGapKeyword {
@@ -32,8 +53,7 @@ export function gapKeyword(
     keywordId: row.keywordId,
     text: row.text,
     volume: item?.volume ?? null,
-    difficulty:
-      row.difficulty === null ? null : toDifficulty100(row.difficulty),
+    difficulty: difficultyOf(row),
     opportunity: item?.opportunity ?? null,
     yourPosition: row.you,
     bestCompetitorPosition: best?.position ?? null,
@@ -44,7 +64,7 @@ export function gapKeyword(
 
 export function existingGapLists(
   comparison: KeywordComparison,
-  tracked: ReadonlyMap<string, TrackedKeywordItem>,
+  facts: ReadonlyMap<string, GapFacts>,
 ): CompetitorGaps {
   const theyRankYouDont: CompetitorGapKeyword[] = [];
   const youRankTheyDont: CompetitorGapKeyword[] = [];
@@ -52,7 +72,7 @@ export function existingGapLists(
 
   for (const row of comparison.rows) {
     const best = bestCompetitor(row, comparison.competitors);
-    const item = tracked.get(row.keywordId);
+    const item = facts.get(row.keywordId);
 
     if (row.you === null && best) {
       theyRankYouDont.push(gapKeyword(row, item, best, null));

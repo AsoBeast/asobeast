@@ -4,6 +4,7 @@ import {
   historyRowsOf,
   historyWindows,
 } from '../rankings/check-histories.fixture';
+import { askedDays, dayRowsOf } from '../rankings/day-checks.fixture';
 import { newestChecks, recentChecks } from './competitor-recent-checks';
 
 interface StoredCheck {
@@ -24,64 +25,60 @@ const fakePrisma = (recent: StoredCheck[] = [], older: StoredCheck[] = []) => ({
   ),
 });
 
+const dayPrisma = (
+  stored: Omit<StoredCheck, 'depth' | 'resultCount'>[] = [],
+) => {
+  const client = {
+    $queryRaw: jest.fn((...sent: unknown[]) =>
+      Promise.resolve(dayRowsOf(stored, sent).reverse()),
+    ),
+    $executeRaw: jest.fn().mockResolvedValue(0),
+  };
+  return {
+    ...client,
+    withTransaction: (run: (tx: typeof client) => unknown) => run(client),
+  };
+};
+
 const load = (
-  prisma: ReturnType<typeof fakePrisma>,
+  prisma: ReturnType<typeof dayPrisma>,
   appIds: string[],
   keywordIds: string[],
 ) =>
-  recentChecks(
-    prisma as unknown as PrismaService,
+  recentChecks(prisma as unknown as PrismaService, {
     appIds,
     keywordIds,
-    '2026-10-26',
-  );
+    since: '2026-11-01',
+    today: '2026-11-03',
+  });
 
 describe('recentChecks', () => {
-  it('reads the checks of one app after another since the first day', async () => {
-    const prisma = fakePrisma();
+  it('reads every app by day, from the day after today back to the first', async () => {
+    const prisma = dayPrisma();
 
     await load(prisma, ['you', 'rival'], ['k1', 'k2']);
 
-    expect(historyWindows(prisma.$queryRaw)).toEqual([
-      { appId: 'you', from: '2026-10-26', to: undefined },
-      { appId: 'rival', from: '2026-10-26', to: undefined },
+    expect(askedDays(prisma.$queryRaw)).toEqual([
+      {
+        appIds: ['you', 'rival'],
+        days: ['2026-11-04', '2026-11-03', '2026-11-02', '2026-11-01'],
+      },
     ]);
   });
 
   it('groups the checks by keyword and app, newest first', async () => {
-    const prisma = fakePrisma([
-      {
-        appId: 'you',
-        keywordId: 'k1',
-        date: new Date('2026-11-03'),
-        position: 4,
-        depth: 200,
-        resultCount: 180,
-      },
-      {
-        appId: 'rival',
-        keywordId: 'k1',
-        date: new Date('2026-11-03'),
-        position: null,
-        depth: 200,
-        resultCount: 0,
-      },
-      {
-        appId: 'you',
-        keywordId: 'k1',
-        date: new Date('2026-11-02'),
-        position: 6,
-        depth: 200,
-        resultCount: 180,
-      },
-      {
-        appId: 'you',
-        keywordId: 'k2',
-        date: new Date('2026-11-02'),
-        position: 9,
-        depth: 150,
-        resultCount: 150,
-      },
+    const at = (
+      appId: string,
+      keywordId: string,
+      date: string,
+      position: number | null,
+    ) => ({ appId, keywordId, date: new Date(date), position });
+    const prisma = dayPrisma([
+      at('you', 'k1', '2026-11-02', 6),
+      at('you', 'k1', '2026-11-03', 4),
+      at('rival', 'k1', '2026-11-03', null),
+      at('you', 'k2', '2026-11-02', 9),
+      at('you', 'k2', '2026-10-31', 1),
     ]);
 
     expect(await load(prisma, ['you', 'rival'], ['k1', 'k2'])).toEqual(
@@ -92,62 +89,27 @@ describe('recentChecks', () => {
             [
               'you',
               [
-                {
-                  date: '2026-11-03',
-                  position: 4,
-                  depth: 200,
-                  resultCount: 180,
-                },
-                {
-                  date: '2026-11-02',
-                  position: 6,
-                  depth: 200,
-                  resultCount: 180,
-                },
+                { date: '2026-11-03', position: 4 },
+                { date: '2026-11-02', position: 6 },
               ],
             ],
-            [
-              'rival',
-              [
-                {
-                  date: '2026-11-03',
-                  position: null,
-                  depth: 200,
-                  resultCount: 0,
-                },
-              ],
-            ],
+            ['rival', [{ date: '2026-11-03', position: null }]],
           ]),
         ],
-        [
-          'k2',
-          new Map([
-            [
-              'you',
-              [
-                {
-                  date: '2026-11-02',
-                  position: 9,
-                  depth: 150,
-                  resultCount: 150,
-                },
-              ],
-            ],
-          ]),
-        ],
+        ['k2', new Map([['you', [{ date: '2026-11-02', position: 9 }]]])],
       ]),
     );
   });
 
   it('asks nothing without a keyword', async () => {
-    const prisma = fakePrisma();
+    const prisma = dayPrisma();
 
     expect(await load(prisma, ['you', 'rival'], [])).toEqual(new Map());
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('asks nothing without a competitor', async () => {
-    const prisma = fakePrisma();
+    const prisma = dayPrisma();
 
     expect(await load(prisma, ['you'], ['k1'])).toEqual(new Map());
     expect(prisma.$queryRaw).not.toHaveBeenCalled();

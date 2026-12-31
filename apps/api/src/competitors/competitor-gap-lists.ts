@@ -6,10 +6,14 @@ import {
   GAP_TOP,
   GAP_YOU_BELOW,
   KeywordComparisonRow,
-  TrackedKeywordItem,
   WINNABLE_COMPETITOR_FROM,
 } from '@asobeast/shared';
-import { BestCompetitor, bestCompetitor, gapKeyword } from './competitor-gaps';
+import {
+  BestCompetitor,
+  bestCompetitor,
+  GapFacts,
+  gapKeyword,
+} from './competitor-gaps';
 import { CheckSeries, strongestThreat } from './competitor-threats';
 
 export interface GapCompetitor {
@@ -19,7 +23,7 @@ export interface GapCompetitor {
 
 export interface GapRow {
   row: KeywordComparisonRow;
-  item: TrackedKeywordItem | undefined;
+  item: GapFacts | undefined;
 }
 
 export interface GapScope {

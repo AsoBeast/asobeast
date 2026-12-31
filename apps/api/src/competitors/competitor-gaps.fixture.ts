@@ -1,6 +1,7 @@
-import { KeywordComparisonRow, TrackedKeywordItem } from '@asobeast/shared';
+import { KeywordComparisonRow } from '@asobeast/shared';
 import { trackedKeyword } from '../actions/rules/rule-context.fixture';
 import { GapRow } from './competitor-gap-lists';
+import { GapFacts } from './competitor-gaps';
 
 export const PRIMARY = 'app-you';
 export const RIVAL = 'app-rival';
@@ -51,7 +52,9 @@ export function gapEntry(input: GapRowInput = {}): GapRow {
 
 export const trackedById = (
   entries: readonly GapRow[],
-): Map<string, TrackedKeywordItem> =>
+): Map<string, GapFacts> =>
   new Map(
-    entries.flatMap(({ item }) => (item ? [[item.keywordId, item]] : [])),
+    entries.flatMap(({ row, item }) =>
+      item ? [[row.keywordId, item] as const] : [],
+    ),
   );
