@@ -85,6 +85,33 @@ test("added keywords are tracked once the server is free again", async ({
   expect(adds).toHaveLength(2);
 });
 
+test("added keywords never wait long for the list they are compared with", async ({
+  page,
+}) => {
+  const listReads: string[] = [];
+  await page.route("**/api/backend/apps/app-1/keywords?*", async (route) => {
+    const { searchParams } = new URL(route.request().url());
+    if (searchParams.get("country") !== "pl") return route.fallback();
+    listReads.push(route.request().url());
+    await route.fulfill({
+      status: 503,
+      json: { ...busyEnvelope("/apps/app-1/keywords"), notStarted: true },
+    });
+  });
+  const adds = countPosts(page, /\/apps\/app-1\/keywords$/);
+  await page.goto("/apps/app-1/keywords");
+  await page.getByRole("button", { name: "Add keywords" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Keywords", { exact: true }).fill("busy hours");
+  await dialog.getByRole("combobox", { name: "Keyword market" }).click();
+  await page.getByRole("option", { name: /Poland/ }).click();
+  await dialog.getByRole("button", { name: "Add keywords" }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(adds).toHaveLength(1);
+  expect(listReads).toHaveLength(2);
+});
+
 test("a draft is judged once the server is free again", async ({ page }) => {
   const previews = countPosts(page, /\/metadata\/coverage-preview$/);
   await answerBusy(

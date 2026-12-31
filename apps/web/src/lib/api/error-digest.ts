@@ -3,6 +3,7 @@ import type { ApiErrorEnvelope } from "@asobeast/shared";
 const DIGEST_PREFIX = "ASOBEAST_API_ERROR";
 const SEPARATOR = ";";
 const PLAN_REFUSAL = "plan";
+const NOT_STARTED = "not-started";
 const STATUS_PATTERN = /^[1-5][0-9]{2}$/;
 const SECONDS_PATTERN = /^[0-9]+$/;
 
@@ -12,11 +13,12 @@ export interface ApiErrorDigest {
   statusCode: number;
   retryAfterSeconds: number | null;
   planRefusal: boolean;
+  notStarted: boolean;
 }
 
 type DigestSource = Pick<
   ApiErrorEnvelope,
-  "statusCode" | "retryAfterSeconds" | "rateLimit"
+  "statusCode" | "retryAfterSeconds" | "rateLimit" | "notStarted"
 >;
 
 function honouredWait(seconds: number | undefined): number | null {
@@ -29,18 +31,23 @@ export function apiErrorDigestOf(envelope: DigestSource): ApiErrorDigest {
     statusCode: envelope.statusCode,
     retryAfterSeconds: honouredWait(envelope.retryAfterSeconds),
     planRefusal: envelope.rateLimit !== undefined,
+    notStarted: envelope.notStarted === true,
   };
 }
 
+function refusalOf({ planRefusal, notStarted }: ApiErrorDigest): string {
+  if (planRefusal) return PLAN_REFUSAL;
+  return notStarted ? NOT_STARTED : "";
+}
+
 export function writeApiErrorDigest(envelope: DigestSource): string {
-  const { statusCode, retryAfterSeconds, planRefusal } =
-    apiErrorDigestOf(envelope);
+  const digest = apiErrorDigestOf(envelope);
   occurrence += 1;
   return [
     DIGEST_PREFIX,
-    statusCode,
-    retryAfterSeconds ?? "",
-    planRefusal ? PLAN_REFUSAL : "",
+    digest.statusCode,
+    digest.retryAfterSeconds ?? "",
+    refusalOf(digest),
     occurrence.toString(36),
   ].join(SEPARATOR);
 }
@@ -72,6 +79,7 @@ export function readApiErrorDigest(
     statusCode,
     retryAfterSeconds: secondsFrom(retryAfter),
     planRefusal: refusal === PLAN_REFUSAL,
+    notStarted: refusal === NOT_STARTED,
   };
 }
 

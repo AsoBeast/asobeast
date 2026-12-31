@@ -197,6 +197,7 @@ import {
   BUSY_ACTIONS_COOKIE,
   BUSY_ONCE_COOKIE,
   BUSY_SUMMARY_COOKIE,
+  MISSED_TURNS_COOKIE,
   SLOW_PORTFOLIO_COOKIE,
   APP_1_MARKET_SUMMARIES,
   APP_AUDIT,
@@ -1389,6 +1390,21 @@ function busyOnce(req: IncomingMessage, pathname: string): boolean {
   if (busyAnswersGiven.has(asked)) return false;
   busyAnswersGiven.add(asked);
   return true;
+}
+
+const LOADS_A_KEYWORD_LIST =
+  /^\/apps\/[^/]+\/(summary|visibility-history|rankings|audit|metadata\/audit|keywords|keywords\/compare|competitors\/(analysis|discovery|since-yesterday))$/;
+
+const turnsMissed = new Map<string, number>();
+
+function missesTurn(req: IncomingMessage, pathname: string): boolean {
+  const asked = cookieValue(req, MISSED_TURNS_COOKIE);
+  if (asked === undefined || !LOADS_A_KEYWORD_LIST.test(pathname)) return false;
+  const [, times] = asked.split(":");
+  const read = `${asked} ${req.url}`;
+  const missed = turnsMissed.get(read) ?? 0;
+  turnsMissed.set(read, missed + 1);
+  return missed < Number(times);
 }
 
 const SERVED_PAST_THE_DAY =
@@ -7036,6 +7052,18 @@ const server = createServer(async (req, res) => {
       res,
       503,
       { ...errorEnvelope(503, req.url ?? "/"), retryAfterSeconds: 1 },
+      { "retry-after": "1" },
+    );
+  }
+  if (req.method === "GET" && missesTurn(req, pathname)) {
+    return json(
+      res,
+      503,
+      {
+        ...errorEnvelope(503, req.url ?? "/"),
+        retryAfterSeconds: 1,
+        notStarted: true,
+      },
       { "retry-after": "1" },
     );
   }

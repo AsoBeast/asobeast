@@ -130,6 +130,25 @@ for (const { failure, answer } of [
   });
 }
 
+test("a read whose turn did not come is sent again until it is served", async ({
+  page,
+}) => {
+  const missedTurn = {
+    ...refusal(503, NAMED_WAIT_SECONDS),
+    notStarted: true,
+  } satisfies ApiErrorEnvelope;
+  const sentAt = await switchToPoland(page, (route, attempt) =>
+    attempt <= 4
+      ? route.fulfill(fulfillJson(503, missedTurn))
+      : route.fallback(),
+  );
+
+  await expect(keywordRow(page, "minutnik skupienia")).toBeVisible({
+    timeout: 15_000,
+  });
+  expect(sentAt).toHaveLength(5);
+});
+
 for (const path of ["/actions", "/apps/app-1/actions"]) {
   test(`${path} reads its list once on the server and once more in the browser while the database is busy`, async ({
     page,

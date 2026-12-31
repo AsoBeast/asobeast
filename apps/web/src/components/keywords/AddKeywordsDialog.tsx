@@ -27,7 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addKeywords, ApiError } from "@/lib/api";
 import { invalidateKeywordMutation, keywordsOptions } from "@/lib/queries";
-import { tryAgainIfBusy } from "@/lib/query-retry";
+import { retryOnce, tryAgainIfBusy } from "@/lib/query-retry";
 import { addedToast, newKeywords, parseKeywords } from "./keyword-entry";
 import { MarketAvailabilityNotice } from "./MarketAvailabilityNotice";
 
@@ -56,6 +56,7 @@ export function AddKeywordsDialog({
         .fetchQuery({
           ...keywordsOptions(appId, market),
           networkMode: "always",
+          retry: retryOnce,
         })
         .catch(() => null);
       await tryAgainIfBusy(() => addKeywords(appId, list, market));
