@@ -33,7 +33,8 @@ export function droppedSince({
     const seen = listedDays(rankingDays.get(keywordId) ?? []).sort(
       (left, right) => left.date.localeCompare(right.date),
     );
-    const days = { seen, confirmed: confirmedDays(seen) };
+    const readsConfirmed = checks === 'confirmed' || baseline === 'confirmed';
+    const days = { seen, confirmed: readsConfirmed ? confirmedDays(seen) : [] };
     const before = days[baseline].filter((day) => day.date <= since).at(-1);
     const latest = days[checks].at(-1);
     if (!before || !latest || latest.date <= before.date) return [];
