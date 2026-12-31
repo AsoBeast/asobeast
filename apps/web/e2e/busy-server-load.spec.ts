@@ -98,6 +98,11 @@ test("added keywords never wait long for the list they are compared with", async
       json: { ...busyEnvelope("/apps/app-1/keywords"), notStarted: true },
     });
   });
+  await page.route("**/api/backend/apps/app-1/keywords", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 201, json: [] })
+      : route.fallback(),
+  );
   const adds = countPosts(page, /\/apps\/app-1\/keywords$/);
   await page.goto("/apps/app-1/keywords");
   await page.getByRole("button", { name: "Add keywords" }).click();
