@@ -16,6 +16,7 @@ const WEBKIT_SPECS = [
   "**/viewer-time-zone.spec.ts",
 ];
 const ANY_ENGINE_SPECS = [
+  "**/auth-form-ready.spec.ts",
   "**/keyword-tag-picker.spec.ts",
   "**/report-print.spec.ts",
   "**/section-links.spec.ts",
