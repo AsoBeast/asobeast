@@ -137,7 +137,7 @@ export function ReportKeywords({
     <>
       <Collecting reads={reads} />
       {oldMarketDay === null ? null : (
-        <ReportNote>{oldMarketLine(oldMarketDay)}</ReportNote>
+        <ReportNote leads>{oldMarketLine(oldMarketDay)}</ReportNote>
       )}
       <ReportBlock title={VISIBILITY_TITLE}>
         <VisibilityPlot points={visibility.points} label={VISIBILITY_TITLE} />
