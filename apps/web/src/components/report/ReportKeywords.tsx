@@ -15,7 +15,13 @@ import {
 import { firstRunRows } from "@/components/onboarding/first-run-timeline";
 import { daysPeriod } from "@/components/rankings/mover-change";
 import { MoverList } from "@/components/rankings/MoverList";
-import { formatCountry, formatNumber, pluralize } from "@/lib/format";
+import {
+  formatCountry,
+  formatDayMonth,
+  formatNumber,
+  pluralize,
+} from "@/lib/format";
+import { marketStaleDay } from "@/lib/keyword-checks";
 import { presetDays } from "@/lib/ranges";
 import { KeywordTable } from "./KeywordTable";
 import { ReportBlock, ReportNote } from "./ReportBlock";
@@ -91,6 +97,9 @@ function Movers({ title, movers }: { title: string; movers: KeywordMover[] }) {
   );
 }
 
+const oldMarketLine = (day: string): string =>
+  `The last keyword check here finished on ${formatDayMonth(day)}, so the positions, counts and moves below are from that day or earlier.`;
+
 const leftOutLine = (count: number): string =>
   `${pluralize(count, "keyword")} ${count === 1 ? "comes" : "come"} from your private keyword field, so this report does not list ${count === 1 ? "it" : "them"}.`;
 
@@ -120,12 +129,16 @@ export function ReportKeywords({
     );
   }
 
+  const oldMarketDay = marketStaleDay(keywords, today);
   const { up, down } = summary.movers;
   const climbers = withoutPrivate(up, hidden);
   const fallers = withoutPrivate(down, hidden);
   return (
     <>
       <Collecting reads={reads} />
+      {oldMarketDay === null ? null : (
+        <ReportNote>{oldMarketLine(oldMarketDay)}</ReportNote>
+      )}
       <ReportBlock title={VISIBILITY_TITLE}>
         <VisibilityPlot points={visibility.points} label={VISIBILITY_TITLE} />
       </ReportBlock>

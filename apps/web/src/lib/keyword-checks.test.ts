@@ -6,6 +6,7 @@ import {
   isChecking,
   keywordsPollInterval,
   lostPosition,
+  marketStaleDay,
   staleCheckDay,
 } from "./keyword-checks";
 
@@ -62,6 +63,40 @@ describe("staleCheckDay", () => {
       staleCheckDay({ active: true, latestCheckedOn: null }, today),
     ).toBeNull();
     expect(staleCheckDay({ active: true }, today)).toBeNull();
+  });
+});
+
+describe("marketStaleDay", () => {
+  const today = "2026-07-10";
+  const checked = (latestCheckedOn: string | null, active = true) => ({
+    active,
+    latestCheckedOn,
+  });
+  const old = [checked("2026-07-05"), checked("2026-07-07")];
+
+  it("W-CHK-11 names the newest check when every active row is old", () => {
+    expect(marketStaleDay(old, today)).toBe("2026-07-07");
+    expect(marketStaleDay(old.toReversed(), today)).toBe("2026-07-07");
+  });
+
+  it("W-CHK-12 names no day once one active row has a current check", () => {
+    expect(marketStaleDay([...old, checked("2026-07-09")], today)).toBeNull();
+    expect(marketStaleDay([checked("2026-07-10"), ...old], today)).toBeNull();
+  });
+
+  it("W-CHK-13 looks past a paused, never checked or undated row", () => {
+    expect(
+      marketStaleDay(
+        [checked("2026-07-10", false), checked(null), { active: true }, ...old],
+        today,
+      ),
+    ).toBe("2026-07-07");
+  });
+
+  it("W-CHK-14 names no day without a check of an active row", () => {
+    expect(marketStaleDay([], today)).toBeNull();
+    expect(marketStaleDay([checked(null)], today)).toBeNull();
+    expect(marketStaleDay([checked("2026-07-01", false)], today)).toBeNull();
   });
 });
 

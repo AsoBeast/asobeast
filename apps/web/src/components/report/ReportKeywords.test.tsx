@@ -14,7 +14,10 @@ const DAY = "2026-03-31";
 const PRIVATE_MOVES = "are private, so none is listed here";
 const UNKNOWN_COLLECTION = "Could not check whether every keyword is collected";
 
-const keyword = (keywordId: string, source: string) =>
+const JULY_10 = Date.parse("2026-07-10T09:00:00Z");
+const OLD_MARKET = "The last keyword check here finished on Jul 7,";
+
+const keyword = (keywordId: string, source: string, latestCheckedOn?: string) =>
   ({
     keywordId,
     text: `phrase ${keywordId}`,
@@ -23,6 +26,7 @@ const keyword = (keywordId: string, source: string) =>
     latestPosition: 8,
     latestDepth: 200,
     positionDelta7d: 4,
+    latestCheckedOn,
   }) as Partial<TrackedKeywordItem> as TrackedKeywordItem;
 
 const mover = (keywordId: string): KeywordMover => ({
@@ -34,13 +38,20 @@ const mover = (keywordId: string): KeywordMover => ({
   toDepth: 200,
 });
 
-async function render(movers: KeywordMover[], firstRunFails = false) {
+const tracked = (open?: string, secret?: string) => [
+  keyword("open", "MANUAL", open),
+  keyword("secret", "KEYWORD_FIELD", secret),
+];
+
+async function render(
+  movers: KeywordMover[],
+  { firstRunFails = false, keywords = tracked() } = {},
+) {
   const client = new QueryClient();
   const reads = reportReads({ id: "app-1", country: "us" }, DAY);
-  client.setQueryData(reads.keywords.queryKey, [
-    keyword("open", "MANUAL"),
-    keyword("secret", "KEYWORD_FIELD"),
-  ]);
+  client.setQueryData(reads.keywords.queryKey, keywords, {
+    updatedAt: JULY_10,
+  });
   client.setQueryData(reads.summary.queryKey, {
     movers: { up: movers, down: [] },
     rankDistribution: {
@@ -86,7 +97,29 @@ describe("ReportKeywords", () => {
   });
 
   it("says that it cannot tell whether collection has finished", async () => {
-    expect(await render([mover("open")], true)).toContain(UNKNOWN_COLLECTION);
+    expect(await render([mover("open")], { firstRunFails: true })).toContain(
+      UNKNOWN_COLLECTION,
+    );
     expect(await render([mover("open")])).not.toContain(UNKNOWN_COLLECTION);
+  });
+
+  it("says above every figure when no keyword has a current check", async () => {
+    const markup = await render([mover("open")], {
+      keywords: tracked("2026-07-05", "2026-07-07"),
+    });
+
+    expect(markup.split(OLD_MARKET)).toHaveLength(2);
+    expect(markup.indexOf(OLD_MARKET)).toBeLessThan(
+      markup.indexOf("Search visibility"),
+    );
+  });
+
+  it("says nothing of the market while one keyword has a current check", async () => {
+    const markup = await render([mover("open")], {
+      keywords: tracked("2026-07-07", "2026-07-09"),
+    });
+
+    expect(markup).not.toContain("The last keyword check here");
+    expect(markup).toContain(">last checked Jul 7<");
   });
 });
