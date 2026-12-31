@@ -2,10 +2,29 @@ import type {
   ActionItem,
   AppAuditResult,
   MetadataAuditResult,
+  TrackedKeywordItem,
 } from "@asobeast/shared";
-import { ACTIONS, METADATA_AUDIT, PRIVATE_FIELD_WORD } from "./fixtures.mts";
+import {
+  ACTIONS,
+  METADATA_AUDIT,
+  PRIVATE_FIELD_WORD,
+  utcDaysAgo,
+} from "./fixtures.mts";
 
 export const PRIVATE_REPORT_COOKIE = "e2e_private_report";
+
+export const STOPPED_CHECKS_COOKIE = "e2e_stopped_checks";
+
+const LAST_FINISHED_DAY = utcDaysAgo(3);
+
+export const withStoppedChecks = (
+  keywords: TrackedKeywordItem[],
+): TrackedKeywordItem[] =>
+  keywords.map((keyword) =>
+    keyword.latestCheckedOn && keyword.latestCheckedOn > LAST_FINISHED_DAY
+      ? { ...keyword, latestCheckedOn: LAST_FINISHED_DAY }
+      : keyword,
+  );
 
 export const PRIVATE_NOTE = "Client asked to wait until renewal";
 export const PRIVATE_NOMINATION = "Winter campaign nomination is a draft";

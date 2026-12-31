@@ -76,7 +76,9 @@ import {
   PRIVATE_ACTIONS,
   PRIVATE_METADATA_AUDIT,
   PRIVATE_REPORT_COOKIE,
+  STOPPED_CHECKS_COOKIE,
   withPrivateParts,
+  withStoppedChecks,
 } from "./report-fixtures.mts";
 import { summarizeActions } from "./actions-summary.mts";
 import { echoRequest } from "./echo-request.mts";
@@ -5302,7 +5304,10 @@ const routes: Route[] = [
       const scoped = country
         ? dataset.keywords.filter((keyword) => keyword.country === country)
         : dataset.keywords;
-      const fielded = fromKeywordField(scoped, req);
+      const dated = hasCookie(req, STOPPED_CHECKS_COOKIE, "1")
+        ? withStoppedChecks(scoped)
+        : scoped;
+      const fielded = fromKeywordField(dated, req);
       const noAppsScoped =
         id === "app-1" && hasNoApps(req)
           ? fielded.map((keyword) =>
