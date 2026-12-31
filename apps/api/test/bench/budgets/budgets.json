@@ -118,7 +118,7 @@
     },
     "GET /apps/{id}/audit": {
       "p50Ms": 850,
-      "statements": 73
+      "statements": 66
     },
     "GET /apps/{id}/audit/history": {
       "p50Ms": 100,
@@ -142,7 +142,7 @@
     },
     "GET /apps/{id}/competitors/analysis": {
       "p50Ms": 500,
-      "statements": 29
+      "statements": 18
     },
     "GET /apps/{id}/competitors/discovery": {
       "p50Ms": 1400,
@@ -644,11 +644,11 @@
     },
     "GET /apps/{id}/keywords/compare": {
       "p50Ms": 1250,
-      "statements": 15
+      "statements": 11
     },
     "GET /apps/{id}/keywords/compare?app=play": {
       "p50Ms": 2000,
-      "statements": 15
+      "statements": 11
     },
     "GET /apps/{id}/keywords/spider": {
       "p50Ms": 100,

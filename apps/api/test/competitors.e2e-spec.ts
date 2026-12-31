@@ -359,17 +359,17 @@ describe('CompetitorsController (e2e)', () => {
     ).body as KeywordComparison;
     const tracked = (await api.get(`/apps/${id}/keywords`).expect(200))
       .body as TrackedKeywordItem[];
+    const rows = comparison.rows.flatMap((row) =>
+      tracked
+        .filter(({ keywordId }) => keywordId === row.keywordId)
+        .map((item) => ({ row, item })),
+    );
 
     expect({
       theyRankYouDont: analysis.gaps.theyRankYouDont,
       youRankTheyDont: analysis.gaps.youRankTheyDont,
       outranked: analysis.gaps.outranked,
-    }).toEqual(
-      existingGapLists(
-        comparison,
-        new Map(tracked.map((item) => [item.keywordId, item])),
-      ),
-    );
+    }).toEqual(existingGapLists(rows, comparison.competitors));
   });
 
   it('leaves a delisted competitor out of every new list', async () => {
