@@ -1,0 +1,8 @@
+import { KEYWORD_TURN_WAIT_MS } from "@asobeast/shared";
+
+const MARGIN_MS = 5_000;
+
+export const PROXY_TIMEOUT_MS = 10_000;
+export const PAST_PROXY_DEADLINE_MS =
+  PROXY_TIMEOUT_MS + KEYWORD_TURN_WAIT_MS + MARGIN_MS;
+export const STATEMENT_TIMEOUT_MS = PAST_PROXY_DEADLINE_MS + MARGIN_MS;
