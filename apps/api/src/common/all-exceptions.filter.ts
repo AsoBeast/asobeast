@@ -247,18 +247,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
         health: exception.health,
       };
     }
-    if (exception instanceof KeywordLoadBusyError) {
-      this.logger.warn(exception.message);
-      return {
-        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-        error: 'Service Unavailable',
-        message: exception.message,
-        retryAfterSeconds: exception.retryAfterSeconds,
-        notStarted: true,
-      };
-    }
     if (
       exception instanceof StatementTimeoutError ||
+      exception instanceof KeywordLoadBusyError ||
       exception instanceof DatabaseBusyError ||
       exception instanceof DatabaseUnreachableError
     ) {
@@ -268,6 +259,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         error: 'Service Unavailable',
         message: exception.message,
         retryAfterSeconds: exception.retryAfterSeconds,
+        ...(exception instanceof KeywordLoadBusyError && { notStarted: true }),
       };
     }
     if (exception instanceof AiAllowanceExceededError) {
