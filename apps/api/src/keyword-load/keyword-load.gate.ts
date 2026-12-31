@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { KEYWORD_TURN_WAIT_MS } from '@asobeast/shared';
 import { type EndLoad, type KeywordLoad, LoadLane } from './load-lane';
 
 export const LARGE_LIST_FROM = 1_001;
-export const LOAD_WAIT_MS = 15_000;
 
 const SMALL_LISTS_BUDGET = 5_000;
 const SMALL_LISTS_SHARE = 2_000;
@@ -16,7 +16,7 @@ export class KeywordLoadGate {
   enter(
     load: KeywordLoad,
     left: AbortSignal,
-    waitMs = LOAD_WAIT_MS,
+    waitMs = KEYWORD_TURN_WAIT_MS,
   ): Promise<EndLoad> {
     const lane = load.keywords < LARGE_LIST_FROM ? this.small : this.large;
     return lane.enter(load, left, waitMs);

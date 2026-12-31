@@ -1,0 +1,28 @@
+export const KEYWORD_TURN_WAIT_MS = 15_000;
+
+export const KEYWORD_TURN_ROUTES = [
+  'GET portfolio',
+  'GET portfolio/history',
+  'GET portfolio/insights',
+  'GET apps/:id/audit',
+  'GET apps/:id/changes/impact',
+  'GET apps/:id/competitors/analysis',
+  'GET apps/:id/competitors/discovery',
+  'GET apps/:id/competitors/since-yesterday',
+  'GET apps/:id/keyword-fields/market',
+  'GET apps/:id/keywords',
+  'GET apps/:id/keywords/compare',
+  'GET apps/:id/localizations/:localization/targets',
+  'GET apps/:id/metadata/audit',
+  'GET apps/:id/peer-comparison',
+  'GET apps/:id/rank-distribution-history',
+  'GET apps/:id/rankings',
+  'GET apps/:id/rankings/compare',
+  'GET apps/:id/serp-movers',
+  'GET apps/:id/summary',
+  'GET apps/:id/visibility-history',
+  'PATCH apps/:id/keywords/:keywordId',
+  'POST apps/:id/keywords',
+  'POST apps/:id/metadata/coverage-preview',
+  'PUT apps/:id/localizations/:localization/targets',
+] as const;
