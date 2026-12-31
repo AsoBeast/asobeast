@@ -82,7 +82,7 @@ export function difficultySignals({
     (count) => count < STRENGTH_FLOOR_RATINGS,
   );
   const fresh = finiteNumbers(top10.map((app) => app.daysSinceRelease)).filter(
-    (days) => days <= ACTIVE_MARKET_MAX_DAYS,
+    (days) => days >= 0 && days <= ACTIVE_MARKET_MAX_DAYS,
   );
   const raised: Record<KeywordDifficultySignal, boolean> = {
     titleGap: targeting.length < TITLE_GAP_BELOW_TITLES,

@@ -155,6 +155,13 @@ describe('difficultySignals', () => {
     },
   );
 
+  it('counts an app out today as new and leaves out one not released yet', () => {
+    const releasedDaysAgo = (daysSinceRelease: number) =>
+      signalsOf(() => ({ title: 'Quiz Night', daysSinceRelease }));
+    expect(releasedDaysAgo(0)).toContain('activeMarket');
+    expect(releasedDaysAgo(-1)).not.toContain('activeMarket');
+  });
+
   it('judges only a page of ten results', () => {
     const open = () => ({ ratingCount: 5, daysSinceRelease: 5 });
     expect(signalsOf(open)).toEqual([
