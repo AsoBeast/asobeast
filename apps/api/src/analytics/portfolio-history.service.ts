@@ -39,6 +39,7 @@ export class PortfolioHistoryService {
     const tracked = await trackedLists(this.prisma, scope);
     if (tracked.length === 0) return emptyHistory(days);
 
+    stopOnceLeft(left);
     const newest = newestReference(tracked);
     const lists = await Promise.all(
       tracked.map((list) => chartedList(this.prisma, list, days)),
@@ -61,6 +62,7 @@ export class PortfolioHistoryService {
         }),
       );
     }
+    stopOnceLeft(left);
     const stamps = await this.prisma.changeEvent.findMany({
       where: {
         appId: { in: tracked.map(({ appId }) => appId) },

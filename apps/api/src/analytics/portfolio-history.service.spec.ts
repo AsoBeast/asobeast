@@ -265,32 +265,66 @@ describe('PortfolioHistoryService', () => {
     expect(mostAtOnce).toBe(1);
   });
 
-  it('reads no further once the client left', async () => {
-    const prisma = fakePrisma([veryLong]);
-    const answer = prisma.$queryRaw.getMockImplementation();
-    const client = new AbortController();
-    prisma.$queryRaw.mockImplementation((...sent) => {
-      if (readsDays(sent) && !readsScores(sent)) client.abort();
-      return answer?.(...sent) ?? Promise.resolve([]);
+  describe('once the client left', () => {
+    const leavingAt = (phase: (sent: readonly unknown[]) => boolean) => {
+      const prisma = fakePrisma([veryLong]);
+      const answer = prisma.$queryRaw.getMockImplementation();
+      const client = new AbortController();
+      prisma.$queryRaw.mockImplementation((...sent) => {
+        if (phase(sent)) client.abort();
+        return answer?.(...sent) ?? Promise.resolve([]);
+      });
+      return { prisma, client };
+    };
+
+    const readsChecks = (sent: readonly unknown[]) => !readsScores(sent);
+
+    it('reads nothing when it left before the scores', async () => {
+      const prisma = fakePrisma([quiet]);
+
+      await expect(
+        serviceOn(prisma).history(30, {}, AbortSignal.abort()),
+      ).rejects.toThrow(KeywordLoadBusyError);
+
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
     });
 
-    await expect(
-      serviceOn(prisma).history(30, {}, client.signal),
-    ).rejects.toThrow(KeywordLoadBusyError);
+    it('compares nothing when it left during the scores', async () => {
+      const { prisma, client } = leavingAt(readsScores);
 
-    expect(dayStatements(prisma)).toHaveLength(1);
-  });
+      await expect(
+        serviceOn(prisma).history(30, {}, client.signal),
+      ).rejects.toThrow(KeywordLoadBusyError);
 
-  it('compares nothing for a client that left before', async () => {
-    const prisma = fakePrisma([quiet]);
+      expect(prisma.$queryRaw.mock.calls.filter(readsChecks)).toEqual([]);
+    });
 
-    await expect(
-      serviceOn(prisma).history(30, {}, AbortSignal.abort()),
-    ).rejects.toThrow(KeywordLoadBusyError);
+    it('reads no further day', async () => {
+      const { prisma, client } = leavingAt(
+        (sent) => readsDays(sent) && readsChecks(sent),
+      );
 
-    expect(
-      prisma.$queryRaw.mock.calls.filter((sent) => !readsScores(sent)),
-    ).toEqual([]);
+      await expect(
+        serviceOn(prisma).history(30, {}, client.signal),
+      ).rejects.toThrow(KeywordLoadBusyError);
+
+      expect(dayStatements(prisma)).toHaveLength(1);
+    });
+
+    it('reads no listing change after the last day', async () => {
+      const { prisma, client } = leavingAt(
+        (sent) =>
+          readsDays(sent) &&
+          readsChecks(sent) &&
+          (sentSql(sent).values[0] as string[]).includes('2026-11-03'),
+      );
+
+      await expect(
+        serviceOn(prisma).history(7, {}, client.signal),
+      ).rejects.toThrow(KeywordLoadBusyError);
+
+      expect(prisma.changeEvent.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps an app whose keywords are all paused without a point', async () => {
