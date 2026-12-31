@@ -1,10 +1,7 @@
 import { RANK_DEPTH, Store, visibility } from '@asobeast/shared';
 import { TrackedRow } from './analytics.support';
-import {
-  HistoryMember,
-  ListingChangeStamp,
-  portfolioHistory,
-} from './portfolio-history';
+import { ListingChangeStamp } from './portfolio-history';
+import { HistoryWindow, wholeHistory } from './portfolio-history.fixture';
 
 const TODAY = new Date('2026-07-13T00:00:00Z');
 
@@ -38,7 +35,7 @@ const app = (
   rows: TrackedRow[],
   referenceDate: Date | null = TODAY,
   store: Store = 'APP_STORE',
-): HistoryMember => {
+): HistoryWindow => {
   nextApp += 1;
   return { appId: `app_${nextApp}`, store, rows, referenceDate };
 };
@@ -64,7 +61,7 @@ const QUIET = {
 
 describe('portfolioHistory', () => {
   it('answers no points before any app was checked', () => {
-    expect(portfolioHistory([app([], null)], 30)).toEqual({
+    expect(wholeHistory([app([], null)], 30)).toEqual({
       days: 30,
       points: [],
       previous: [],
@@ -73,7 +70,7 @@ describe('portfolioHistory', () => {
   });
 
   it('scores each checked day and counts the keywords in the top 10', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -98,7 +95,7 @@ describe('portfolioHistory', () => {
   });
 
   it('counts a move against the previous checked day of the same app', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('climbs', 10, [
@@ -141,7 +138,7 @@ describe('portfolioHistory', () => {
   });
 
   it('puts the days before the window in the previous period', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -170,7 +167,7 @@ describe('portfolioHistory', () => {
 
   it('dates every check by its calendar day and carries the last figures of an app forward', () => {
     const earlier = daysAgo(3);
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([row('fresh', 10, [[0, 1]])]),
         app([row('stale', 10, [[0, null]], earlier)], earlier),
@@ -186,7 +183,7 @@ describe('portfolioHistory', () => {
 
   it('counts a move only on the day the app was checked', () => {
     const earlier = daysAgo(2);
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('fresh', 10, [
@@ -224,7 +221,7 @@ describe('portfolioHistory', () => {
 
   it('compares a stale app across its own range', () => {
     const earlier = daysAgo(3);
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app(
           [
@@ -254,7 +251,7 @@ describe('portfolioHistory', () => {
 
   it('leaves an app out of the change when its latest check is before the range', () => {
     const earlier = daysAgo(7);
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app(
           [
@@ -293,7 +290,7 @@ describe('portfolioHistory', () => {
   });
 
   it('blends the apps checked on a day by the popularity of their keywords', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [app([row('a', 10, [[0, 1]])]), app([row('b', 5, [[0, 3]])])],
       7,
     );
@@ -302,7 +299,7 @@ describe('portfolioHistory', () => {
   });
 
   it('compares the newest day with the day the range began', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('climbs', 10, [
@@ -342,7 +339,7 @@ describe('portfolioHistory', () => {
   });
 
   it('answers no change when no app was checked the day the range began', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -358,7 +355,7 @@ describe('portfolioHistory', () => {
   });
 
   it('compares with the neighbouring day when the exact day was not checked', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -394,7 +391,7 @@ describe('portfolioHistory', () => {
       [1, null],
     ]);
 
-    const history = portfolioHistory([app([scored, other])], 7);
+    const history = wholeHistory([app([scored, other])], 7);
 
     expect(history.points[0].visibility).toBeCloseTo(50, 1);
     expect(history.points[1].visibility).toBeCloseTo(80, 1);
@@ -408,14 +405,14 @@ describe('portfolioHistory', () => {
       ]),
     );
 
-    const history = portfolioHistory([app(rows)], 7);
+    const history = wholeHistory([app(rows)], 7);
 
     expect(history.change.movers.up).toHaveLength(8);
     expect(history.change.movement.up).toBe(10);
   });
 
   it('reads a keyword checked the day before the range began at that check everywhere', () => {
-    const partial = portfolioHistory(
+    const partial = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -430,7 +427,7 @@ describe('portfolioHistory', () => {
       ],
       7,
     );
-    const whole = portfolioHistory(
+    const whole = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -467,7 +464,7 @@ describe('portfolioHistory', () => {
       },
     };
 
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -494,7 +491,7 @@ describe('portfolioHistory', () => {
   });
 
   it('never compares a keyword with a check two days from the range start', () => {
-    const history = portfolioHistory(
+    const history = wholeHistory(
       [
         app([
           row('a', 10, [
@@ -543,7 +540,7 @@ describe('portfolioHistory', () => {
     );
 
     it('counts a keyword still waiting for the newest check at its position of the day before in the tiles', () => {
-      const history = portfolioHistory([midRun()], 7);
+      const history = wholeHistory([midRun()], 7);
 
       expect(history.apps?.[0].change).toMatchObject({
         visibility: carried,
@@ -562,7 +559,7 @@ describe('portfolioHistory', () => {
     });
 
     it('draws the newest day with the same positions and every older day exactly', () => {
-      const history = portfolioHistory([midRun()], 7);
+      const history = wholeHistory([midRun()], 7);
 
       expect(
         history.points.map(({ date, top10 }) => ({ date, top10 })),
@@ -598,7 +595,7 @@ describe('portfolioHistory', () => {
           },
         };
       };
-      const history = portfolioHistory(
+      const history = wholeHistory(
         [
           app([
             firstScoredToday('a', 60, [
@@ -648,7 +645,7 @@ describe('portfolioHistory', () => {
         daysAgo(1),
       );
 
-      const history = portfolioHistory([current, lagging], 7);
+      const history = wholeHistory([current, lagging], 7);
 
       expect(
         history.points.map(({ date, top10 }) => ({ date, top10 })),
@@ -664,7 +661,7 @@ describe('portfolioHistory', () => {
 
   describe('an app whose latest check belongs to a keyword paused since', () => {
     it('reads its newest active day exactly', () => {
-      const history = portfolioHistory(
+      const history = wholeHistory(
         [app([row('a', 10, [[1, 2]]), row('b', 10, [[2, 6]])])],
         7,
       );
@@ -707,7 +704,7 @@ describe('portfolioHistory', () => {
       );
 
     it('splits the keywords of each checked day by rank', () => {
-      const history = portfolioHistory([rising(), falling()], 7);
+      const history = wholeHistory([rising(), falling()], 7);
 
       expect(history.bands).toEqual([
         {
@@ -734,7 +731,7 @@ describe('portfolioHistory', () => {
     it('answers each app with its own points and its change over the range', () => {
       const up = rising();
       const down = falling();
-      const history = portfolioHistory([up, down], 7);
+      const history = wholeHistory([up, down], 7);
       const [first, second] = history.apps ?? [];
 
       expect(first.appId).toBe(up.appId);
@@ -761,7 +758,7 @@ describe('portfolioHistory', () => {
     });
 
     it('counts what each app moved in its last run', () => {
-      const history = portfolioHistory([rising(), falling()], 30);
+      const history = wholeHistory([rising(), falling()], 30);
 
       expect(history.apps?.map((each) => each.lastRun)).toEqual([
         { up: 1, down: 0, entered: 0, lost: 0 },
@@ -795,7 +792,7 @@ describe('portfolioHistory', () => {
         ],
         earlier,
       );
-      const history = portfolioHistory([rising(), stale], 7);
+      const history = wholeHistory([rising(), stale], 7);
 
       expect(history.lastRun?.movement.up).toBe(1);
       expect(history.apps?.[1].lastRun).toEqual({
@@ -807,8 +804,8 @@ describe('portfolioHistory', () => {
     });
 
     it('never reads a check of the newest day or of two days ago as yesterday', () => {
-      const firstRun = portfolioHistory([app([row('new', 10, [[0, 4]])])], 7);
-      const skipped = portfolioHistory(
+      const firstRun = wholeHistory([app([row('new', 10, [[0, 4]])])], 7);
+      const skipped = wholeHistory(
         [
           app([
             row('skipped', 10, [
@@ -831,7 +828,7 @@ describe('portfolioHistory', () => {
     });
 
     it('compares only the keywords checked on both the newest day and the day before', () => {
-      const history = portfolioHistory(
+      const history = wholeHistory(
         [
           app([
             row('checked', 10, [
@@ -863,7 +860,7 @@ describe('portfolioHistory', () => {
     });
 
     it('answers no change for an app without a check when the range began', () => {
-      const history = portfolioHistory(
+      const history = wholeHistory(
         [rising(), app([row('new', 10, [[0, 4]])])],
         7,
       );
@@ -878,7 +875,7 @@ describe('portfolioHistory', () => {
     });
 
     it('pools the apps of each store and leaves out a store without apps', () => {
-      const both = portfolioHistory([rising(), rising(), falling()], 7);
+      const both = wholeHistory([rising(), rising(), falling()], 7);
 
       expect(
         both.stores?.map(({ store, apps, change }) => [
@@ -893,13 +890,13 @@ describe('portfolioHistory', () => {
         ['GOOGLE_PLAY', 1, 0, 0, 1],
       ]);
       expect(
-        portfolioHistory([rising()], 7).stores?.map(({ store }) => store),
+        wholeHistory([rising()], 7).stores?.map(({ store }) => store),
       ).toEqual(['APP_STORE']);
     });
 
     it('lists the fields each charted app changed itself per day, in listing order', () => {
       const own = rising();
-      const history = portfolioHistory([own], 7, [
+      const history = wholeHistory([own], 7, [
         stamp(own.appId, 'subtitle', 2),
         stamp(own.appId, 'title', 2),
         stamp(own.appId, 'title', 2),
