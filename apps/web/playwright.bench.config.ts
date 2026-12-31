@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import {
+  PROXY_TIMEOUT_MS,
+  STATEMENT_TIMEOUT_MS,
+} from "./e2e-bench/deadlines.mts";
 import { BENCH_API_URL, BENCH_WEB_PORT } from "./e2e-bench/personas.mts";
 
 const BENCH_REFUSAL =
@@ -45,7 +49,10 @@ export default defineConfig({
       url: `${BENCH_API_URL}/health`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { DATABASE_URL: databaseUrl },
+      env: {
+        DATABASE_URL: databaseUrl,
+        REQUEST_STATEMENT_TIMEOUT_MS: String(STATEMENT_TIMEOUT_MS),
+      },
     },
     {
       command: "pnpm build && pnpm start:standalone",
@@ -56,7 +63,7 @@ export default defineConfig({
         HOSTNAME: "127.0.0.1",
         PORT: String(BENCH_WEB_PORT),
         API_INTERNAL_URL: BENCH_API_URL,
-        API_PROXY_TIMEOUT_MS: "10000",
+        API_PROXY_TIMEOUT_MS: String(PROXY_TIMEOUT_MS),
         SENTRY_DSN: "",
       },
     },

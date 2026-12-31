@@ -5,6 +5,7 @@ import {
   PortfolioInsights,
   PortfolioSummary,
 } from '@asobeast/shared';
+import { ClientLeft } from '../common/async/client-left.decorator';
 import { PortfolioHistoryQueryDto } from './dto/portfolio-history-query.dto';
 import { PortfolioHistoryService } from './portfolio-history.service';
 import { PortfolioInsightsService } from './portfolio-insights.service';
@@ -49,10 +50,12 @@ export class PortfolioController {
   })
   getHistory(
     @Query() query: PortfolioHistoryQueryDto,
+    @ClientLeft() left: AbortSignal,
   ): Promise<PortfolioHistory> {
-    return this.historyReader.history(query.days, {
-      appId: query.appId,
-      store: query.store,
-    });
+    return this.historyReader.history(
+      query.days,
+      { appId: query.appId, store: query.store },
+      left,
+    );
   }
 }

@@ -398,7 +398,7 @@
     },
     "GET /portfolio/history": {
       "p50Ms": 150,
-      "statements": 16
+      "statements": 20
     },
     "GET /portfolio/insights": {
       "p50Ms": 150,
@@ -844,7 +844,7 @@
     },
     "GET /portfolio/history": {
       "p50Ms": 2500,
-      "statements": 16
+      "statements": 22
     },
     "GET /portfolio/insights": {
       "p50Ms": 1700,
