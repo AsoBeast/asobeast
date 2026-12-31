@@ -687,7 +687,7 @@ describe('KeywordsService.compare', () => {
     expect(scoreRead).not.toContain('stats');
   });
 
-  it('names the day of the own newest check', async () => {
+  it('answers the own newest checks beside the comparison', async () => {
     const service = buildService(
       buildPrisma([
         { appId: 'app1', keywordId: 'kwGap', position: null },
@@ -695,9 +695,11 @@ describe('KeywordsService.compare', () => {
       ]),
     );
 
-    const { checkedOn } = await service.checkedComparison('app1');
+    const { ownChecks } = await service.checkedComparison('app1');
 
-    expect(checkedOn).toEqual(new Map([['kwGap', utcDayOf(new Date())]]));
+    expect(ownChecks).toEqual(
+      new Map([['kwGap', { day: utcDayOf(new Date()), position: null }]]),
+    );
   });
 
   it("asks for the keyword's country", async () => {

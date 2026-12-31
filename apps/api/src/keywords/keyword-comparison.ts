@@ -1,12 +1,12 @@
 import { KeywordComparison } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { isGap, sortComparison, uncheckedApps } from './keyword-gaps';
-import { latestChecks } from './latest-checks';
+import { type LatestCheck, latestChecks } from './latest-checks';
 import { newestScores } from './newest-metrics';
 
 export interface CheckedComparison {
   comparison: KeywordComparison;
-  checkedOn: ReadonlyMap<string, string>;
+  ownChecks: ReadonlyMap<string, LatestCheck>;
 }
 
 export async function checkedComparison(
@@ -56,11 +56,6 @@ export async function checkedComparison(
 
   return {
     comparison: { competitors, rows: sortComparison(rows) },
-    checkedOn: new Map(
-      [...(latest.get(appId) ?? [])].map(([keywordId, { day }]) => [
-        keywordId,
-        day,
-      ]),
-    ),
+    ownChecks: latest.get(appId) ?? new Map<string, LatestCheck>(),
   };
 }

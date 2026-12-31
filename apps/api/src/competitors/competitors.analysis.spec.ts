@@ -52,7 +52,9 @@ const build = (
   const keywords = {
     checkedComparison: jest.fn().mockResolvedValue({
       comparison,
-      checkedOn: new Map([[entry.row.keywordId, CHECKED_ON]]),
+      ownChecks: new Map([
+        [entry.row.keywordId, { day: CHECKED_ON, position: you }],
+      ]),
     }),
   };
   const service = new CompetitorsService(

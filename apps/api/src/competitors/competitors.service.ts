@@ -154,7 +154,7 @@ export class CompetitorsService {
 
   async analysis(appId: string): Promise<CompetitorAnalysis> {
     await this.ensureApp(appId);
-    const [{ comparison, checkedOn }, primary, competitors] = await Promise.all(
+    const [{ comparison, ownChecks }, primary, competitors] = await Promise.all(
       [
         this.keywords.checkedComparison(appId),
         this.appRow({ id: appId }),
@@ -172,11 +172,8 @@ export class CompetitorsService {
     const scope = gapScope(appId, competitors);
     const rows = comparison.rows.map((row) => ({
       row,
-      item: gapFacts(row, checkedOn),
+      item: gapFacts(row, ownChecks),
     }));
-    const factsById = new Map(
-      rows.map(({ row, item }) => [row.keywordId, item]),
-    );
     const today = utcDayOf(new Date());
     const recent = await recentChecks(this.prisma, {
       ...threatReadScope(rows, scope),
@@ -190,7 +187,7 @@ export class CompetitorsService {
         ...competitors.map((competitor) => this.metadataRow(competitor, false)),
       ],
       gaps: {
-        ...existingGapLists(comparison, factsById),
+        ...existingGapLists(rows, comparison.competitors),
         ...competitorGapLists({ scope, rows, recent, today }),
       },
       positionMap: this.positionMap(primary, competitors, comparison),

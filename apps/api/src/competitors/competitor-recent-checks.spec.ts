@@ -101,6 +101,33 @@ describe('recentChecks', () => {
     );
   });
 
+  it.each([20, 40])(
+    'keeps the newest check first across the reads of %s competitors',
+    async (rivals) => {
+      const days = ['2026-11-01', '2026-11-03', '2026-11-02'];
+      const apps = [
+        'you',
+        ...Array.from({ length: rivals }, (_, index) => `rival-${index}`),
+      ];
+      const prisma = dayPrisma(
+        apps.flatMap((appId) =>
+          days.map((day) => ({
+            appId,
+            keywordId: 'k1',
+            date: new Date(day),
+            position: 4,
+          })),
+        ),
+      );
+
+      const checks = (await load(prisma, apps, ['k1'])).get('k1');
+
+      expect(
+        apps.map((appId) => checks?.get(appId)?.map(({ date }) => date)),
+      ).toEqual(apps.map(() => ['2026-11-03', '2026-11-02', '2026-11-01']));
+    },
+  );
+
   it('asks nothing without a keyword', async () => {
     const prisma = dayPrisma();
 
