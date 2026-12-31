@@ -127,6 +127,41 @@ for (const { market, open } of [
   });
 }
 
+test("a list read before keywords were added never hides them", async ({
+  page,
+}) => {
+  const release = Promise.withResolvers<void>();
+  let reads = 0;
+  await page.route("**/api/backend/apps/app-1/keywords?*", async (route) => {
+    const { searchParams } = new URL(route.request().url());
+    if (searchParams.get("country") !== "pl") return route.fallback();
+    reads += 1;
+    if (reads > 1) return route.fallback();
+    await release.promise;
+    await route.fulfill({ json: [] });
+  });
+  await page.route("**/api/backend/apps/app-1/keywords", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 201, json: [] })
+      : route.fallback(),
+  );
+  await page.goto("/apps/app-1/keywords");
+  await page.getByRole("button", { name: "Add keywords" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Keywords", { exact: true }).fill("busy hours");
+  await dialog.getByRole("combobox", { name: "Keyword market" }).click();
+  await page.getByRole("option", { name: /Poland/ }).click();
+  await dialog.getByRole("button", { name: "Add keywords" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+  const outdated = page.waitForResponse(/\/app-1\/keywords\?.*country=pl/);
+  release.resolve();
+  await (await outdated).finished();
+  await chooseKeywordMarket(page, /^Poland/);
+
+  await expect.poll(() => reads).toBe(2);
+});
+
 test("a draft is judged once the server is free again", async ({ page }) => {
   const previews = countPosts(page, /\/metadata\/coverage-preview$/);
   await answerBusy(

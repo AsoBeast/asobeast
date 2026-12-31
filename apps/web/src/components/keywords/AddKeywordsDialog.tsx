@@ -57,16 +57,18 @@ export function AddKeywordsDialog({
 
   const mutation = useMutation({
     mutationFn: async (list: string[]) => {
+      const listing = keywordsOptions(appId, market);
       const tracked = await Promise.race([
         queryClient
-          .fetchQuery({
-            ...keywordsOptions(appId, market),
-            networkMode: "always",
-          })
+          .fetchQuery({ ...listing, networkMode: "always" })
           .catch(() => null),
         nullAfter(COMPARE_WITHIN_MS),
       ]);
       await tryAgainIfBusy(() => addKeywords(appId, list, market));
+      await queryClient.cancelQueries({
+        queryKey: listing.queryKey,
+        exact: true,
+      });
       return tracked && newKeywords(list, tracked).length;
     },
     onSuccess: (added, list) => {
