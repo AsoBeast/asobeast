@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { hydrated } from "./hydrated.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 
@@ -6,6 +7,7 @@ const PAGE = "/apps/app-1/competitors";
 const DISCOVERY = "Apps you don’t track yet";
 const MATRIX = "Your position against every competitor";
 const MATRIX_CAPTION = "compared with each tracked competitor";
+const DISCOVERY_PATH = "/api/backend/apps/app-1/competitors/discovery";
 const COMPARE_PATH = "/api/backend/apps/app-1/keywords/compare";
 const COLLAPSED_COOKIE = "asobeast_collapsed";
 const HEIGHT_TOLERANCE = 64;
@@ -177,4 +179,52 @@ test("a comparison that fails leaves the rest of the page and loads on retry", a
 
   await expect(matrixOf(page)).toBeVisible();
   await expect(card.locator(":focus")).toHaveCount(1);
+});
+
+test("a discovery list that fails leaves the rest of the page and loads on retry", async ({
+  page,
+}) => {
+  let failing = true;
+  await page.route(
+    (url) =>
+      url.pathname === DISCOVERY_PATH && url.searchParams.get("days") === "90",
+    (route) =>
+      failing
+        ? route.fulfill({ status: 500, json: { statusCode: 500 } })
+        : route.fallback(),
+  );
+  await page.goto(PAGE);
+  const card = page.getByRole("region", { name: DISCOVERY });
+  await (await hydrated(card.getByRole("tab", { name: "90d" }))).click();
+
+  const failure = card
+    .getByRole("alert")
+    .filter({ hasText: "These apps could not be loaded" });
+  await expect(failure).toBeVisible();
+  await expect(matrixOf(page)).toBeVisible();
+
+  failing = false;
+  await failure.getByRole("button", { name: "Try again" }).press("Enter");
+
+  await expect(card.getByRole("table")).toBeVisible();
+  await expect(page.locator("body")).not.toBeFocused();
+});
+
+test("another discovery window reads again after one that failed", async ({
+  page,
+}) => {
+  await page.route(
+    (url) =>
+      url.pathname === DISCOVERY_PATH && url.searchParams.get("days") === "90",
+    (route) => route.fulfill({ status: 500, json: { statusCode: 500 } }),
+  );
+  await page.goto(PAGE);
+  const card = page.getByRole("region", { name: DISCOVERY });
+  await (await hydrated(card.getByRole("tab", { name: "90d" }))).click();
+  await expect(card.getByRole("alert")).toBeVisible();
+
+  await card.getByRole("tab", { name: "30d" }).click();
+
+  await expect(card.getByRole("table")).toBeVisible();
+  await expect(card.getByRole("alert")).toHaveCount(0);
 });
