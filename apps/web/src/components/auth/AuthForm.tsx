@@ -3,6 +3,7 @@
 import type { FormEvent, ReactNode, Ref } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/lib/use-hydrated";
 import { AuthPanel } from "./AuthCard";
 
 export type FieldReader = (name: string) => string;
@@ -26,6 +27,8 @@ export function AuthForm({
   footnote,
   children,
 }: AuthFormProps) {
+  const ready = useHydrated();
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked) return;
@@ -35,9 +38,19 @@ export function AuthForm({
 
   return (
     <AuthPanel>
-      <form ref={ref} onSubmit={submit} className="flex flex-col gap-4">
+      <form
+        method="post"
+        ref={ref}
+        onSubmit={submit}
+        className="flex flex-col gap-4"
+      >
         {children}
-        <Button type="submit" size="lg" aria-disabled={locked || undefined}>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!ready}
+          aria-disabled={locked || undefined}
+        >
           {pending ? <Loader2 className="animate-spin" /> : null}
           {submitLabel}
         </Button>

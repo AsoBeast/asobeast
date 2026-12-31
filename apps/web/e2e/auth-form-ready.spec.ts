@@ -78,10 +78,10 @@ const fieldsOf = (page: Page, { fill }: AuthFormCase) =>
 async function refuseRequest(page: Page, request: RegExp): Promise<void> {
   await page.route(request, (route) =>
     route.fulfill(
-      fulfillJson(401, {
-        statusCode: 401,
-        error: "Unauthorized",
-        message: "Invalid email or password",
+      fulfillJson(400, {
+        statusCode: 400,
+        error: "Bad Request",
+        message: "Refused",
         path: "/auth",
         timestamp: new Date().toISOString(),
       }),
@@ -105,6 +105,59 @@ async function fillWhileLoading(
   await page.goto(authForm.path, { waitUntil: "commit" });
   await fillFields(page, authForm);
   return scripts;
+}
+
+async function countSubmits(page: Page): Promise<() => Promise<number>> {
+  const submits = await page.evaluateHandle(() => {
+    const seen = { count: 0 };
+    document.addEventListener("submit", () => (seen.count += 1), true);
+    return seen;
+  });
+  return () => submits.evaluate(({ count }) => count);
+}
+
+for (const authForm of AUTH_FORMS) {
+  test(`${authForm.form} waits until the page is ready`, async ({
+    page,
+    context,
+  }) => {
+    const scripts = await fillWhileLoading(page, context, authForm);
+    const submits = await countSubmits(page);
+    const button = submitButton(page, authForm);
+
+    for (const { field } of fieldsOf(page, authForm)) {
+      await field.press("Enter");
+    }
+    await button.click({ force: true });
+
+    expect(await submits()).toBe(0);
+    await expect(button).toBeDisabled();
+
+    scripts.release();
+    await expect(button).toBeEnabled();
+    await expect(page).toHaveURL(authForm.path);
+  });
+}
+
+for (const authForm of AUTH_FORMS) {
+  test(`${authForm.form} shows the same page when the browser sends the form`, async ({
+    page,
+    context,
+  }) => {
+    await fillWhileLoading(page, context, authForm);
+
+    const sending = page.waitForRequest((request) =>
+      request.isNavigationRequest(),
+    );
+    await page.locator("form").evaluate((form: HTMLFormElement) => {
+      form.requestSubmit();
+    });
+
+    const { pathname, search } = new URL((await sending).url());
+    expect(`${pathname}${search}`).toBe(authForm.path);
+    await expect(submitButton(page, authForm)).toBeVisible();
+    await expect(page).toHaveURL(authForm.path);
+  });
 }
 
 for (const authForm of AUTH_FORMS) {
