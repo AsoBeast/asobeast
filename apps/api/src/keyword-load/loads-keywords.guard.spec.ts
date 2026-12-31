@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 
 const SOURCE_ROOT = join(__dirname, '..');
 const WHOLE_LIST_READ =
-  /\b(?:listTracked|trackedRows|keywordWindow|sparklineRows|trackedKeywordClasses|trackedListingVerdicts|loadSerpSnapshotDays|newestChecks|trackedLists|competitors\.discovery)\(/;
+  /\b(?:listTracked|checkedComparison|trackedRows|keywordWindow|sparklineRows|trackedKeywordClasses|trackedListingVerdicts|loadSerpSnapshotDays|newestChecks|trackedLists|competitors\.discovery)\(/;
 
 const BEHIND_A_MARKED_ROUTE = [
   'actions/action-preview.service.ts',
@@ -41,6 +41,7 @@ const DEFINES_A_READ = [
   'analytics/portfolio-history.reads.ts',
   'competitors/competitor-recent-checks.ts',
   'keywords/keyword-classes.ts',
+  'keywords/keyword-comparison.ts',
   'rankings/serp-snapshot-days.ts',
 ];
 

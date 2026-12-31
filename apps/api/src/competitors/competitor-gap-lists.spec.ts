@@ -1,6 +1,5 @@
 import {
   competitorGapLists,
-  GapRow,
   GapScope,
   gapCoverage,
   keywordGapsOf,
@@ -10,6 +9,7 @@ import {
   threatRows,
   winnableOf,
 } from './competitor-gap-lists';
+import { GapRow } from './competitor-gaps';
 import { CheckSeries } from './competitor-threats';
 import { gapEntry, OTHER, PRIMARY, RIVAL } from './competitor-gaps.fixture';
 
@@ -131,9 +131,9 @@ describe('keywordGapsOf', () => {
     expect(row?.lastCheckedOn).toBe('2026-10-29');
   });
 
-  it('answers no check day without a tracked item', () => {
+  it('answers no check day for a keyword never checked', () => {
     const [row] = keywordGapsOf(
-      [gapEntry({ positions: { [RIVAL]: 5 }, tracked: false })],
+      [gapEntry({ positions: { [RIVAL]: 5 }, latestCheckedOn: null })],
       scope(),
     );
 

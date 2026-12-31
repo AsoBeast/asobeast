@@ -333,7 +333,7 @@ A restrained radius scale by role: 4 px on tags and checkboxes, 6 px on buttons,
 
 - **Shape:** gently rounded (6 px), 36 px tall with 12 px side padding, dense size (14 px) at 500; `lg` is 40 px, `sm` 28 px in label size, `xs` 24 px, an icon button 36 px from `md` and 32 px below.
 - **Primary:** brand orange fill with near black ink (#1c1408), one per independent task in a view; hover darkens the fill one step. A trigger that only opens a dialog is outline, never primary.
-- **Outline:** surface fill with a hairline border, hover to surface 2; **Ghost:** no border, ink 2 text, hover to surface 2 and ink; **Link:** see Links. A control that starts a request stays focusable with `aria-disabled` and dims; it is never `disabled`.
+- **Outline:** surface fill with a hairline border, hover to surface 2; **Ghost:** no border, ink 2 text, hover to surface 2 and ink; **Link:** see Links. A control that starts a request stays focusable with `aria-disabled` and dims; it is never `disabled`. The one exception is the submit button of an auth form, which is `disabled` and dimmed until the page is ready.
 - **Focus:** a solid 2 px ink ring everywhere, offset by 2 px from a filled control (the primary button, a checked box, a switch); nothing translucent. An orange ring is about 2:1 on the page, so the ring is never orange.
 
 ### Pills

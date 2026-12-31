@@ -1,7 +1,9 @@
 import { toDateKey } from '../analytics/days';
+import { chunksOf } from '../common/chunks';
 import type { PrismaService } from '../prisma/prisma.service';
 
 const LEAST_SORT_MEMORY = '32MB';
+const CHECKS_PER_KEYWORD = 31;
 
 interface CheckColumns {
   keywordIds: string[];
@@ -19,11 +21,32 @@ interface AskedChecks {
   days: readonly Date[];
 }
 
+type DayRead = Omit<AskedChecks, 'keywordIds'>;
+
+export const dayReads = (
+  appIds: readonly string[],
+  days: readonly Date[],
+): DayRead[] => {
+  const daysPerRead = Math.max(
+    1,
+    Math.floor(CHECKS_PER_KEYWORD / appIds.length),
+  );
+  return chunksOf(days, daysPerRead).flatMap((part) =>
+    chunksOf(appIds, CHECKS_PER_KEYWORD).map((apps) => ({
+      appIds: apps,
+      days: part,
+    })),
+  );
+};
+
 interface DayRow {
   appId: string;
   date: Date;
   checks: CheckColumns;
 }
+
+export const newestDayFirst = (checks: readonly DayChecks[]): DayChecks[] =>
+  [...checks].sort((a, b) => b.date.getTime() - a.date.getTime());
 
 export async function dayChecks(
   prisma: PrismaService,

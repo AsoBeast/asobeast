@@ -2518,6 +2518,7 @@ export const RANKINGS_FAIL_COOKIE = "e2e-fail-rankings";
 export const BUSY_SUMMARY_COOKIE = "e2e-busy-summary";
 export const BUSY_ACTIONS_COOKIE = "e2e-busy-actions";
 export const BUSY_ONCE_COOKIE = "e2e-busy-once";
+export const MISSED_TURNS_COOKIE = "e2e-missed-turns";
 export const DAY_BUDGET_SPENT_COOKIE = "e2e-day-budget-spent";
 export const SLOW_PORTFOLIO_COOKIE = "e2e-slow-portfolio";
 

@@ -133,6 +133,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "AI settings in Admin",
         text: "If you run your own instance, a new AI tab in Admin lets the instance operator save an encrypted API key, optional base URL and model without restarting the server. A Test connection button checks the saved settings without spending any workspace allowance, and setting the provider key, base URL or model in the server environment keeps all three fields locked.",
       },
+      {
+        kind: "fixed",
+        title: "Sign in keeps what you type while the page loads",
+        text: "On a slow connection the button now stays dimmed until the page is ready, and what you typed or your password manager filled in before that is kept. The same goes for creating an account, joining a workspace and resetting your password.",
+      },
     ],
   },
   {

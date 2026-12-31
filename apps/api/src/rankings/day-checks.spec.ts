@@ -1,6 +1,6 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { sentSql } from '../prisma/sent-sql.fixture';
-import { dayChecks } from './day-checks';
+import { dayChecks, dayReads } from './day-checks';
 
 const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
 
@@ -22,6 +22,51 @@ const build = (rows: unknown[] = []) => {
     prisma: { withTransaction } as unknown as PrismaService,
   };
 };
+
+const names = (count: number) =>
+  Array.from({ length: count }, (_, index) => `app-${index + 1}`);
+
+const daysInReads = (apps: number, days: number) =>
+  dayReads(
+    names(apps),
+    Array.from({ length: days }, (_, index) => new Date(index)),
+  ).map((read) => [read.appIds.length, read.days.length]);
+
+describe('dayReads', () => {
+  it.each([
+    [
+      'many days of few apps',
+      3,
+      25,
+      [
+        [3, 10],
+        [3, 10],
+        [3, 5],
+      ],
+    ],
+    [
+      'one day at a time of many apps',
+      26,
+      2,
+      [
+        [26, 1],
+        [26, 1],
+      ],
+    ],
+    [
+      'the apps of one day in parts',
+      40,
+      1,
+      [
+        [31, 1],
+        [9, 1],
+      ],
+    ],
+    ['nothing without a day', 3, 0, []],
+  ])('reads %s', (_, apps, days, reads) => {
+    expect(daysInReads(apps, days)).toEqual(reads);
+  });
+});
 
 describe('dayChecks', () => {
   it('reads every app and day in one query', async () => {

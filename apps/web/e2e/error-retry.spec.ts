@@ -1,74 +1,74 @@
 import type { Page, Route } from "@playwright/test";
-import { hydrated } from "./hydrated.mts";
+import { PL_HISTORY_COOKIE } from "./fixtures.mts";
+import { chooseKeywordMarket } from "./keyword-controls.mts";
+import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 
-const DISCOVERY_PATH = "/api/backend/apps/app-1/competitors/discovery";
-const DISCOVERY_CARD = "Apps you don’t track yet";
+const KEYWORDS = "/apps/app-1/keywords";
+const KEYWORDS_PATH = "/api/backend/apps/app-1/keywords";
 
-const discoveryTable = (page: Page) =>
-  page.getByRole("region", { name: DISCOVERY_CARD }).getByRole("table");
+const polishKeyword = (page: Page) =>
+  page.getByRole("checkbox", { name: "Select minutnik skupienia" });
 
-const isDiscoveryRead = (url: URL) =>
-  url.pathname === DISCOVERY_PATH && url.searchParams.get("days") === "90";
+const isPolishRead = (url: URL) =>
+  url.pathname === KEYWORDS_PATH && url.searchParams.get("country") === "pl";
 
-async function openLongerWindow(page: Page): Promise<void> {
-  const longer = page
-    .getByRole("tablist", { name: "Discovery window" })
-    .getByRole("tab", { name: "90d" });
-  await hydrated(longer);
-  await longer.click();
-}
+const openPoland = (page: Page) => chooseKeywordMarket(page, /^Poland/);
 
-test("try again refetches a list that failed after the competitors page was open", async ({
+test.beforeEach(async ({ context }) => {
+  await seedCookies(context, { [PL_HISTORY_COOKIE]: "1" });
+});
+
+test("try again refetches a list that failed after the keywords page was open", async ({
   page,
 }) => {
   let failing = false;
-  await page.route(isDiscoveryRead, (route) =>
+  await page.route(isPolishRead, (route) =>
     failing
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback(),
   );
-  await page.goto("/apps/app-1/competitors");
+  await page.goto(KEYWORDS);
   await page.waitForLoadState("networkidle");
 
   failing = true;
-  await openLongerWindow(page);
+  await openPoland(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")
-    .filter({ hasText: "Competitors could not be loaded" });
+    .filter({ hasText: "Keywords could not be loaded" });
   await expect(boundary).toBeVisible({ timeout: 20_000 });
 
   failing = false;
   const refetched = page.waitForRequest((request) =>
-    isDiscoveryRead(new URL(request.url())),
+    isPolishRead(new URL(request.url())),
   );
   await boundary.getByRole("button", { name: "Try again" }).click();
   await refetched;
 
   await expect(boundary).toBeHidden();
-  await expect(page).toHaveURL(/days=90/);
-  await expect(discoveryTable(page)).toBeVisible();
+  await expect(page).toHaveURL(/country=pl/);
+  await expect(polishKeyword(page)).toBeVisible();
 });
 
 test("a double press on try again refetches once and keeps the page", async ({
   page,
 }) => {
   let failing = false;
-  await page.route(isDiscoveryRead, (route) =>
+  await page.route(isPolishRead, (route) =>
     failing
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback(),
   );
-  await page.goto("/apps/app-1/competitors");
+  await page.goto(KEYWORDS);
   await page.waitForLoadState("networkidle");
 
   failing = true;
-  await openLongerWindow(page);
+  await openPoland(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")
-    .filter({ hasText: "Competitors could not be loaded" });
+    .filter({ hasText: "Keywords could not be loaded" });
   await expect(boundary).toBeVisible({ timeout: 20_000 });
 
   failing = false;
@@ -77,12 +77,12 @@ test("a double press on try again refetches once and keeps the page", async ({
   });
   const reads: string[] = [];
   page.on("request", (request) => {
-    if (isDiscoveryRead(new URL(request.url()))) reads.push(request.url());
+    if (isPolishRead(new URL(request.url()))) reads.push(request.url());
   });
   await boundary.getByRole("button", { name: "Try again" }).dblclick();
 
   await expect(boundary).toBeHidden();
-  await expect(discoveryTable(page)).toBeVisible();
+  await expect(polishKeyword(page)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-kept", "true");
   expect(reads).toHaveLength(1);
 });
@@ -106,14 +106,14 @@ test("try again also recovers the shell reads that failed with the page", async 
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback();
   await page.route(isShellRead, answer);
-  await page.route(isDiscoveryRead, answer);
+  await page.route(isPolishRead, answer);
 
-  await page.goto("/apps/app-1/competitors");
-  await openLongerWindow(page);
+  await page.goto(KEYWORDS);
+  await openPoland(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")
-    .filter({ hasText: "Competitors could not be loaded" });
+    .filter({ hasText: "Keywords could not be loaded" });
   await expect(boundary).toBeVisible({ timeout: 20_000 });
 
   const sidebar = page.getByRole("navigation", { name: "Main" });
@@ -135,20 +135,20 @@ test("try again also recovers the shell reads that failed with the page", async 
 
 test("try again keeps focus off the page body", async ({ page }) => {
   let failing = false;
-  await page.route(isDiscoveryRead, (route) =>
+  await page.route(isPolishRead, (route) =>
     failing
       ? route.fulfill({ status: 500, json: { statusCode: 500 } })
       : route.fallback(),
   );
-  await page.goto("/apps/app-1/competitors");
+  await page.goto(KEYWORDS);
   await page.waitForLoadState("networkidle");
 
   failing = true;
-  await openLongerWindow(page);
+  await openPoland(page);
   const boundary = page
     .getByRole("main")
     .getByRole("alert")
-    .filter({ hasText: "Competitors could not be loaded" });
+    .filter({ hasText: "Keywords could not be loaded" });
   await expect(boundary).toBeVisible({ timeout: 20_000 });
 
   failing = false;

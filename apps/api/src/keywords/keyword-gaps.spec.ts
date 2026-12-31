@@ -1,9 +1,10 @@
-import { positionKey, uncheckedApps } from './keyword-gaps';
+import { uncheckedApps } from './keyword-gaps';
+import type { LatestChecks } from './latest-checks';
 
 describe('uncheckedApps', () => {
-  const latest = new Map<string, number | null>([
-    [positionKey('you', 'kw'), null],
-    [positionKey('rival', 'kw'), 4],
+  const latest: LatestChecks = new Map([
+    ['you', new Map([['kw', { day: '2026-11-03', position: null }]])],
+    ['rival', new Map([['kw', { day: '2026-11-03', position: 4 }]])],
   ]);
 
   it('keeps an app checked and not found out of the list', () => {
