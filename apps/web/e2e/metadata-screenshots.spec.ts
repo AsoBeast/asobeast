@@ -2,14 +2,13 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./session.mts";
 import { UNREAD_MARKET_COOKIE } from "./fixtures.mts";
+import { LANDSCAPE_PIXELS, renditionWidth } from "./rendition.mts";
 import { seedCookies } from "./routes.mts";
 
 const strip = (page: Page) =>
   page.getByRole("list", { name: "Screenshots in store order" });
 
 const STRIP_HEIGHT = 224;
-const LANDSCAPE_PIXELS =
-  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAC0lEQVR4nGNoAAMACocDAcTGH2YAAAAASUVORK5CYII=";
 const PORTRAIT_PIXELS =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAIAAAAW4yFwAAAADklEQVR4nGPo6OhgAGIADMgDMYVmI7sAAAAASUVORK5CYII=";
 
@@ -28,11 +27,7 @@ const routeScreenshot = (page: Page, file: string, pixels: string) =>
   );
 
 const requestedWidth = (page: Page, name: string) =>
-  strip(page)
-    .getByRole("img", { name, exact: true })
-    .evaluate((node: HTMLImageElement) =>
-      Number(new URL(node.currentSrc).searchParams.get("w")),
-    );
+  renditionWidth(strip(page).getByRole("img", { name, exact: true }));
 
 const boxOf = async (page: Page, name: string) => {
   const image = strip(page).getByRole("img", { name, exact: true });

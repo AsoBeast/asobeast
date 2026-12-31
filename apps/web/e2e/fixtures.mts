@@ -2518,6 +2518,7 @@ export const RANKINGS_FAIL_COOKIE = "e2e-fail-rankings";
 export const BUSY_SUMMARY_COOKIE = "e2e-busy-summary";
 export const BUSY_ACTIONS_COOKIE = "e2e-busy-actions";
 export const BUSY_ONCE_COOKIE = "e2e-busy-once";
+export const MISSED_TURNS_COOKIE = "e2e-missed-turns";
 export const DAY_BUDGET_SPENT_COOKIE = "e2e-day-budget-spent";
 export const SLOW_PORTFOLIO_COOKIE = "e2e-slow-portfolio";
 
@@ -4672,19 +4673,24 @@ DATASETS[APP_GP_POSTING_ID] = {
   detail: { ...APP_GP_DETAIL, id: APP_GP_POSTING_ID, name: "Posting Lab" },
 };
 
-export const APP_TYPING_ID = "app-typing";
-
-DATASETS[APP_TYPING_ID] = {
-  ...DATASETS[APP_POSTING_ID],
-  detail: { ...APP_1_DETAIL, id: APP_TYPING_ID, name: "Typing Lab" },
+export const TYPING_APPS = {
+  chromium: { appStore: "app-typing", googlePlay: "app-gp-typing" },
+  webkit: {
+    appStore: "app-typing-webkit",
+    googlePlay: "app-gp-typing-webkit",
+  },
 };
 
-export const APP_GP_TYPING_ID = "app-gp-typing";
-
-DATASETS[APP_GP_TYPING_ID] = {
-  ...DATASETS[APP_GP_POSTING_ID],
-  detail: { ...APP_GP_DETAIL, id: APP_GP_TYPING_ID, name: "Typing Lab" },
-};
+for (const { appStore, googlePlay } of Object.values(TYPING_APPS)) {
+  DATASETS[appStore] = {
+    ...DATASETS[APP_POSTING_ID],
+    detail: { ...APP_1_DETAIL, id: appStore, name: "Typing Lab" },
+  };
+  DATASETS[googlePlay] = {
+    ...DATASETS[APP_GP_POSTING_ID],
+    detail: { ...APP_GP_DETAIL, id: googlePlay, name: "Typing Lab" },
+  };
+}
 
 export const APP_GP_NO_TERMS_ID = "app-gp-no-terms";
 

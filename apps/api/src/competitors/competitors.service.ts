@@ -15,7 +15,6 @@ import {
   parseStoreUrl,
   PositionMapPoint,
   THREAT_WINDOW_DAYS,
-  TrackedKeywordItem,
   utcDayOf,
   visibility,
 } from '@asobeast/shared';
@@ -26,12 +25,11 @@ import { KeywordsService } from '../keywords/keywords.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   competitorGapLists,
-  GapRow,
   GapScope,
   threatReadScope,
   wasChecked,
 } from './competitor-gap-lists';
-import { existingGapLists } from './competitor-gaps';
+import { existingGapLists, gapFacts } from './competitor-gaps';
 import { recentChecks } from './competitor-recent-checks';
 import { aggregateDiscovery } from './discovery';
 import { loadDiscoveryRows } from './discovery-rows';
@@ -67,12 +65,6 @@ const gapScope = (primaryId: string, competitors: AppRow[]): GapScope => ({
     delisted: competitor.delistedAt !== null,
   })),
 });
-
-const gapRows = (
-  comparison: KeywordComparison,
-  tracked: ReadonlyMap<string, TrackedKeywordItem>,
-): GapRow[] =>
-  comparison.rows.map((row) => ({ row, item: tracked.get(row.keywordId) }));
 
 @Injectable()
 export class CompetitorsService {
@@ -162,31 +154,32 @@ export class CompetitorsService {
 
   async analysis(appId: string): Promise<CompetitorAnalysis> {
     await this.ensureApp(appId);
-    const [comparison, tracked, primary, competitors] = await Promise.all([
-      this.keywords.compare(appId, false),
-      this.keywords.listTracked(appId),
-      this.appRow({ id: appId }),
-      this.prisma.app.findMany({
-        where: { primaryAppId: appId },
-        orderBy: { createdAt: 'asc' },
-        select: this.appSelect(),
-      }),
-    ]);
+    const [{ comparison, ownChecks }, primary, competitors] = await Promise.all(
+      [
+        this.keywords.checkedComparison(appId),
+        this.appRow({ id: appId }),
+        this.prisma.app.findMany({
+          where: { primaryAppId: appId },
+          orderBy: { createdAt: 'asc' },
+          select: this.appSelect(),
+        }),
+      ],
+    );
     if (!primary) {
       throw new NotFoundException(`App ${appId} not found`);
     }
 
-    const trackedById = new Map(tracked.map((item) => [item.keywordId, item]));
     const scope = gapScope(appId, competitors);
-    const rows = gapRows(comparison, trackedById);
+    const rows = comparison.rows.map((row) => ({
+      row,
+      item: gapFacts(row, ownChecks),
+    }));
     const today = utcDayOf(new Date());
-    const read = threatReadScope(rows, scope);
-    const recent = await recentChecks(
-      this.prisma,
-      read.appIds,
-      read.keywordIds,
-      addUtcDays(today, -(THREAT_WINDOW_DAYS + 1)),
-    );
+    const recent = await recentChecks(this.prisma, {
+      ...threatReadScope(rows, scope),
+      since: addUtcDays(today, -(THREAT_WINDOW_DAYS + 1)),
+      today,
+    });
 
     return {
       metadataComparison: [
@@ -194,7 +187,7 @@ export class CompetitorsService {
         ...competitors.map((competitor) => this.metadataRow(competitor, false)),
       ],
       gaps: {
-        ...existingGapLists(comparison, trackedById),
+        ...existingGapLists(rows, comparison.competitors),
         ...competitorGapLists({ scope, rows, recent, today }),
       },
       positionMap: this.positionMap(primary, competitors, comparison),

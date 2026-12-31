@@ -1,9 +1,14 @@
 import type { NextRequest } from "next/server";
-import type { ApiErrorEnvelope } from "@asobeast/shared";
+import {
+  KEYWORD_TURN_ROUTES,
+  KEYWORD_TURN_WAIT_MS,
+  type ApiErrorEnvelope,
+} from "@asobeast/shared";
 import { AI_ANSWER_WAIT_MS, waitsForAiAnswer } from "./ai-answer-routes";
 import { FORWARDED_FOR_HEADER, trustedClientAddress } from "./client-address";
 import { localeHeader } from "./locale-header";
 import { RequestBodyTooLargeError, readBoundedBody } from "./request-body";
+import { matchesAnyOf } from "./route-match";
 
 const API_BASE = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
 const UPSTREAM_TIMEOUT_MS = Number(process.env.API_PROXY_TIMEOUT_MS ?? 30_000);
@@ -155,9 +160,14 @@ function upstreamPath(segments: string[]): string | null {
     : segments.map(encodeURIComponent).join("/");
 }
 
+const waitsForTurn = matchesAnyOf(KEYWORD_TURN_ROUTES);
+
 function upstreamTimeoutMs(method: string, segments: string[]): number {
-  return waitsForAiAnswer(method, segments)
-    ? Math.max(UPSTREAM_TIMEOUT_MS, AI_ANSWER_WAIT_MS)
+  if (waitsForAiAnswer(method, segments)) {
+    return Math.max(UPSTREAM_TIMEOUT_MS, AI_ANSWER_WAIT_MS);
+  }
+  return waitsForTurn(method, segments)
+    ? UPSTREAM_TIMEOUT_MS + KEYWORD_TURN_WAIT_MS
     : UPSTREAM_TIMEOUT_MS;
 }
 

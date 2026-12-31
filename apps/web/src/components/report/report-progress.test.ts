@@ -23,8 +23,9 @@ import type {
   FirstRunStatus,
   TrackedKeywordItem,
 } from "@asobeast/shared";
-import { getFirstRun } from "@/lib/api";
+import { ApiError, getFirstRun } from "@/lib/api";
 import { FIRST_RUN_POLL_MS } from "@/lib/queries";
+import { retryDelayFor, shouldRetry } from "@/lib/query-retry";
 import {
   awaitsFigures,
   FAST_POLLS,
@@ -310,6 +311,80 @@ describe("reportProgressOptions", () => {
     expect(report.shown()).toEqual(NEW);
   });
 
+  describe("while the server puts a figure off", () => {
+    const missedTurn = () =>
+      new ApiError({
+        statusCode: 503,
+        error: "Service Unavailable",
+        message: "The server is busy with other requests.",
+        path: "/apps/app-1/summary",
+        timestamp: "2026-12-31T12:00:00.000Z",
+        retryAfterSeconds: 5,
+        notStarted: true,
+      });
+
+    function openReport(summary: () => Promise<unknown>) {
+      const { client } = setUp();
+      client.setDefaultOptions({
+        queries: { retry: shouldRetry, retryDelay: retryDelayFor },
+      });
+      const keywords = vi.fn(async () => "new keywords");
+      const actions = figureOf({
+        queryKey: ACTIONS,
+        queryFn: async () => actionsOf("day 1"),
+      });
+      const audit = figureOf({
+        queryKey: AUDIT,
+        queryFn: async () => auditOf("completed"),
+      });
+      const options = reportProgressOptions(
+        "app-1",
+        [
+          figureOf({ queryKey: KEYWORDS, queryFn: keywords }),
+          figureOf({ queryKey: SUMMARY, queryFn: summary }),
+          actions,
+          audit,
+        ],
+        { actions, audit },
+      );
+      const poll = () => client.fetchQuery({ ...options, staleTime: 0 });
+      return { client, keywords, poll };
+    }
+
+    it("asks again for that figure alone", async () => {
+      const summary = vi
+        .fn<() => Promise<unknown>>()
+        .mockRejectedValueOnce(missedTurn())
+        .mockRejectedValueOnce(missedTurn())
+        .mockResolvedValue("new summary");
+      const { client, keywords, poll } = openReport(summary);
+      answerRun(run(3));
+      await poll();
+      answerRun(run(4));
+
+      const read = poll();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await read;
+
+      expect(client.getQueryData(SUMMARY)).toBe("new summary");
+      expect(summary).toHaveBeenCalledTimes(3);
+      expect(keywords).toHaveBeenCalledTimes(1);
+    });
+
+    it("never reads the other figures more than twice for it", async () => {
+      const { keywords, poll } = openReport(() => Promise.reject(missedTurn()));
+      answerRun(run(3));
+      await poll();
+      answerRun(run(4));
+
+      const read = expect(poll()).rejects.toBeInstanceOf(ApiError);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      await read;
+
+      expect(keywords.mock.calls.length).toBeLessThanOrEqual(2);
+    });
+  });
+
   it("writes nothing when the run moves on between the reads", async () => {
     const report = setUp();
     answerRun(run(3));
@@ -402,7 +477,9 @@ describe("reportProgressOptions", () => {
     }
     const settled = vi.fn();
     const poll = () =>
-      client.fetchQuery({ ...options, staleTime: 0 }).then(settled, settled);
+      client
+        .fetchQuery({ ...options, staleTime: 0, retry: false })
+        .then(settled, settled);
     answerRun(run(3));
     await poll();
     settled.mockClear();

@@ -6,6 +6,7 @@ import { AccountPlanService } from './account-plan.service';
 import { AccountPreferencesService } from './account-preferences.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { ApiTokenStore } from './api-token-store';
 import { SessionStore } from './session-store';
 import { CredentialResolver } from './credential-resolver';
 import { WorkspaceTeamController } from './workspace-team.controller';
@@ -58,6 +59,7 @@ import { EntrySteps } from './entry-steps';
     TrialClaimBackfill,
     PasswordResetService,
     SessionStore,
+    ApiTokenStore,
     PublicWebUrl,
     VerificationMailer,
     RecoveryMailer,

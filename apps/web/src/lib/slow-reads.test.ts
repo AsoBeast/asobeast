@@ -115,6 +115,26 @@ describe("slowReadNotes", () => {
     expect(note()).toBe(SLOW);
   });
 
+  it("names every wait of a read the server keeps putting off", async () => {
+    client.setDefaultOptions({ queries: { retry: 5, retryDelay: 30_000 } });
+    const { note } = watch(client);
+    read(
+      client,
+      "summary",
+      () =>
+        new Promise((_resolve, reject) =>
+          setTimeout(() => reject(busyAnswer(30)), 15_000),
+        ),
+    );
+
+    for (const _try of ["first", "second", "third"]) {
+      await after(15_100);
+      expect(note()).toBe(BUSY);
+      await after(30_000);
+      expect(note()).toBe(SLOW);
+    }
+  });
+
   it("keeps counting from the start when the viewer leaves and returns", async () => {
     const first = watch(client);
     read(client, "summary", () => new Promise(() => undefined));

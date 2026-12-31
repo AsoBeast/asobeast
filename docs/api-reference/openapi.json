@@ -1619,6 +1619,7 @@
     },
     "/billing/checkout": {
       "post": {
+        "description": "Owner only, through a signed in session. A personal API token answers 403.",
         "operationId": "BillingController_checkout",
         "parameters": [],
         "requestBody": {
@@ -1651,6 +1652,7 @@
     },
     "/billing/portal": {
       "post": {
+        "description": "Owner only, through a signed in session. A personal API token answers 403.",
         "operationId": "BillingController_portal",
         "parameters": [],
         "responses": {

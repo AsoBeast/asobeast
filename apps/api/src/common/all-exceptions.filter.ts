@@ -72,6 +72,7 @@ type ResolvedError = Pick<
   | 'rateLimit'
   | 'aiAllowance'
   | 'retryAfterSeconds'
+  | 'notStarted'
   | 'storeReply'
   | 'keptReply'
 > & { health?: HealthStatus };
@@ -258,6 +259,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         error: 'Service Unavailable',
         message: exception.message,
         retryAfterSeconds: exception.retryAfterSeconds,
+        ...(exception instanceof KeywordLoadBusyError && { notStarted: true }),
       };
     }
     if (exception instanceof AiAllowanceExceededError) {

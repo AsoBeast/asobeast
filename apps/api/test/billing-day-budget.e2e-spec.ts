@@ -4,6 +4,7 @@ import {
   PLAN_LIMITS,
   SESSION_COOKIE,
   type ApiErrorEnvelope,
+  type RateLimitDetail,
   type WorkspaceTeam,
 } from '@asobeast/shared';
 import * as argon2 from 'argon2';
@@ -23,6 +24,7 @@ import {
 } from './helpers/burn-headroom';
 import { OWNER, sessionCookieOf } from './helpers/session';
 import {
+  holdPlaces,
   spendDayBudget,
   spendReadBudget,
   spendWriteBudget,
@@ -32,6 +34,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUESTS_PER_DAY = PLAN_LIMITS.indie.apiRequestsPerDay as number;
 const READS_PER_MINUTE = PLAN_LIMITS.indie.apiRequestsPerMinute as number;
 const WRITES_PER_MINUTE = PLAN_LIMITS.indie.apiWritesPerMinute as number;
+const PARALLEL_PLACES = PLAN_LIMITS.indie.apiConcurrentRequests as number;
 const OWNER_TOKEN = `asob_${'dayowner'.padEnd(48, '3')}`;
 const BILLING_READS = ['/auth/me', '/auth/plan', '/billing/catalog'];
 const BILLING_WRITES = [
@@ -40,7 +43,7 @@ const BILLING_WRITES = [
   '/billing/reconcile',
 ];
 
-describe('Session routes past the day budget (e2e)', () => {
+describe('Session routes past the budgets of the workspace (e2e)', () => {
   jest.setTimeout(30_000);
 
   let harness: BillingHarness;
@@ -49,6 +52,27 @@ describe('Session routes past the day budget (e2e)', () => {
     await harness.owner.get('/apps').expect(200);
     expect(await spendDayBudget(harness.app, REQUESTS_PER_DAY)).toBe(1);
   };
+
+  const spendTheMinute = async () => {
+    await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+    await harness.owner.get('/apps').expect(200);
+    await harness.owner.post('/apps').send({}).expect(400);
+    expect(
+      await spendReadBudget(harness.app, READS_PER_MINUTE, WORKSPACE),
+    ).toBe(1);
+    expect(
+      await spendWriteBudget(harness.app, WRITES_PER_MINUTE, WORKSPACE),
+    ).toBe(1);
+  };
+
+  const holdEveryPlace = () =>
+    holdPlaces(harness.app, PARALLEL_PLACES, WORKSPACE);
+
+  const LIMITS = [
+    { window: 'day', limit: REQUESTS_PER_DAY, spend: spendTheDay },
+    { window: 'minute', limit: READS_PER_MINUTE, spend: spendTheMinute },
+    { window: 'concurrent', limit: PARALLEL_PLACES, spend: holdEveryPlace },
+  ] as const;
 
   const withToken = (call: request.Test) =>
     call.set('Authorization', `Bearer ${OWNER_TOKEN}`);
@@ -66,14 +90,19 @@ describe('Session routes past the day budget (e2e)', () => {
       .post('/auth/logout')
       .set('Cookie', cookie);
 
-  const expectDayRefusal = (response: request.Response) => {
+  const expectRefusal = (
+    response: request.Response,
+    detail: Partial<RateLimitDetail>,
+  ) => {
     expect(response.status).toBe(429);
     expect((response.body as ApiErrorEnvelope).rateLimit).toMatchObject({
-      window: 'day',
-      limit: REQUESTS_PER_DAY,
+      ...detail,
       upgradeTo: 'ultimate',
     });
   };
+
+  const expectDayRefusal = (response: request.Response) =>
+    expectRefusal(response, { window: 'day', limit: REQUESTS_PER_DAY });
 
   beforeAll(async () => {
     harness = await startBillingHarness();
@@ -110,11 +139,14 @@ describe('Session routes past the day budget (e2e)', () => {
     expect(served.headers['ratelimit-limit']).toBe(String(READS_PER_MINUTE));
   });
 
-  it('opens the billing portal', async () => {
-    await spendTheDay();
+  it.each(LIMITS)(
+    'opens the billing portal past the $window limit',
+    async ({ spend }) => {
+      await spend();
 
-    await harness.owner.post('/billing/portal').expect(200);
-  });
+      await harness.owner.post('/billing/portal').expect(200);
+    },
+  );
 
   it('starts a checkout for a workspace that never paid', async () => {
     await resetBillingState(harness);
@@ -167,14 +199,36 @@ describe('Session routes past the day budget (e2e)', () => {
     },
   );
 
-  it('holds an api token that opens the portal to the day', async () => {
+  it('holds an api token that reconciles to the day', async () => {
     await spendTheDay();
 
     expectDayRefusal(
       await withToken(
-        request(harness.app.getHttpServer()).post('/billing/portal'),
+        request(harness.app.getHttpServer()).post('/billing/reconcile'),
       ),
     );
+  });
+
+  it.each(['/billing/portal', '/billing/checkout'])(
+    'opens %s for a session and never for an api token',
+    async (path) => {
+      const body = { priceId: 'price_TestUltimateMonthly' };
+
+      const refused = await withToken(
+        request(harness.app.getHttpServer()).post(path).send(body),
+      ).expect(403);
+
+      expect((refused.body as ApiErrorEnvelope).message).toContain(
+        'needs a signed in session',
+      );
+      await harness.owner.post(path).send(body).expect(200);
+    },
+  );
+
+  it('still reconciles for an api token with write scope', async () => {
+    await withToken(
+      request(harness.app.getHttpServer()).post('/billing/reconcile'),
+    ).expect(200);
   });
 
   it('serves a token that comes beside a session as the session', async () => {
@@ -257,12 +311,14 @@ describe('Session routes past the day budget (e2e)', () => {
       );
     }
 
-    const served = await harness.owner.get('/auth/me').expect(200);
+    await spendDayBudget(harness.app, 0);
+    const served = await harness.owner.get('/apps').expect(200);
     expect(served.headers['ratelimit-remaining']).toBe('0');
   });
 
   it('still holds the billing reads to the minute', async () => {
     await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+    await harness.owner.get('/auth/plan').expect(200);
     await spendTheDay();
     await spendReadBudget(harness.app, READS_PER_MINUTE);
 
@@ -300,11 +356,12 @@ describe('Session routes past the day budget (e2e)', () => {
         },
         include: { tokens: true },
       });
-      const session = await harness.app.get(AuthService).openSession(user);
+      const auth = harness.app.get(AuthService);
       return {
         id: user.id,
         tokenId: user.tokens[0].id,
-        cookie: `${SESSION_COOKIE}=${session}`,
+        cookie: `${SESSION_COOKIE}=${await auth.openSession(user)}`,
+        secondCookie: `${SESSION_COOKIE}=${await auth.openSession(user)}`,
       };
     };
 
@@ -335,6 +392,8 @@ describe('Session routes past the day budget (e2e)', () => {
       return {
         get: (path: string) =>
           request(server).get(path).set('Authorization', authorization),
+        post: (path: string) =>
+          request(server).post(path).set('Authorization', authorization),
         delete: (path: string) =>
           request(server).delete(path).set('Authorization', authorization),
       };
@@ -349,43 +408,92 @@ describe('Session routes past the day budget (e2e)', () => {
       }),
     );
 
-    it.each(ROLES)('lets the %s find and revoke it', async (role) => {
-      const { cookie, tokenId } = await seedPerson(role);
-      await spendTheDay();
+    describe.each(LIMITS)(
+      'past the $window limit of the workspace',
+      ({ window, limit, spend }) => {
+        it.each(ROLES)('lets the %s find and revoke it', async (role) => {
+          const { cookie, tokenId } = await seedPerson(role);
+          await spend();
 
-      const listed = await as(cookie).get('/auth/tokens').expect(200);
-      expect(listed.body).toEqual([expect.objectContaining({ id: tokenId })]);
-      await as(cookie).delete(`/auth/tokens/${tokenId}`).expect(204);
+          const listed = await as(cookie).get('/auth/tokens').expect(200);
+          expect(listed.body).toEqual([
+            expect.objectContaining({ id: tokenId }),
+          ]);
+          await as(cookie).delete(`/auth/tokens/${tokenId}`).expect(204);
 
-      await withLeakedToken().get('/apps').expect(401);
-    });
+          await withLeakedToken().get('/apps').expect(401);
+        });
 
-    it.each(ROLES)(
-      'lets the %s change the password, which ends every token and session',
-      async (role) => {
-        const { cookie } = await seedPerson(role);
-        await spendTheDay();
+        it.each(ROLES)(
+          'lets the %s change the password, which ends every token and session',
+          async (role) => {
+            const { cookie } = await seedPerson(role);
+            await spend();
 
-        const changed = await changePassword(cookie).expect(200);
+            const changed = await changePassword(cookie).expect(200);
 
-        await withLeakedToken().get('/apps').expect(401);
-        await as(cookie).get('/auth/me').expect(401);
-        await as(sessionCookieOf(changed)).get('/auth/me').expect(200);
+            await withLeakedToken().get('/apps').expect(401);
+            await as(cookie).get('/auth/me').expect(401);
+            await as(sessionCookieOf(changed)).get('/auth/me').expect(200);
+          },
+        );
+
+        it('lets the owner remove the member it belongs to', async () => {
+          const { id } = await seedPerson('member');
+          await spend();
+
+          const team = await harness.owner.get('/workspace/team').expect(200);
+          expect((team.body as WorkspaceTeam).members).toContainEqual(
+            expect.objectContaining({ id }),
+          );
+          await harness.owner.delete(`/workspace/members/${id}`).expect(204);
+
+          await withLeakedToken().get('/apps').expect(401);
+        });
+
+        it.each(ROLES)('signs the %s out', async (role) => {
+          const { cookie } = await seedPerson(role);
+          await spend();
+
+          await signOut(cookie).expect(204);
+        });
+
+        it.each(BILLING_READS)('answers a member on %s', async (path) => {
+          const { cookie } = await seedPerson('member');
+          await spend();
+
+          await as(cookie).get(path).expect(200);
+        });
+
+        it('serves the token as the person when a session comes with it', async () => {
+          const { cookie } = await seedPerson('member');
+          await spend();
+
+          await as(cookie)
+            .get('/auth/me')
+            .set('Authorization', `Bearer ${LEAKED_TOKEN}`)
+            .expect(200);
+        });
+
+        it('refuses the token itself and every other route of a session', async () => {
+          const { cookie } = await seedPerson('owner');
+          const ended = await sessionOf('owner');
+          await signOut(ended).expect(204);
+          await spend();
+
+          const refused = await Promise.all([
+            withLeakedToken().get('/auth/tokens'),
+            withLeakedToken().get('/workspace/team'),
+            withLeakedToken().get('/auth/me').set('Cookie', ended),
+            as(cookie).get('/apps'),
+          ]);
+
+          for (const response of refused) {
+            expectRefusal(response, { window, limit });
+          }
+        });
       },
     );
-
-    it('lets the owner remove the member it belongs to', async () => {
-      const { id } = await seedPerson('member');
-      await spendTheDay();
-
-      const team = await harness.owner.get('/workspace/team').expect(200);
-      expect((team.body as WorkspaceTeam).members).toContainEqual(
-        expect.objectContaining({ id }),
-      );
-      await harness.owner.delete(`/workspace/members/${id}`).expect(204);
-
-      await withLeakedToken().get('/apps').expect(401);
-    });
 
     it('never counts these routes of a session towards the day', async () => {
       const { cookie, tokenId } = await seedPerson('owner');
@@ -399,16 +507,6 @@ describe('Session routes past the day budget (e2e)', () => {
 
       expect(await spendDayBudget(harness.app, REQUESTS_PER_DAY)).toBe(0);
     });
-
-    it.each(['/auth/tokens', '/workspace/team'])(
-      'holds the token itself to the day on %s',
-      async (path) => {
-        await seedPerson('owner');
-        await spendTheDay();
-
-        expectDayRefusal(await withLeakedToken().get(path));
-      },
-    );
 
     it('never lets the token revoke itself or remove a member', async () => {
       const { id, tokenId } = await seedPerson('owner');
@@ -439,22 +537,77 @@ describe('Session routes past the day budget (e2e)', () => {
       );
     });
 
-    it('still holds a revocation to the minute', async () => {
-      await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+    it('survives a token that keeps sending until the minute refuses it', async () => {
+      await awaitBurnHeadroom();
       const { cookie, tokenId } = await seedPerson('owner');
-      await harness.owner.post('/billing/reconcile').expect(200);
-      await spendTheDay();
-      expect(await spendWriteBudget(harness.app, WRITES_PER_MINUTE)).toBe(1);
-
-      const refused = await as(cookie)
-        .delete(`/auth/tokens/${tokenId}`)
-        .expect(429);
-
-      expect((refused.body as ApiErrorEnvelope).rateLimit).toMatchObject({
+      const write = () => withLeakedToken().post('/apps').send({});
+      for (let sent = 0; sent < WRITES_PER_MINUTE; sent += 1) {
+        await write().expect(400);
+      }
+      expectRefusal(await write(), {
         window: 'minute',
-        rateClass: 'write',
         limit: WRITES_PER_MINUTE,
       });
+
+      await as(cookie).delete(`/auth/tokens/${tokenId}`).expect(204);
+
+      await write().expect(401);
+    });
+
+    it('holds each person to a minute of their own', async () => {
+      await awaitBurnHeadroom(SHORT_BURN_HEADROOM_SECONDS);
+      const { id, cookie, secondCookie } = await seedPerson('member');
+      await as(cookie).get('/auth/tokens').expect(200);
+      await as(cookie).delete('/auth/tokens/unknown').expect(204);
+      const person = `person:${id}`;
+      expect(await spendReadBudget(harness.app, READS_PER_MINUTE, person)).toBe(
+        1,
+      );
+      expect(
+        await spendWriteBudget(harness.app, WRITES_PER_MINUTE, person),
+      ).toBe(1);
+
+      for (const session of [cookie, secondCookie]) {
+        expectRefusal(await as(session).get('/auth/me'), {
+          window: 'minute',
+          rateClass: 'read',
+          limit: READS_PER_MINUTE,
+        });
+        expectRefusal(await as(session).delete('/auth/tokens/unknown'), {
+          window: 'minute',
+          rateClass: 'write',
+          limit: WRITES_PER_MINUTE,
+        });
+      }
+
+      await harness.owner.get('/workspace/team').expect(200);
+      await harness.owner.delete(`/workspace/members/${id}`).expect(204);
+    });
+
+    it('holds each person to parallel places of their own', async () => {
+      const { id, cookie } = await seedPerson('member');
+      await holdPlaces(harness.app, PARALLEL_PLACES, `person:${id}`);
+
+      expectRefusal(await as(cookie).get('/auth/me'), {
+        window: 'concurrent',
+        limit: PARALLEL_PLACES,
+      });
+
+      await harness.owner.delete(`/workspace/members/${id}`).expect(204);
+    });
+
+    it('never counts these routes of a session towards the minute of the workspace', async () => {
+      const { cookie } = await seedPerson('owner');
+
+      await as(cookie).get('/auth/tokens').expect(200);
+      await as(cookie).delete('/auth/tokens/unknown').expect(204);
+
+      expect(
+        await spendReadBudget(harness.app, READS_PER_MINUTE, WORKSPACE),
+      ).toBe(0);
+      expect(
+        await spendWriteBudget(harness.app, WRITES_PER_MINUTE, WORKSPACE),
+      ).toBe(0);
     });
 
     it('still limits the guesses at the current password', async () => {

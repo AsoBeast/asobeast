@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import {
   CHECKOUT_RETURN_COMPLETE,
   CHECKOUT_RETURN_PARAM,
+  CHECKOUT_RETURN_PORTAL,
   CHECKOUT_SESSION_PARAM,
   UPGRADE_PATH,
   type BillingCatalog,
@@ -304,7 +305,13 @@ export class BillingService {
     );
     if (!customerId) throw new ConflictException(NO_BILLING_ACCOUNT);
     const session = await this.stripe.createPortalSession(
-      { customer: customerId, return_url: this.returnUrl() },
+      {
+        customer: customerId,
+        return_url: markedReturn(
+          this.returnUrl(),
+          CHECKOUT_RETURN_PORTAL,
+        ).toString(),
+      },
       `portal:${user.workspaceId}:${minuteBucket()}`,
     );
     return session.url;
@@ -447,9 +454,14 @@ function billingSessionOf(
   return { url: returnUrl, clientSecret: session.client_secret };
 }
 
-function withCheckoutMarker(returnUrl: string): string {
+function markedReturn(returnUrl: string, marker: string): URL {
   const url = new URL(returnUrl);
-  url.searchParams.set(CHECKOUT_RETURN_PARAM, CHECKOUT_RETURN_COMPLETE);
+  url.searchParams.set(CHECKOUT_RETURN_PARAM, marker);
+  return url;
+}
+
+function withCheckoutMarker(returnUrl: string): string {
+  const url = markedReturn(returnUrl, CHECKOUT_RETURN_COMPLETE);
   url.search = `${url.search}&${CHECKOUT_SESSION_PARAM}=${STRIPE_SESSION_PLACEHOLDER}`;
   return url.toString();
 }

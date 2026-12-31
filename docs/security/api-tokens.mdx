@@ -52,7 +52,7 @@ The card lists only your own tokens, so an owner cannot revoke the token of a me
 
 Changing your password, or recovering a forgotten one, revokes every token the account holds at once. Mint the tokens you still need again afterwards.
 
-Revoking a token, changing the password and removing a member also work when the workspace has used its [requests of the day](/api-reference/rate-limits#what-each-plan-allows). Creating a token does not, so after a password change on such a day you mint new tokens from 00:00 UTC. The limit per minute still applies: when a busy script has used it up, try again in the next minute.
+Revoking a token, changing the password and removing a member also work while a script or a leaked token uses up the [limits of the workspace](/api-reference/rate-limits#what-each-plan-allows), whether per minute, per day or in parallel. Creating a token does not, so after a password change you mint new tokens once the limit reopens, for a spent day at 00:00 UTC.
 
 Rate limits count per workspace rather than per token, so a second token adds no capacity and revoking one does not free any. See [Rate limits and quotas](/api-reference/rate-limits).
 
@@ -60,7 +60,7 @@ Revoke rather than rotate `AUTH_SECRET` when a single token leaks. Rotating the 
 
 ## What a token cannot do
 
-A token, whatever its scope, cannot manage credentials or the workspace itself. These routes need a signed in browser session and answer a token with `403` and the message `This needs a signed in session. A personal API token cannot do it.`
+A token, whatever its scope, cannot manage credentials, billing or the workspace itself. These routes need a signed in browser session and answer a token with `403` and the message `This needs a signed in session. A personal API token cannot do it.`
 
 | Cannot be done with a token | Route |
 | --- | --- |
@@ -68,6 +68,7 @@ A token, whatever its scope, cannot manage credentials or the workspace itself. 
 | Change the password | `POST /auth/password` |
 | Schedule or cancel the deletion of the workspace | `POST /account/deletion`, `DELETE /account/deletion` |
 | Invite a member, revoke an invitation or remove a member | `POST /workspace/invites`, `DELETE /workspace/invites/{id}`, `DELETE /workspace/members/{id}` |
+| Open the billing portal or start a checkout | `POST /billing/portal`, `POST /billing/checkout` |
 | Change the time zone or the clock of the account | `PATCH /auth/me/preferences` |
 | Post a review reply to its store or withdraw it | `POST /apps/{id}/reviews/{reviewId}/reply/post`, `DELETE /apps/{id}/reviews/{reviewId}/reply/post` |
 | Connect, verify, sync or remove a store console | `PUT /store-connections/{store}`, `POST /store-connections/{store}/verify`, `POST /store-connections/{store}/sync`, `DELETE /store-connections/{store}` |

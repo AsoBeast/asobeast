@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AppSummary, VisibilityHistory } from '@asobeast/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeywordLoadBusyError } from '../keyword-load/keyword-load.errors';
-import { chunksOf } from '../common/chunks';
-import { dayChecks } from '../rankings/day-checks';
+import { dayChecks, dayReads } from '../rankings/day-checks';
 import {
   addDays,
   DAY_MS,
@@ -24,8 +23,6 @@ import {
   shareOfVoiceSummary,
 } from './share-of-voice';
 
-const CHECKS_PER_KEYWORD = 31;
-
 interface ShareRange {
   from: Date;
   to: Date;
@@ -36,19 +33,6 @@ const daysOf = ({ from, to }: ShareRange): Date[] =>
     { length: (to.getTime() - from.getTime()) / DAY_MS + 1 },
     (_, day) => addDays(from, day),
   );
-
-const readsOf = (appIds: readonly string[], days: readonly Date[]) => {
-  const daysPerRead = Math.max(
-    1,
-    Math.floor(CHECKS_PER_KEYWORD / appIds.length),
-  );
-  return chunksOf(days, daysPerRead).flatMap((part) =>
-    chunksOf(appIds, CHECKS_PER_KEYWORD).map((apps) => ({
-      appIds: apps,
-      days: part,
-    })),
-  );
-};
 
 type Lists = readonly (readonly TrackedRow[])[];
 
@@ -165,7 +149,7 @@ export class ShareOfVoiceService {
   ): Promise<DailyVoice[][]> {
     const keywordIds = lists[0].map((row) => row.keywordId);
     const parts: DayVoice[][][] = [];
-    for (const read of readsOf(appIds, days)) {
+    for (const read of dayReads(appIds, days)) {
       if (left?.aborted) throw new KeywordLoadBusyError();
       const checks = await dayChecks(this.prisma, { ...read, keywordIds });
       parts.push(dayVoices(lists, checks));

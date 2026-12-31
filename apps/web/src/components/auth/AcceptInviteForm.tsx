@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import type { FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { acceptInvite } from "@/lib/api";
 import { PASSWORD_HINT, passwordError } from "@/lib/password";
 import { useSingleFlight } from "@/lib/single-flight";
-import { AuthActions, AuthCard, AuthPanel, INLINE_LINK } from "./AuthCard";
+import { AuthActions, AuthCard, INLINE_LINK } from "./AuthCard";
+import { AuthForm, type FieldReader } from "./AuthForm";
 import { passwordFormError, type AuthFieldError } from "./field-error";
 import { FieldErrorMessage } from "./FieldErrorMessage";
 import { LegalConsent } from "./LegalConsent";
@@ -21,17 +20,10 @@ import { useSessionEntry } from "./use-session-entry";
 
 export function AcceptInviteForm({ billing }: { billing: boolean }) {
   const token = useSearchParams().get("token") ?? "";
-  const [name, setName] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<AuthFieldError | null>(null);
 
   const { mutation, sessionDropped } = useSessionEntry({
-    establish: () =>
-      acceptInvite({
-        token,
-        password,
-        name: name.trim() === "" ? undefined : name.trim(),
-      }),
+    establish: acceptInvite,
     onFailure: (err) =>
       setError(
         passwordFormError(err, "Could not accept the invitation. Try again."),
@@ -40,16 +32,19 @@ export function AcceptInviteForm({ billing }: { billing: boolean }) {
   const submitOnce = useSingleFlight(mutation);
   const locked = mutation.isPending || mutation.isSuccess || sessionDropped;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (locked) return;
+  function submit(read: FieldReader) {
     setError(null);
+    const password = read("password");
     const problem = passwordError(password);
     if (problem) {
       setError({ field: "password", message: problem });
       return;
     }
-    submitOnce();
+    submitOnce({
+      token,
+      password,
+      name: read("name").trim() || undefined,
+    });
   }
 
   if (token === "") {
@@ -83,34 +78,25 @@ export function AcceptInviteForm({ billing }: { billing: boolean }) {
       {sessionDropped ? (
         <SessionNotKeptAlert outcome="You joined the workspace." offerSignIn />
       ) : null}
-      <AuthPanel>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="name">Name (optional)</Label>
-            <Input
-              id="name"
-              name="name"
-              autoComplete="name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <PasswordField
-            label="Password"
-            autoComplete="new-password"
-            value={password}
-            onChange={setPassword}
-            hint={PASSWORD_HINT}
-            error={error?.field === "password" ? error.message : null}
-          />
-          <FieldErrorMessage error={error} field="form" id="form-error" />
-          <Button type="submit" size="lg" aria-disabled={locked || undefined}>
-            {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
-            Accept invitation
-          </Button>
-          {billing ? <LegalConsent /> : null}
-        </form>
-      </AuthPanel>
+      <AuthForm
+        onSend={submit}
+        submitLabel="Accept invitation"
+        pending={mutation.isPending}
+        locked={locked}
+        footnote={billing ? <LegalConsent /> : null}
+      >
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="name">Name (optional)</Label>
+          <Input id="name" name="name" autoComplete="name" />
+        </div>
+        <PasswordField
+          label="Password"
+          autoComplete="new-password"
+          hint={PASSWORD_HINT}
+          error={error?.field === "password" ? error.message : null}
+        />
+        <FieldErrorMessage error={error} field="form" id="form-error" />
+      </AuthForm>
     </AuthCard>
   );
 }

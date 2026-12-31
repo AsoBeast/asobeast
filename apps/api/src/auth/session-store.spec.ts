@@ -55,6 +55,23 @@ describe('SessionStore', () => {
     });
   });
 
+  it('reads a session once for requests that arrive together, then anew', async () => {
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 'abc' })
+      .mockResolvedValueOnce(null);
+    const store = new SessionStore({
+      session: { findFirst },
+    } as unknown as PrismaService);
+
+    await expect(
+      Promise.all([store.find('abc', NOW), store.find('abc', NOW)]),
+    ).resolves.toEqual([{ id: 'abc' }, { id: 'abc' }]);
+    expect(findFirst).toHaveBeenCalledTimes(1);
+
+    await expect(store.find('abc', NOW)).resolves.toBeNull();
+  });
+
   it('ends one session by its id', async () => {
     const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
     const store = new SessionStore({

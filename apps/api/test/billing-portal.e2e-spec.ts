@@ -40,7 +40,7 @@ describe('Billing portal (e2e)', () => {
 
   afterAll(() => stopBillingHarness(harness));
 
-  it('opens the portal for the stored customer and returns to settings', async () => {
+  it('opens the portal for the stored customer and marks the way back to settings', async () => {
     await resetBillingState(harness, { billingCustomerId: 'cus_test_stored' });
 
     const response = await portal().expect(200);
@@ -52,7 +52,7 @@ describe('Billing portal (e2e)', () => {
     expect(harness.fake.createdCustomers).toHaveLength(0);
     expect(recorded.params).toEqual({
       customer: 'cus_test_stored',
-      return_url: 'https://app.example.test/settings',
+      return_url: 'https://app.example.test/settings?checkout=portal',
     });
     expect(recorded.idempotencyKey).toMatch(/^portal:[^:]+:\d+$/);
   });

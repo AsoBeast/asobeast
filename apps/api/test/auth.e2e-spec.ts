@@ -1125,6 +1125,41 @@ describe('Auth (enabled, self-hosted)', () => {
     expect(item.expired).toBe(false);
   });
 
+  it('counts every one of many requests at once and refuses the token once revoked', async () => {
+    const register = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ email: 'parallel@example.com', password: 'supersecret1' })
+      .expect(201);
+    const cookie = sessionCookie(register);
+    const created = await request(app.getHttpServer())
+      .post('/auth/tokens')
+      .set('Cookie', cookie)
+      .send({ name: 'parallel' })
+      .expect(201);
+    const { id, token } = created.body as ApiTokenCreated;
+    const readWithToken = () =>
+      request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+
+    const answers = await Promise.all(
+      Array.from({ length: 25 }, readWithToken),
+    );
+
+    expect(answers.map(({ status }) => status)).toEqual(Array(25).fill(200));
+    const list = await request(app.getHttpServer())
+      .get('/auth/tokens')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect((list.body as ApiTokenItem[])[0].usageCount).toBe(25);
+
+    await request(app.getHttpServer())
+      .delete(`/auth/tokens/${id}`)
+      .set('Cookie', cookie)
+      .expect(204);
+    await readWithToken().expect(401);
+  });
+
   it('stops accepting a token once it has expired', async () => {
     const register = await request(app.getHttpServer())
       .post('/auth/register')

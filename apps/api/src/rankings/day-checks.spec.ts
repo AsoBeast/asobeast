@@ -1,6 +1,6 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { sentSql } from '../prisma/sent-sql.fixture';
-import { dayChecks } from './day-checks';
+import { dayChecks, dayReads } from './day-checks';
 
 const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
 
@@ -23,6 +23,51 @@ const build = (rows: unknown[] = []) => {
   };
 };
 
+const names = (count: number) =>
+  Array.from({ length: count }, (_, index) => `app-${index + 1}`);
+
+const daysInReads = (apps: number, days: number) =>
+  dayReads(
+    names(apps),
+    Array.from({ length: days }, (_, index) => new Date(index)),
+  ).map((read) => [read.appIds.length, read.days.length]);
+
+describe('dayReads', () => {
+  it.each([
+    [
+      'many days of few apps',
+      3,
+      25,
+      [
+        [3, 10],
+        [3, 10],
+        [3, 5],
+      ],
+    ],
+    [
+      'one day at a time of many apps',
+      26,
+      2,
+      [
+        [26, 1],
+        [26, 1],
+      ],
+    ],
+    [
+      'the apps of one day in parts',
+      40,
+      1,
+      [
+        [31, 1],
+        [9, 1],
+      ],
+    ],
+    ['nothing without a day', 3, 0, []],
+  ])('reads %s', (_, apps, days, reads) => {
+    expect(daysInReads(apps, days)).toEqual(reads);
+  });
+});
+
 describe('dayChecks', () => {
   it('reads every app and day in one query', async () => {
     const { $queryRaw, prisma } = build();
@@ -41,7 +86,7 @@ describe('dayChecks', () => {
     ]);
   });
 
-  it('compiles no query of its transaction, because compiling outlasts the read', async () => {
+  it('sorts in memory and compiles nothing, for its own transaction only', async () => {
     const { $executeRaw, $queryRaw, withTransaction, prisma } = build();
 
     await dayChecks(prisma, {
@@ -50,8 +95,12 @@ describe('dayChecks', () => {
       days: [day('2026-11-30')],
     });
 
+    const settings = sentSql($executeRaw.mock.calls[0]);
     expect(withTransaction).toHaveBeenCalledTimes(1);
-    expect(sentSql($executeRaw.mock.calls[0]).sql).toBe('SET LOCAL jit = off');
+    expect($executeRaw).toHaveBeenCalledTimes(1);
+    expect(settings.sql).toContain("set_config('jit', 'off', true)");
+    expect(settings.sql).toContain("set_config('work_mem', ");
+    expect(settings.values).toEqual(['32MB']);
     expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
       $queryRaw.mock.invocationCallOrder[0],
     );

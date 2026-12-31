@@ -27,6 +27,11 @@ const rows = (page: Page) =>
 
 const eventLabel = (row: Locator) => row.locator(".sr-only").first();
 
+async function expectEveryRow(page: Page, text: RegExp): Promise<void> {
+  await expect(rows(page).filter({ hasNotText: text })).toHaveCount(0);
+  await expect(rows(page)).not.toHaveCount(0);
+}
+
 const dayHeadings = (page: Page) =>
   page.getByRole("main").getByRole("heading", { level: 2 });
 
@@ -396,12 +401,7 @@ test.describe("alerts page", () => {
           ),
         )
         .toBe(true);
-      await expect(rows(page).first()).toBeVisible();
-      for (const row of await rows(page).all()) {
-        await expect(eventLabel(row)).toHaveText(
-          /^(Rank dropped|Chart entered): $/,
-        );
-      }
+      await expectEveryRow(page, /(Rank dropped|Chart entered): /);
 
       await facet(page, "event type").click();
       await page.getByRole("option", { name: /Rank dropped/ }).click();
@@ -427,10 +427,7 @@ test.describe("alerts page", () => {
       await search.fill("germany");
 
       await expect(page).toHaveURL(/q=germany/);
-      await expect(rows(page).first()).toBeVisible();
-      for (const row of await rows(page).all()) {
-        await expect(row).toContainText("Germany");
-      }
+      await expectEveryRow(page, /Germany/);
       await expect(page.getByText(/^\d+ of 50 events$/)).toBeVisible();
       await expect(
         page.getByText(
@@ -470,9 +467,7 @@ test.describe("alerts page", () => {
       );
       await search.fill("pomodoro");
       await expect(page).toHaveURL(/q=pomodoro/);
-      for (const row of await rows(page).all()) {
-        await expect(row).toContainText("pomodoro");
-      }
+      await expectEveryRow(page, /pomodoro/);
 
       await page
         .getByRole("list", { name: "Active filters" })

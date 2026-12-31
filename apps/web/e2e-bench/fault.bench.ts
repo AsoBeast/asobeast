@@ -8,6 +8,7 @@ import {
   FAULT_EXPECTED_MAX_REQUESTS,
   holdTable,
 } from "./database-hold.mts";
+import { PAST_PROXY_DEADLINE_MS } from "./deadlines.mts";
 import {
   PAGE_IDS_FILE,
   type PageIds,
@@ -16,7 +17,6 @@ import {
   resetApiCounter,
 } from "./personas.mts";
 
-const PAST_PROXY_DEADLINE_MS = 15_000;
 const WATCH_MS = 75_000;
 const RESULTS_DIRECTORY = join(__dirname, "..", "bench-results");
 

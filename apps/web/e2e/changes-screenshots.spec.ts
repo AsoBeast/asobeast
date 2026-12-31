@@ -1,8 +1,6 @@
 import type { Page } from "@playwright/test";
+import { LANDSCAPE_PIXELS, renditionWidth } from "./rendition.mts";
 import { expect, test } from "./session.mts";
-
-const LANDSCAPE_PIXELS =
-  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAC0lEQVR4nGNoAAMACocDAcTGH2YAAAAASUVORK5CYII=";
 
 const timeline = (page: Page) =>
   page.getByRole("region", { name: /^Listing changes/ });
@@ -78,11 +76,7 @@ test("requests a fitting rendition for a wide screenshot in a change", async ({
   const box = await before.boundingBox();
 
   await expect
-    .poll(() =>
-      before.evaluate((node: HTMLImageElement) =>
-        Number(new URL(node.currentSrc).searchParams.get("w")),
-      ),
-    )
+    .poll(() => renditionWidth(before))
     .toBeGreaterThanOrEqual(box?.width ?? Infinity);
 });
 

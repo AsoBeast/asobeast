@@ -10,8 +10,6 @@ import { Label } from "@/components/ui/label";
 interface PasswordFieldProps {
   label: string;
   autoComplete: "current-password" | "new-password";
-  value: string;
-  onChange: (value: string) => void;
   labelAction?: ReactNode;
   hint?: string;
   error?: string | null;
@@ -25,8 +23,6 @@ const ERROR_ID = "password-error";
 export function PasswordField({
   label,
   autoComplete,
-  value,
-  onChange,
   labelAction,
   hint,
   error = null,
@@ -62,8 +58,6 @@ export function PasswordField({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
           aria-invalid={invalid}
           aria-describedby={describedBy ?? ownDescription}
           className="pr-8"

@@ -26,6 +26,12 @@ const metered: RateScope = {
   limits: PLAN_LIMITS.indie,
 };
 
+const personal: RateScope = {
+  ...metered,
+  personId: 'user_ada',
+  limits: { ...PLAN_LIMITS.indie, apiRequestsPerDay: null },
+};
+
 const selfHosted: RateScope = {
   workspaceId: 'ws_default',
   plan: 'free',
@@ -196,6 +202,20 @@ describe('RequestRateLimiter', () => {
     expect(new Set(incrby.mock.calls.map(([key]) => key)).size).toBe(4);
   });
 
+  it('counts a person apart from the workspace and from everyone else', async () => {
+    await limiter.consume(metered, 'write', NOW);
+    await limiter.consume(personal, 'write', NOW);
+    await limiter.consume({ ...personal, personId: 'user_bob' }, 'write', NOW);
+
+    expect(
+      keysOf(':write:minute:').map((key) => key.replace(/:\d+$/, '')),
+    ).toEqual([
+      'asobeast:rate:ws_acme:write:minute',
+      'asobeast:rate:person:user_ada:write:minute',
+      'asobeast:rate:person:user_bob:write:minute',
+    ]);
+  });
+
   describe('parallel slots', () => {
     beforeEach(() => {
       jest.useFakeTimers({ now: NOW });
@@ -221,6 +241,15 @@ describe('RequestRateLimiter', () => {
       );
       await release?.();
       expect(zrem).toHaveBeenCalled();
+    });
+
+    it('takes and gives back a slot of the person', async () => {
+      const release = await limiter.acquire(personal, HERE);
+      await release?.();
+
+      const key = 'asobeast:concurrency:person:user_ada';
+      expect(evaluate.mock.calls[0][2]).toBe(key);
+      expect(zrem).toHaveBeenCalledWith(key, expect.any(String));
     });
 
     it('waits for a slot to free up instead of refusing', async () => {
