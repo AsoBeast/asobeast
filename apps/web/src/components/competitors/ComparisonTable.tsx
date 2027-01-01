@@ -21,6 +21,7 @@ import {
 } from "@/components/data-table/table-features";
 import { useStoredColumnVisibility } from "@/components/data-table/useStoredColumnVisibility";
 import { useUrlSorting } from "@/components/data-table/useUrlSorting";
+import { useRowWindow } from "@/components/data-table/useRowWindow";
 import {
   Table,
   TableBody,
@@ -78,16 +79,29 @@ function MatrixSheet({
   pins,
   multiMarket,
   onClear,
+  resetKey,
 }: {
   table: TableInstance<DataTableFeatures, KeywordComparisonRow>;
   pins: ReturnType<typeof pinClasses>;
   multiMarket: boolean;
   onClear: () => void;
+  resetKey: string;
 }) {
   const rows = table.getRowModel().rows;
+  const { scrollRef, windowed, measureElement, before, after, visible } =
+    useRowWindow(rows, resetKey);
+  const columnCount = table.getVisibleLeafColumns().length;
   return (
     <div className={SECTION_SHEET}>
-      <Table aria-rowcount={rows.length + (rows.length > 0 ? 2 : 1)}>
+      <Table
+        containerRef={scrollRef}
+        containerClassName={
+          windowed ? "max-h-[70svh] overflow-y-auto" : undefined
+        }
+        scrollLabel={windowed ? "Comparison matrix" : undefined}
+        scrollFocus={windowed ? "overflow" : undefined}
+        aria-rowcount={rows.length + (rows.length > 0 ? 2 : 1)}
+      >
         <TableCaption className="sr-only">
           Your keyword positions compared with each tracked competitor. Gap rows
           are keywords a competitor ranks for and you do not.
@@ -95,7 +109,7 @@ function MatrixSheet({
             ? " The market column names the storefront of each row."
             : null}
         </TableCaption>
-        <TableHeader>
+        <TableHeader className={windowed ? "sticky top-0 z-30" : undefined}>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="bg-card">
               {headerGroup.headers.map((header) => (
@@ -117,7 +131,7 @@ function MatrixSheet({
         <TableBody>
           {rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={table.getVisibleLeafColumns().length}>
+              <TableCell colSpan={columnCount}>
                 <FilteredEmpty
                   title="No keywords match these filters"
                   onClear={onClear}
@@ -125,9 +139,16 @@ function MatrixSheet({
               </TableCell>
             </TableRow>
           ) : null}
-          {rows.map((row, index) => (
+          {before > 0 ? (
+            <tr aria-hidden>
+              <td colSpan={columnCount} style={{ height: before }} />
+            </tr>
+          ) : null}
+          {visible.map(({ index, row }) => (
             <TableRow
               key={row.id}
+              ref={measureElement}
+              data-index={index}
               aria-rowindex={index + 2}
               data-gap={row.original.gap || undefined}
               className="bg-card"
@@ -143,6 +164,11 @@ function MatrixSheet({
               ))}
             </TableRow>
           ))}
+          {after > 0 ? (
+            <tr aria-hidden>
+              <td colSpan={columnCount} style={{ height: after }} />
+            </tr>
+          ) : null}
         </TableBody>
         {rows.length > 0 ? (
           <DataTableFooter
@@ -231,6 +257,13 @@ export function ComparisonTable({
   });
   const rows = table.getRowModel().rows;
   const pins = pinClasses(table.getColumn("market")?.getIsVisible() ?? false);
+  const resetKey = [
+    filters.q,
+    filters.vs,
+    filters.country,
+    sorting.map((sort) => `${sort.id}:${String(sort.desc)}`).join(","),
+    data.rows.length,
+  ].join("|");
 
   return (
     <div className={SECTION_BODY}>
@@ -257,6 +290,7 @@ export function ComparisonTable({
         pins={pins}
         multiMarket={multiMarket}
         onClear={() => void setFilters(null)}
+        resetKey={resetKey}
       />
     </div>
   );

@@ -1,11 +1,10 @@
 "use client";
 
-import { useRef } from "react";
 import { flexRender, type Table as TableInstance } from "@tanstack/react-table";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import type { TrackedKeywordItem } from "@asobeast/shared";
 import { DataTableFooter } from "@/components/data-table/DataTableFooter";
 import { FilteredEmpty } from "@/components/data-table/FilteredEmpty";
+import { useRowWindow } from "@/components/data-table/useRowWindow";
 import { keywordTableCaption } from "./keyword-caption";
 import type { KeywordTableFeatures } from "./keyword-table-features";
 import {
@@ -27,42 +26,24 @@ const STICKY_COLUMNS: Record<string, string | undefined> = {
   actions: "md:sticky md:right-0 md:z-10 md:bg-inherit md:pl-0!",
 };
 
-const ROW_HEIGHT = 45;
-const OVERSCAN = 12;
-const VIRTUALIZE_ABOVE = 50;
-
 export function KeywordsDataTable({
   table,
   chartedSet,
   emptyBody,
   onClearFilters,
+  resetKey,
 }: {
   table: TableInstance<KeywordTableFeatures, TrackedKeywordItem>;
   chartedSet: ReadonlySet<string>;
   emptyBody?: string;
   onClearFilters: () => void;
+  resetKey?: string;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
-  const virtualize = rows.length > VIRTUALIZE_ABOVE;
-
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: OVERSCAN,
-    enabled: virtualize,
-  });
-
-  const items = virtualizer.getVirtualItems();
-  const before = virtualize && items.length > 0 ? items[0].start : 0;
-  const after =
-    virtualize && items.length > 0
-      ? virtualizer.getTotalSize() - items[items.length - 1].end
-      : 0;
-  const visible = virtualize
-    ? items.map((item) => ({ index: item.index, row: rows[item.index] }))
-    : rows.map((row, index) => ({ index, row }));
+  const { scrollRef, measureElement, before, after, visible } = useRowWindow(
+    rows,
+    resetKey,
+  );
   const columnCount = table.getVisibleFlatColumns().length;
   const playInstalls = table
     .getAllLeafColumns()
@@ -130,7 +111,7 @@ export function KeywordsDataTable({
         {visible.map(({ index, row }) => (
           <TableRow
             key={row.id}
-            ref={virtualize ? virtualizer.measureElement : undefined}
+            ref={measureElement}
             data-index={index}
             aria-rowindex={index + 2}
             data-state={row.getIsSelected() ? "selected" : undefined}
