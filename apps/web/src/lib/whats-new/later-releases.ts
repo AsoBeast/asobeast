@@ -3,7 +3,7 @@ import type { Release } from "./release-notes";
 export const LATER_RELEASES: readonly Release[] = [
   {
     version: "2.4.0",
-    date: "2026-12-31",
+    date: "2027-01-02",
     title: "A report you can hand over",
     summary:
       "A printable report for each app, and faster pages for long keyword lists.",
