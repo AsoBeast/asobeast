@@ -23,6 +23,7 @@ import {
   StoreReportApplier,
   type PendingInstance,
 } from './store-report-applier';
+import { repivotCandidates, type RepivotCandidate } from './store-funnel-rows';
 import {
   type RequestOutcome,
   StoreReportRequester,
@@ -37,6 +38,7 @@ import {
 const STORE = 'APP_STORE';
 
 export const MAX_INSTANCES_PER_RUN = 200;
+export const REPIVOT_INSTANCES_PER_RUN = 100;
 export const PARTIAL_SYNC =
   'Apple answered an error for some apps or reports, or sent a report AsoBeast could not read. They are tried again on the next sync.';
 export const ADMIN_KEY_NEEDED =
@@ -88,6 +90,7 @@ type RequestRow = Pick<
 export class AscReportSync {
   private readonly logger = new Logger(AscReportSync.name);
   maxInstancesPerRun = MAX_INSTANCES_PER_RUN;
+  repivotInstancesPerRun = REPIVOT_INSTANCES_PER_RUN;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -104,6 +107,7 @@ export class AscReportSync {
     if (!connection || connection.status === 'rejected') return null;
     const summary = emptySummary();
     try {
+      await this.repivotStored();
       const outcome = await this.requester.ensure(connection, STORE);
       summary.apps = outcome.apps;
       summary.failed = outcome.failed;
@@ -144,6 +148,47 @@ export class AscReportSync {
       );
     }
     return summary;
+  }
+
+  private async repivotStored(): Promise<void> {
+    let candidates: RepivotCandidate[];
+    try {
+      candidates = await this.prisma.$queryRaw<RepivotCandidate[]>(
+        repivotCandidates(this.repivotInstancesPerRun),
+      );
+    } catch (error) {
+      this.logger.warn(
+        'reading stored detailed reports for re-pivot waits for the next sync',
+        error,
+      );
+      return;
+    }
+    let repivoted = 0;
+    for (const { id, appId, processingDate } of candidates) {
+      try {
+        const stored = await this.prisma.storeReportInstance.findUnique({
+          where: { id },
+          select: { raw: true },
+        });
+        if (!stored) continue;
+        const applied = await this.applier.repivot({
+          appId,
+          processingDate,
+          raw: Buffer.from(stored.raw),
+        });
+        if (applied.rows > 0) repivoted += 1;
+      } catch (error) {
+        this.logger.warn(
+          `report instance ${id} waits for the next sync`,
+          error,
+        );
+      }
+    }
+    if (repivoted > 0) {
+      this.logger.log(
+        `re-pivoted ${repivoted} stored detailed report instance${repivoted > 1 ? 's' : ''}`,
+      );
+    }
   }
 
   private async readBesideReports(

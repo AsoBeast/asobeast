@@ -1381,6 +1381,220 @@ describe('Store report sync (e2e)', () => {
     ).toEqual([]);
   });
 
+  it('repivots stored detailed instances to replace unsplit page rows without downloading from apple', async () => {
+    scriptApple();
+    scriptDetailed('2026-09-12');
+    harness.asc
+      .on(
+        'GET',
+        /\/analyticsReportRequests\?/,
+        answer({
+          data: [
+            {
+              type: 'analyticsReportRequests',
+              id: 'ongoing',
+              attributes: {
+                accessType: 'ONGOING',
+                stoppedDueToInactivity: false,
+              },
+            },
+          ],
+        }),
+      )
+      .on(
+        'GET',
+        /\/analyticsReports\/snapshot-standard\/instances/,
+        answer(instances()),
+      );
+    const connection = await harness.prisma.storeConnection.findFirstOrThrow();
+    const request = await harness.prisma.storeReportRequest.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        connectionId: connection.id,
+        appId,
+        accessType: 'ONGOING',
+        state: 'requested',
+        remoteId: 'ongoing',
+        reportId: 'ongoing-standard',
+        lastProcessingDate: new Date('2026-09-12T00:00:00.000Z'),
+        detailedReportId: 'ongoing-detailed',
+        detailedLastProcessingDate: new Date('2026-09-12T00:00:00.000Z'),
+      },
+    });
+    const detailed = gzipSync(
+      readFileSync(
+        join(
+          __dirname,
+          '..',
+          'src',
+          'store-connect',
+          'fixtures',
+          'asc',
+          'discovery-detailed.tsv',
+        ),
+      ),
+    );
+    const originalAppliedAt = new Date('2026-09-12T08:30:00.000Z');
+    const stored = await harness.prisma.storeReportInstance.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        requestId: request.id,
+        appId,
+        remoteId: 'd1',
+        granularity: 'DAILY',
+        processingDate: new Date('2026-09-12T00:00:00.000Z'),
+        raw: detailed,
+        sizeInBytes: detailed.length,
+        segments: 1,
+        appliedAt: originalAppliedAt,
+      },
+    });
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 312,
+          uniquePageViews: 261,
+          gets: 40,
+          uniqueGets: 38,
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'all',
+          pageViews: 100,
+          uniquePageViews: 90,
+          gets: 7,
+          uniqueGets: 7,
+          processingDate: new Date('2026-09-11T00:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-09T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 300,
+          uniquePageViews: 250,
+          gets: 39,
+          uniqueGets: 37,
+          processingDate: new Date('2026-09-10T00:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'DE',
+          country: 'de',
+          pageTitle: 'Winter deal',
+          sourceType: 'all',
+          pageViews: 50,
+          uniquePageViews: 40,
+          gets: 5,
+          uniqueGets: 5,
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    harness.asc.requests.length = 0;
+    const firstSummary = await run();
+
+    expect(firstSummary).toMatchObject({ instances: 0 });
+    expect(paths('GET')).not.toContain(
+      'https://reports.example.test/d1.csv.gz',
+    );
+    expect(paths('GET')).not.toContain(
+      'https://reports.example.test/i1.csv.gz',
+    );
+
+    const readPages = () =>
+      harness.prisma.storeFunnelPageDay.findMany({
+        where: { appId },
+        orderBy: [{ date: 'asc' }, { pageTitle: 'asc' }, { sourceType: 'asc' }],
+      });
+    const afterFirst = await readPages();
+    expect(
+      afterFirst.map((page) => [
+        page.date.toISOString().slice(0, 10),
+        page.territory,
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.gets,
+        page.processingDate.toISOString().slice(0, 10),
+      ]),
+    ).toEqual([
+      [
+        '2026-09-09',
+        'US',
+        'Default product page',
+        'all',
+        300,
+        39,
+        '2026-09-10',
+      ],
+      [
+        '2026-09-10',
+        'US',
+        'Default product page',
+        'referrer',
+        12,
+        0,
+        '2026-09-12',
+      ],
+      [
+        '2026-09-10',
+        'US',
+        'Default product page',
+        'search',
+        300,
+        40,
+        '2026-09-12',
+      ],
+      ['2026-09-10', 'US', 'Summer sale', 'search', 100, 7, '2026-09-12'],
+      ['2026-09-10', 'DE', 'Winter deal', 'all', 50, 5, '2026-09-12'],
+    ]);
+    const replacedDefault = afterFirst.filter(
+      (page) =>
+        page.date.toISOString().slice(0, 10) === '2026-09-10' &&
+        page.pageTitle === 'Default product page',
+    );
+    expect(replacedDefault.reduce((sum, page) => sum + page.pageViews, 0)).toBe(
+      312,
+    );
+    expect(replacedDefault.reduce((sum, page) => sum + page.gets, 0)).toBe(40);
+
+    const instanceAfterFirst =
+      await harness.prisma.storeReportInstance.findUniqueOrThrow({
+        where: { id: stored.id },
+      });
+    expect(instanceAfterFirst.appliedAt).toEqual(originalAppliedAt);
+
+    const secondSummary = await run();
+
+    expect(secondSummary).toMatchObject({ instances: 0 });
+    await expect(readPages()).resolves.toEqual(afterFirst);
+    const instanceAfterSecond =
+      await harness.prisma.storeReportInstance.findUniqueOrThrow({
+        where: { id: stored.id },
+      });
+    expect(instanceAfterSecond.appliedAt).toEqual(originalAppliedAt);
+  });
+
   it('imports the monthly play files into funnel rows and search terms, once per generation', async () => {
     const PACKAGE = 'com.example.habits';
     const [current, previous] = importedMonths(new Date());

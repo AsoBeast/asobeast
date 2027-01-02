@@ -5,7 +5,7 @@ import type { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AscAnalyticsApi, AscSegment } from './asc-analytics-api';
 import { StoreReportApplier } from './store-report-applier';
-import { FUNNEL_UPSERT_BATCH } from './store-funnel-rows';
+import { FUNNEL_UPSERT_BATCH, repivotCandidates } from './store-funnel-rows';
 
 const HEADER =
   'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tCounts\tUnique Counts\n';
@@ -372,5 +372,79 @@ describe('StoreReportApplier', () => {
       ),
     ).toHaveLength(1);
     expect(lastDelete).toBeLessThan(firstInsert);
+  });
+
+  it('skips any transaction when repivoting a standard report', async () => {
+    const { applier, prisma, tx } = build([md5(first), md5(second)]);
+
+    const applied = await applier.repivot({
+      appId: 'app_1',
+      processingDate: '2026-09-12',
+      raw: Buffer.concat([first, second]),
+    });
+
+    expect(applied).toEqual({ rows: 0, unresolved: [] });
+    expect(prisma.withTransaction).not.toHaveBeenCalled();
+    expect(tx.storeReportInstance.upsert).not.toHaveBeenCalled();
+    expect(tx.storeReportInstance.update).not.toHaveBeenCalled();
+    expect(tx.storeReportRequest.updateMany).not.toHaveBeenCalled();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('repivots a stored detailed report in one transaction with deletes before upserts and touches neither instance nor request', async () => {
+    const detailed = gzipSync(
+      Buffer.from(
+        `${DETAILED_HEADER}` +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tUnited States\tDefault product page\t300\t250\n' +
+          '2026-09-10\t1\tPage view\tStore sheet\tApp referrer\t\tUnited States\tDefault product page\t12\t11\n',
+      ),
+    );
+    const { applier, prisma, tx } = build([md5(first), md5(second)]);
+
+    const applied = await applier.repivot({
+      appId: 'app_1',
+      processingDate: '2026-09-12',
+      raw: detailed,
+    });
+
+    expect(applied).toEqual({ rows: 2, unresolved: [] });
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(1);
+    const calls = rawStatements(tx);
+    const deletes = calls.filter((statement) =>
+      statement.sql.includes('DELETE FROM "StoreFunnelPageDay"'),
+    );
+    const inserts = calls.filter((statement) =>
+      statement.sql.includes('INSERT INTO "StoreFunnelPageDay"'),
+    );
+    expect(deletes).toHaveLength(1);
+    expect(inserts).toHaveLength(1);
+    expect(calls[0]).toBe(deletes[0]);
+    expect(calls[1]).toBe(inserts[0]);
+    expect(deletes[0].values).toContainEqual(
+      new Date('2026-09-12T00:00:00.000Z'),
+    );
+    expect(tx.storeReportInstance.upsert).not.toHaveBeenCalled();
+    expect(tx.storeReportInstance.update).not.toHaveBeenCalled();
+    expect(tx.storeReportRequest.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('repivotCandidates', () => {
+  it('selects daily candidates joined to unsplit page rows on processingDate with a limit and no raw or workspaceId', () => {
+    const query = repivotCandidates(100);
+
+    expect(query.sql).toContain('"StoreReportInstance"');
+    expect(query.sql).toContain('"StoreFunnelPageDay"');
+    expect(query.sql).toMatch(
+      /JOIN\s+"StoreFunnelPageDay"[\s\S]*"processingDate"\s*=\s*i\."processingDate"/,
+    );
+    expect(query.sql).toContain("'DAILY'");
+    expect(query.sql).toContain("'all'");
+    expect(query.sql).toContain('GROUP BY');
+    expect(query.sql).toContain('ORDER BY i."processingDate" DESC, i."id"');
+    expect(query.sql).toContain('LIMIT');
+    expect(query.sql).not.toContain('"workspaceId"');
+    expect(query.sql).not.toContain('raw');
+    expect(query.values).toEqual([100]);
   });
 });

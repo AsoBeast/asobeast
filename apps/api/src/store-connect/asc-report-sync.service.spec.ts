@@ -1,4 +1,5 @@
 import { UnrecoverableError } from 'bullmq';
+import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AscAnalyticsApi, AscInstance } from './asc-analytics-api';
 import {
@@ -75,6 +76,7 @@ function build(status: OpenedConnection['status'] = 'active') {
   };
   const applier = {
     apply: jest.fn().mockResolvedValue({ rows: 4, unresolved: [] }),
+    repivot: jest.fn().mockResolvedValue({ rows: 0, unresolved: [] }),
   };
   const keywordFields = {
     run: jest.fn().mockResolvedValue({ fields: 0, changed: 0 }),
@@ -88,6 +90,10 @@ function build(status: OpenedConnection['status'] = 'active') {
     run: jest.fn().mockResolvedValue({ changed: 0, cleared: 0 }),
   };
   const prisma = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    storeReportInstance: {
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
     storeReportRequest: {
       findMany: jest.fn().mockResolvedValue([
         {
@@ -807,5 +813,191 @@ describe('AscReportSync', () => {
         )
         .filter((id: string) => id.startsWith('o')),
     ).toEqual(['o1', 'o1', 'o2', 'o2']);
+  });
+
+  it('repivots every stored candidate before ensuring requests and logs the repivoted count once', async () => {
+    const { service, prisma, applier, requester } = build();
+    const raw1 = Buffer.from('gz-1');
+    const raw2 = Buffer.from('gz-2');
+    prisma.$queryRaw.mockResolvedValue([
+      {
+        id: 'inst_1',
+        requestId: 'req_ongoing',
+        appId: 'app_1',
+        processingDate: '2026-09-10',
+      },
+      {
+        id: 'inst_2',
+        requestId: 'req_ongoing',
+        appId: 'app_1',
+        processingDate: '2026-09-11',
+      },
+    ]);
+    prisma.storeReportInstance.findUnique
+      .mockResolvedValueOnce({ raw: raw1 })
+      .mockResolvedValueOnce({ raw: raw2 });
+    applier.repivot
+      .mockResolvedValueOnce({ rows: 2, unresolved: [] })
+      .mockResolvedValueOnce({ rows: 1, unresolved: [] });
+    const info = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+
+    await service.run();
+
+    expect(prisma.storeReportInstance.findUnique).toHaveBeenNthCalledWith(1, {
+      where: { id: 'inst_1' },
+      select: { raw: true },
+    });
+    expect(prisma.storeReportInstance.findUnique).toHaveBeenNthCalledWith(2, {
+      where: { id: 'inst_2' },
+      select: { raw: true },
+    });
+    expect(applier.repivot).toHaveBeenNthCalledWith(1, {
+      appId: 'app_1',
+      processingDate: '2026-09-10',
+      raw: raw1,
+    });
+    expect(applier.repivot).toHaveBeenNthCalledWith(2, {
+      appId: 'app_1',
+      processingDate: '2026-09-11',
+      raw: raw2,
+    });
+    expect(applier.repivot.mock.invocationCallOrder[1]).toBeLessThan(
+      requester.ensure.mock.invocationCallOrder[0],
+    );
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0][0]).toContain('2');
+    info.mockRestore();
+  });
+
+  it('loads nothing and skips repivot when there are no candidates', async () => {
+    const { service, prisma, applier, requester } = build();
+    const info = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+
+    await service.run();
+
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.storeReportInstance.findUnique).not.toHaveBeenCalled();
+    expect(applier.repivot).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
+    expect(requester.ensure).toHaveBeenCalledTimes(1);
+    info.mockRestore();
+  });
+
+  it('warns and continues to the next candidate and download when repivot fails for one instance', async () => {
+    const { service, prisma, applier } = build();
+    const failure = new Error('corrupt gzip');
+    const raw1 = Buffer.from('bad');
+    const raw2 = Buffer.from('good');
+    prisma.$queryRaw.mockResolvedValue([
+      {
+        id: 'inst_bad',
+        requestId: 'req_ongoing',
+        appId: 'app_1',
+        processingDate: '2026-09-10',
+      },
+      {
+        id: 'inst_good',
+        requestId: 'req_ongoing',
+        appId: 'app_1',
+        processingDate: '2026-09-11',
+      },
+    ]);
+    prisma.storeReportInstance.findUnique
+      .mockResolvedValueOnce({ raw: raw1 })
+      .mockResolvedValueOnce({ raw: raw2 });
+    applier.repivot
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ rows: 3, unresolved: [] });
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const info = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+
+    const summary = await service.run();
+
+    expect(summary).toMatchObject({ instances: 3 });
+    expect(applier.repivot).toHaveBeenCalledTimes(2);
+    expect(applier.repivot).toHaveBeenNthCalledWith(2, {
+      appId: 'app_1',
+      processingDate: '2026-09-11',
+      raw: raw2,
+    });
+    expect(applier.apply).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('inst_bad'),
+      failure,
+    );
+    expect(warn.mock.calls[0][0]).toContain('waits for the next sync');
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0][0]).toContain('1');
+    warn.mockRestore();
+    info.mockRestore();
+  });
+
+  it('warns and continues the sync when reading repivot candidates fails', async () => {
+    const { service, prisma, applier, requester } = build();
+    const failure = new Error('db unavailable');
+    prisma.$queryRaw.mockRejectedValue(failure);
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    const summary = await service.run();
+
+    expect(summary).toMatchObject({ instances: 3 });
+    expect(prisma.storeReportInstance.findUnique).not.toHaveBeenCalled();
+    expect(applier.repivot).not.toHaveBeenCalled();
+    expect(requester.ensure).toHaveBeenCalledTimes(1);
+    expect(applier.apply).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.any(String), failure);
+    warn.mockRestore();
+  });
+
+  it('skips a pruned candidate whose stored row is gone without calling repivot', async () => {
+    const { service, prisma, applier } = build();
+    const raw2 = Buffer.from('still-here');
+    prisma.$queryRaw.mockResolvedValue([
+      {
+        id: 'inst_pruned',
+        requestId: 'req_ongoing',
+        appId: 'app_1',
+        processingDate: '2026-09-10',
+      },
+      {
+        id: 'inst_kept',
+        requestId: 'req_ongoing',
+        appId: 'app_1',
+        processingDate: '2026-09-11',
+      },
+    ]);
+    prisma.storeReportInstance.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ raw: raw2 });
+    applier.repivot.mockResolvedValueOnce({ rows: 2, unresolved: [] });
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const info = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+
+    await service.run();
+
+    expect(applier.repivot).toHaveBeenCalledTimes(1);
+    expect(applier.repivot).toHaveBeenCalledWith({
+      appId: 'app_1',
+      processingDate: '2026-09-11',
+      raw: raw2,
+    });
+    expect(warn).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+    info.mockRestore();
   });
 });

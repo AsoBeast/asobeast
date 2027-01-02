@@ -158,6 +158,25 @@ export function pageDeletes(
   return batches;
 }
 
+export interface RepivotCandidate {
+  id: string;
+  requestId: string;
+  appId: string;
+  processingDate: string;
+}
+
+export function repivotCandidates(limit: number): Prisma.Sql {
+  return Prisma.sql`
+    SELECT i."id", i."requestId", i."appId", i."processingDate"::text AS "processingDate"
+    FROM "StoreReportInstance" i
+    JOIN "StoreFunnelPageDay" p
+      ON p."appId" = i."appId" AND p."processingDate" = i."processingDate"
+    WHERE i."granularity" = 'DAILY' AND p."sourceType" = 'all'
+    GROUP BY i."id", i."requestId", i."appId", i."processingDate"
+    ORDER BY i."processingDate" DESC, i."id"
+    LIMIT ${limit}`;
+}
+
 export function unresolvedTerritories(rows: CounterRow[]): string[] {
   return [
     ...new Set(

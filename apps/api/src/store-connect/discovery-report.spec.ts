@@ -5,6 +5,7 @@ import {
   DiscoveryHeaderError,
   DiscoveryLineError,
   MAX_LINE_CHARS,
+  hasPageTitleColumn,
   pageTypeOf,
   pivotDetailedReport,
   pivotDiscoveryReport,
@@ -337,5 +338,46 @@ describe('pivotDetailedReport', () => {
         '2026-09-12',
       ),
     ).rejects.toThrow('Page Title');
+  });
+});
+
+describe('hasPageTitleColumn', () => {
+  const STANDARD = readFileSync(
+    join(__dirname, 'fixtures', 'asc', 'discovery-standard.tsv'),
+    'utf8',
+  );
+  const DETAILED = readFileSync(
+    join(__dirname, 'fixtures', 'asc', 'discovery-detailed.tsv'),
+    'utf8',
+  );
+
+  it('returns true for the detailed fixture and false for the standard fixture or an empty buffer', async () => {
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from(DETAILED))),
+    ).resolves.toBe(true);
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from(STANDARD))),
+    ).resolves.toBe(false);
+    await expect(hasPageTitleColumn(Buffer.alloc(0))).resolves.toBe(false);
+    await expect(hasPageTitleColumn(gzipSync(Buffer.alloc(0)))).resolves.toBe(
+      false,
+    );
+  });
+
+  it('strips a byte order mark, trims header names and inspects only the first line', async () => {
+    await expect(
+      hasPageTitleColumn(
+        gzipSync(Buffer.from('\uFEFFDate\t Page Title \r\nbody\n')),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from('Date\tEvent\nPage Title\n'))),
+    ).resolves.toBe(false);
+  });
+
+  it('skips leading blank lines before checking the header', async () => {
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from(`\n  \r\n${DETAILED}`))),
+    ).resolves.toBe(true);
   });
 });

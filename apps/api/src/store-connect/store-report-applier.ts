@@ -8,7 +8,11 @@ import type {
   AscInstance,
   DiscoveryVariant,
 } from './asc-analytics-api';
-import { pivotDetailedReport, pivotDiscoveryReport } from './discovery-report';
+import {
+  hasPageTitleColumn,
+  pivotDetailedReport,
+  pivotDiscoveryReport,
+} from './discovery-report';
 import {
   funnelUpserts,
   pageDeletes,
@@ -141,6 +145,27 @@ export class StoreReportApplier {
         data: { appliedAt: new Date() },
       });
     }, reportTransaction(pivot.rows));
+    return { rows: pivot.rows, unresolved: pivot.unresolved };
+  }
+
+  async repivot({
+    appId,
+    processingDate,
+    raw,
+  }: {
+    appId: string;
+    processingDate: string;
+    raw: Buffer;
+  }): Promise<AppliedInstance> {
+    if (!(await hasPageTitleColumn(raw))) {
+      return { rows: 0, unresolved: [] };
+    }
+    const pivot = await pivoted('detailed', raw, processingDate, appId);
+    const workspaceId = this.workspace.require('a report instance');
+    await this.prisma.withTransaction(
+      (tx) => writePivot(tx, workspaceId, pivot),
+      reportTransaction(pivot.rows),
+    );
     return { rows: pivot.rows, unresolved: pivot.unresolved };
   }
 }
