@@ -15,8 +15,8 @@ const deeperOf = (
   right: ActionRankingDay,
 ): ActionRankingDay => (depthOf(right) > depthOf(left) ? right : left);
 
-const isRecent = (other: ActionRankingDay, check: ActionRankingDay): boolean =>
-  Math.abs(daysBetween(other.date, check.date)) <= DROP_CONFIRMING_WINDOW;
+export const canConfirm = (date: string, other: string): boolean =>
+  Math.abs(daysBetween(date, other)) <= DROP_CONFIRMING_WINDOW;
 
 export function confirmedDays(
   days: readonly ActionRankingDay[],
@@ -33,7 +33,7 @@ export function confirmedDays(
     if (near.length === 0) return [check];
     const second = near.reduce(deeperOf);
     if (depthOf(second) >= depthOf(check)) return [check];
-    return near.some((other) => isRecent(other, check))
+    return near.some((other) => canConfirm(other.date, check.date))
       ? [{ ...check, position: second.position }]
       : [];
   });

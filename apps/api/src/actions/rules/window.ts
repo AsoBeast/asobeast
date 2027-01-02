@@ -15,6 +15,9 @@ export function withinWindow<T extends { date: string }>(
   return rows.filter((row) => row.date >= start);
 }
 
+export const datesOf = (rows: readonly { date: string }[]): string[] =>
+  rows.map(({ date }) => date);
+
 export function dateBefore(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00.000Z`) - days * 86_400_000)
     .toISOString()

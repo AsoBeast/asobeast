@@ -83,7 +83,7 @@ function slidingJudgement(market: Market): DetectedAction | null {
   const onset = onsetIn(market, shift);
   const underWay = onset === null || onset.mayStart === shift.laterDates[0];
   const explained = () =>
-    explainingChange(ownChangeDays(app, country), onset, now) !== null ||
+    explainingChange(market, onset) !== null ||
     (underWay && blamedChangeDay(market) !== null) ||
     deepensEarlierDrop(market, dropped);
   return judgedDetection(market, {
@@ -167,11 +167,7 @@ function freshFallExplained(market: Market, since: string): boolean {
   if (shift === null) return false;
   const onset = onsetIn(market, shift);
   if (onset === null) return false;
-  const change = explainingChange(
-    ownChangeDays(market.app, market.country),
-    onset,
-    market.now,
-  );
+  const change = explainingChange(market, onset);
   return change !== null && change > since;
 }
 
