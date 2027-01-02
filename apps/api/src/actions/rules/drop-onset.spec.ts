@@ -373,6 +373,7 @@ describe('keywordsFallConfirmed', () => {
     const confirmedOver = (resultCount: number | null): boolean =>
       keywordsFallConfirmed({
         keywords: series.trackedKeywords,
+        market: series.trackedKeywords,
         rankingDays: new Map(
           [...series.rankingDaysByKeyword].map(([keywordId, days]) => [
             keywordId,
@@ -396,6 +397,7 @@ describe('keywordsFallConfirmed', () => {
       const series = rankedSeries('us', missedOnNewestDay(checked), FROM);
       return keywordsFallConfirmed({
         keywords: series.trackedKeywords,
+        market: series.trackedKeywords,
         rankingDays: series.rankingDaysByKeyword,
         beforeDates: BEFORE,
         laterDates: LATER,
@@ -426,6 +428,7 @@ describe('keywordsFallConfirmed', () => {
       );
       return keywordsFallConfirmed({
         keywords: series.trackedKeywords,
+        market: series.trackedKeywords,
         rankingDays: series.rankingDaysByKeyword,
         beforeDates: BEFORE,
         laterDates: LATER,

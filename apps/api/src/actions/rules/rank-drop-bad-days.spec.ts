@@ -17,6 +17,11 @@ const badOn =
     return position !== undefined && days.includes(dropDay) ? null : position;
   };
 
+const slippedOn =
+  (day: number): PositionOn =>
+  (dropDay, keywordId) =>
+    dropDay === day && indexOf(keywordId) < 3 ? 12 : 3;
+
 const missedBetween =
   (from: number, to: number, missed: number): PositionOn =>
   (dropDay, keywordId) =>
@@ -26,6 +31,48 @@ const missedBetween =
 
 const openedIn = (scenario: Omit<Scenario, 'keywords'>) =>
   replay({ ...scenario, keywords: MARKET }).opened;
+
+describe('one bad day beside a slip of three keywords', () => {
+  it.each([
+    { slipDay: -1, when: 'the day before' },
+    { slipDay: 1, when: 'the day after' },
+  ])('opens nothing when they slipped $when', ({ slipDay }) => {
+    expect(
+      openedIn({
+        positionOn: badOn([0], slippedOn(slipDay)),
+        runs: daysFrom(-3, 5),
+      }),
+    ).toEqual([]);
+  });
+
+  it('still opens a fall of the same three keywords on its second day', () => {
+    expect(
+      openedIn({
+        positionOn: (dropDay, keywordId) =>
+          dropDay >= 1 && indexOf(keywordId) < 3 ? 12 : 3,
+        runs: daysFrom(-3, 5),
+      }),
+    ).toEqual([{ rule: UNEXPLAINED, day: 2 }]);
+  });
+
+  it.each([
+    { first: 10, day: 2 },
+    { first: 3, day: 3 },
+  ])(
+    'opens a fall that grows from $first keywords to all of them on day $day',
+    ({ first, day }) => {
+      expect(
+        openedIn({
+          positionOn: (dropDay, keywordId) =>
+            dropDay >= 2 || (dropDay === 1 && indexOf(keywordId) < first)
+              ? 12
+              : 3,
+          runs: daysFrom(-3, 8),
+        }),
+      ).toEqual([{ rule: UNEXPLAINED, day }]);
+    },
+  );
+});
 
 describe('two bad days far apart', () => {
   it.each([

@@ -255,7 +255,10 @@ function fallReading(
     const input = { ...shared, keywords: seen.dropped };
     readings.push({
       onset: keywordsOnset(input),
-      confirmed: keywordsFallConfirmed(input),
+      confirmed: keywordsFallConfirmed({
+        ...input,
+        market: activeKeywords(app, country),
+      }),
     });
   }
   const onsets = readings.flatMap(({ onset }) =>

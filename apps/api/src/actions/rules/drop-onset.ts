@@ -1,11 +1,7 @@
 import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionContextApp } from '../action-context';
 import { checkedThrough, comparableVisibility } from './comparable-visibility';
-import {
-  canConfirm,
-  DROP_CONFIRMING_DAYS,
-  DROP_CONFIRMING_WINDOW,
-} from './confirmed-checks';
+import { canConfirm, DROP_CONFIRMING_WINDOW } from './confirmed-checks';
 import { FilledFrom, filledRankings } from './filled-checks';
 import { listedDays } from './listed-days';
 
@@ -31,6 +27,7 @@ type StateOf = (date: string) => DayState;
 type RunState = DayState | 'seems-recovered';
 type RunStateOf = (date: string) => RunState;
 type ShowsFall = (date: string) => boolean;
+type SameFall = (date: string, other: string) => boolean;
 
 function lastRun(dates: readonly string[], stateOf: RunStateOf): string[] {
   let run: string[] = [];
@@ -64,14 +61,20 @@ function newestJudged(dates: readonly string[], stateOf: StateOf): JudgedDay[] {
   return window;
 }
 
-function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
-  const newest = newestJudged(dates, stateOf).map(({ state }) => state);
-  const recovered = newest.indexOf('recovered');
+function lowOnNewestDays(
+  dates: readonly string[],
+  stateOf: StateOf,
+  sameFall: SameFall,
+): boolean {
+  const newest = newestJudged(dates, stateOf);
+  const recovered = newest.findIndex(({ state }) => state === 'recovered');
   const sinceRecovery = recovered < 0 ? newest : newest.slice(0, recovered);
+  const low = sinceRecovery.filter(({ state }) => state === 'low');
   return (
-    sinceRecovery[0] === 'low' &&
-    sinceRecovery.filter((state) => state === 'low').length >=
-      DROP_CONFIRMING_DAYS
+    sinceRecovery[0]?.state === 'low' &&
+    low.some(({ date }, index) =>
+      low.slice(index + 1).some((other) => sameFall(date, other.date)),
+    )
   );
 }
 
@@ -153,7 +156,11 @@ function onsetOf<Input extends OnsetInput | KeywordsOnsetInput>(
 }
 
 export const dropConfirmed = (input: OnsetInput): boolean =>
-  lowOnNewestDays(input.laterDates, visibilityStates(stillFollowed(input)));
+  lowOnNewestDays(
+    input.laterDates,
+    visibilityStates(stillFollowed(input)),
+    () => true,
+  );
 
 function positionBefore(
   rankingDays: RankingDays,
@@ -169,6 +176,7 @@ function positionBefore(
 
 interface CheckedKeywords {
   judged: number;
+  belowOn: (date: string) => ReadonlyMap<string, boolean>;
   on: (date: string) => { checked: number; below: number };
 }
 
@@ -185,21 +193,30 @@ function checkedKeywords({
     const days = new Map(
       (rankingDays.get(keywordId) ?? []).map((day) => [day.date, day]),
     );
-    return [{ before, days }];
+    return [{ keywordId, before, days }];
   });
+  const belowOn = (date: string): ReadonlyMap<string, boolean> =>
+    new Map(
+      judged.flatMap(({ keywordId, before, days }) => {
+        const day = days.get(date);
+        return day === undefined
+          ? []
+          : [
+              [
+                keywordId,
+                day.position === null || day.position - before >= threshold,
+              ] as const,
+            ];
+      }),
+    );
   return {
     judged: judged.length,
+    belowOn,
     on: (date) => {
-      const checked = judged.flatMap(({ before, days }) => {
-        const day = days.get(date);
-        return day === undefined ? [] : [{ before, position: day.position }];
-      });
+      const below = belowOn(date);
       return {
-        checked: checked.length,
-        below: checked.filter(
-          ({ before, position }) =>
-            position === null || position - before >= threshold,
-        ).length,
+        checked: below.size,
+        below: [...below.values()].filter(Boolean).length,
       };
     },
   };
@@ -262,5 +279,32 @@ export function keywordsOnset(input: KeywordsOnsetInput): string | null {
   );
 }
 
-export const keywordsFallConfirmed = (input: KeywordsOnsetInput): boolean =>
-  lowOnNewestDays(input.laterDates, keywordStates(listedOnly(input)));
+export interface KeywordsFallInput extends KeywordsOnsetInput {
+  market: KeywordsOnsetInput['keywords'];
+}
+
+function sameKeywordsFell(input: KeywordsOnsetInput): SameFall {
+  const { belowOn } = checkedKeywords(input);
+  return (date, other) => {
+    const below = belowOn(date);
+    const belowOther = belowOn(other);
+    const pairs = [...below].flatMap(([keywordId, fell]) => {
+      const fellOther = belowOther.get(keywordId);
+      return fellOther === undefined ? [] : [{ fell, fellOther }];
+    });
+    const onEither = pairs.filter(({ fell, fellOther }) => fell || fellOther);
+    const onBoth = onEither.filter(({ fell, fellOther }) => fell && fellOther);
+    return 2 * onBoth.length >= onEither.length;
+  };
+}
+
+export function keywordsFallConfirmed({
+  market,
+  ...input
+}: KeywordsFallInput): boolean {
+  return lowOnNewestDays(
+    input.laterDates,
+    keywordStates(listedOnly(input)),
+    sameKeywordsFell(listedOnly({ ...input, keywords: market })),
+  );
+}
