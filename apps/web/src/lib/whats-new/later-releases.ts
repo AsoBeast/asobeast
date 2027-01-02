@@ -11,7 +11,7 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "A table of your product pages",
-        text: "The store funnel on the overview now lists each custom product page with its product page views, Get taps and conversion next to the default page, for the last 28 complete days. A figure Apple did not report shows a dash instead of a zero.",
+        text: "The store funnel on the overview now lists each custom product page with its product page views, Get taps and conversion next to the default page, for the last 28 complete days. A page Apple reported no figures for shows dashes instead of zeros.",
       },
     ],
   },

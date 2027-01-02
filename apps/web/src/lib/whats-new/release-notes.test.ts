@@ -258,3 +258,16 @@ describe("the 2.1.0 notes", () => {
     );
   });
 });
+
+describe("the 2.5.0 notes", () => {
+  it("says dashes stand for a page with no figures", () => {
+    const release = RELEASES.find(({ version }) => version === "2.5.0");
+    const change = release?.changes.find(
+      ({ title }) => title === "A table of your product pages",
+    );
+
+    expect(change?.text).toContain(
+      "A page Apple reported no figures for shows dashes instead of zeros.",
+    );
+  });
+});
