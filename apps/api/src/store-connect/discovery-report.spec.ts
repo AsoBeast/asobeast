@@ -5,6 +5,7 @@ import {
   DiscoveryHeaderError,
   DiscoveryLineError,
   MAX_LINE_CHARS,
+  hasPageTitleColumn,
   pageTypeOf,
   pivotDetailedReport,
   pivotDiscoveryReport,
@@ -179,8 +180,9 @@ describe('pivotDetailedReport', () => {
     join(__dirname, 'fixtures', 'asc', 'discovery-detailed.tsv'),
     'utf8',
   );
+  const [DETAILED_HEADER] = DETAILED.split('\n');
 
-  it('pivots the detailed report by page title and drops rows of no page or no title', async () => {
+  it('pivots the detailed report by page title and source type and drops rows of no page or no title', async () => {
     const rows = await pivotDetailedReport(
       gzipSync(Buffer.from(DETAILED)),
       '2026-09-12',
@@ -191,10 +193,11 @@ describe('pivotDetailedReport', () => {
         date: '2026-09-10',
         territory: 'US',
         pageTitle: 'Default product page',
+        sourceType: 'search',
         impressions: 0,
         uniqueImpressions: 0,
-        pageViews: 312,
-        uniquePageViews: 261,
+        pageViews: 300,
+        uniquePageViews: 250,
         gets: 40,
         uniqueGets: 38,
         processingDate: '2026-09-12',
@@ -202,13 +205,127 @@ describe('pivotDetailedReport', () => {
       {
         date: '2026-09-10',
         territory: 'US',
+        pageTitle: 'Default product page',
+        sourceType: 'referrer',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 12,
+        uniquePageViews: 11,
+        gets: 0,
+        uniqueGets: 0,
+        processingDate: '2026-09-12',
+      },
+      {
+        date: '2026-09-10',
+        territory: 'US',
         pageTitle: 'Summer sale',
+        sourceType: 'search',
         impressions: 0,
         uniqueImpressions: 0,
         pageViews: 100,
         uniquePageViews: 90,
         gets: 7,
         uniqueGets: 7,
+        processingDate: '2026-09-12',
+      },
+    ]);
+  });
+
+  it('maps every source type, splits one page key by source and ignores uncounted events or engagements', async () => {
+    const lines = [
+      DETAILED_HEADER,
+      '2026-09-10\tFocus Timer\t1\tPage view\tProduct page\tDefault product page\tApp Store search\t\t\t\tiPhone\tiOS 18.0\tUS\t10\t8',
+      '2026-09-10\tFocus Timer\t1\tPage view\tProduct page\tDefault product page\tApp Store browse\t\t\t\tiPhone\tiOS 18.0\tUS\t20\t15',
+      '2026-09-10\tFocus Timer\t1\tPage view\tProduct page\tDefault product page\tApp Referrer\t\t\t\tiPhone\tiOS 18.0\tUS\t30\t25',
+      '2026-09-10\tFocus Timer\t1\tPage view\tProduct page\tDefault product page\tApp Clip\t\t\t\tiPhone\tiOS 18.0\tUS\t40\t35',
+      '2026-09-10\tFocus Timer\t1\tPage view\tProduct page\tSummer sale\tApp Store search\t\t\t\tiPhone\tiOS 18.0\tUS\t5\t4',
+      '2026-09-10\tFocus Timer\t1\tPage view\tProduct page\tSummer sale\tApp Store browse\t\t\t\tiPhone\tiOS 18.0\tUS\t6\t5',
+      '2026-09-10\tFocus Timer\t1\tTap\tProduct page\tSummer sale\tApp Store search\t\t\tOpen\tiPhone\tiOS 18.0\tUS\t3\t3',
+      '2026-09-10\tFocus Timer\t1\tInstall\tProduct page\tSummer sale\tApp Store search\t\t\t\tiPhone\tiOS 18.0\tUS\t2\t2',
+    ].join('\n');
+
+    const rows = await pivotDetailedReport(
+      gzipSync(Buffer.from(lines)),
+      '2026-09-12',
+    );
+
+    expect(rows).toEqual([
+      {
+        date: '2026-09-10',
+        territory: 'US',
+        pageTitle: 'Default product page',
+        sourceType: 'search',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 10,
+        uniquePageViews: 8,
+        gets: 0,
+        uniqueGets: 0,
+        processingDate: '2026-09-12',
+      },
+      {
+        date: '2026-09-10',
+        territory: 'US',
+        pageTitle: 'Default product page',
+        sourceType: 'browse',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 20,
+        uniquePageViews: 15,
+        gets: 0,
+        uniqueGets: 0,
+        processingDate: '2026-09-12',
+      },
+      {
+        date: '2026-09-10',
+        territory: 'US',
+        pageTitle: 'Default product page',
+        sourceType: 'referrer',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 30,
+        uniquePageViews: 25,
+        gets: 0,
+        uniqueGets: 0,
+        processingDate: '2026-09-12',
+      },
+      {
+        date: '2026-09-10',
+        territory: 'US',
+        pageTitle: 'Default product page',
+        sourceType: 'other',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 40,
+        uniquePageViews: 35,
+        gets: 0,
+        uniqueGets: 0,
+        processingDate: '2026-09-12',
+      },
+      {
+        date: '2026-09-10',
+        territory: 'US',
+        pageTitle: 'Summer sale',
+        sourceType: 'search',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 5,
+        uniquePageViews: 4,
+        gets: 0,
+        uniqueGets: 0,
+        processingDate: '2026-09-12',
+      },
+      {
+        date: '2026-09-10',
+        territory: 'US',
+        pageTitle: 'Summer sale',
+        sourceType: 'browse',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 6,
+        uniquePageViews: 5,
+        gets: 0,
+        uniqueGets: 0,
         processingDate: '2026-09-12',
       },
     ]);
@@ -221,5 +338,46 @@ describe('pivotDetailedReport', () => {
         '2026-09-12',
       ),
     ).rejects.toThrow('Page Title');
+  });
+});
+
+describe('hasPageTitleColumn', () => {
+  const STANDARD = readFileSync(
+    join(__dirname, 'fixtures', 'asc', 'discovery-standard.tsv'),
+    'utf8',
+  );
+  const DETAILED = readFileSync(
+    join(__dirname, 'fixtures', 'asc', 'discovery-detailed.tsv'),
+    'utf8',
+  );
+
+  it('returns true for the detailed fixture and false for the standard fixture or an empty buffer', async () => {
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from(DETAILED))),
+    ).resolves.toBe(true);
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from(STANDARD))),
+    ).resolves.toBe(false);
+    await expect(hasPageTitleColumn(Buffer.alloc(0))).resolves.toBe(false);
+    await expect(hasPageTitleColumn(gzipSync(Buffer.alloc(0)))).resolves.toBe(
+      false,
+    );
+  });
+
+  it('strips a byte order mark, trims header names and inspects only the first line', async () => {
+    await expect(
+      hasPageTitleColumn(
+        gzipSync(Buffer.from('\uFEFFDate\t Page Title \r\nbody\n')),
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from('Date\tEvent\nPage Title\n'))),
+    ).resolves.toBe(false);
+  });
+
+  it('skips leading blank lines before checking the header', async () => {
+    await expect(
+      hasPageTitleColumn(gzipSync(Buffer.from(`\n  \r\n${DETAILED}`))),
+    ).resolves.toBe(true);
   });
 });

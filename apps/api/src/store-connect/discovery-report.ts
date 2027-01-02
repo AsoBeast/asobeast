@@ -47,6 +47,7 @@ export interface PageFunnelKey {
   date: string;
   territory: string;
   pageTitle: string;
+  sourceType: StoreFunnelSource;
 }
 
 export type PageFunnelRow = PageFunnelKey &
@@ -122,14 +123,17 @@ async function* linesOf(gzip: Buffer): AsyncGenerator<string> {
   if (rest.length > 0) yield rest;
 }
 
+const headerNames = (header: string): string[] =>
+  header
+    .replace(/^\uFEFF/, '')
+    .split('\t')
+    .map((name) => name.trim());
+
 function columnsOf(
   header: string,
   required: readonly string[],
 ): Map<string, number> {
-  const names = header
-    .replace(/^\uFEFF/, '')
-    .split('\t')
-    .map((name) => name.trim());
+  const names = headerNames(header);
   const missing = required.filter((column) => !names.includes(column));
   if (missing.length > 0) throw new DiscoveryHeaderError(missing);
   return new Map(required.map((column) => [column, names.indexOf(column)]));
@@ -213,7 +217,22 @@ export function pivotDetailedReport(
     (cell, date) => {
       const pageTitle = cell(PAGE_TITLE_COLUMN).trim();
       if (!pageTitle || normalized(pageTitle) === NO_PAGE_TITLE) return null;
-      return { date, territory: cell('Territory').trim(), pageTitle };
+      return {
+        date,
+        territory: cell('Territory').trim(),
+        pageTitle,
+        sourceType: sourceTypeOf(cell('Source Type')),
+      };
     },
   );
+}
+
+export async function hasPageTitleColumn(gzip: Buffer): Promise<boolean> {
+  if (gzip.length === 0) return false;
+  for await (const raw of linesOf(gzip)) {
+    const line = raw.replace(/\r$/, '');
+    if (line.trim().length === 0) continue;
+    return headerNames(line).includes(PAGE_TITLE_COLUMN);
+  }
+  return false;
 }

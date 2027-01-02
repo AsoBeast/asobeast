@@ -69,11 +69,24 @@ export interface StoreFunnelWindow {
   change: StoreFunnelChange | null;
 }
 
+export interface StoreFunnelPageSource {
+  sourceType: StoreFunnelSource;
+  counts: StoreFunnelCounts;
+  defaultConversion: number | null;
+  ratio: number | null;
+}
+
 export interface StoreFunnelPage {
   title: string;
   counts: StoreFunnelCounts;
   defaultConversion: number | null;
   ratio: number | null;
+  bySource?: StoreFunnelPageSource[];
+}
+
+export interface StoreFunnelPageRange {
+  from: string;
+  to: string;
 }
 
 export interface StoreFunnelReport {
@@ -87,6 +100,7 @@ export interface StoreFunnelReport {
   points: StoreFunnelPoint[];
   windows: StoreFunnelWindow[];
   pages?: StoreFunnelPage[];
+  pagesRange?: StoreFunnelPageRange;
   noSearchTermsMonth?: string;
 }
 

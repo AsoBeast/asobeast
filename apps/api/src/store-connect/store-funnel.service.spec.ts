@@ -183,6 +183,58 @@ describe('StoreFunnelService', () => {
     expect(report.noSearchTermsMonth).toBe('2026-09-01');
   });
 
+  it('answers the days the page figures cover when the detailed report lags behind', async () => {
+    const { service, prisma } = build();
+    prisma.storeFunnelPageDay.findMany.mockResolvedValue([
+      {
+        date: new Date('2026-10-08T00:00:00.000Z'),
+        pageTitle: 'Summer sale',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 100,
+        uniquePageViews: 100,
+        gets: 4,
+        uniqueGets: 4,
+      },
+      {
+        date: new Date('2026-09-20T00:00:00.000Z'),
+        pageTitle: 'Summer sale',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 100,
+        uniquePageViews: 100,
+        gets: 4,
+        uniqueGets: 4,
+      },
+    ]);
+
+    const report = await service.report('app_1', { days: 90 }, NOW);
+
+    expect(prisma.storeFunnelPageDay.findMany).toHaveBeenCalledWith({
+      where: {
+        appId: 'app_1',
+        date: {
+          gte: new Date('2026-09-16T00:00:00.000Z'),
+          lte: new Date('2026-10-13T00:00:00.000Z'),
+        },
+      },
+      select: {
+        date: true,
+        pageTitle: true,
+        sourceType: true,
+        impressions: true,
+        uniqueImpressions: true,
+        pageViews: true,
+        uniquePageViews: true,
+        gets: true,
+        uniqueGets: true,
+      },
+    });
+    expect(report.pagesRange).toEqual({ from: '2026-09-20', to: '2026-10-08' });
+    expect(report.completeThrough).toBe('2026-10-13');
+    expect(report.pages).toHaveLength(1);
+  });
+
   it('leaves the month out when the newest imported month named a term', async () => {
     const { service, prisma } = build({
       app: { id: 'app_1', store: 'GOOGLE_PLAY', isCompetitor: false },
@@ -279,5 +331,66 @@ describe('StoreFunnelService', () => {
     await expect(
       service.report('nope', { days: 90 }, NOW),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('selects sourceType on page rows and forwards it into per-source page breakdowns', async () => {
+    const { service, prisma } = build();
+    prisma.storeFunnelPageDay.findMany.mockResolvedValue([
+      {
+        date: new Date('2026-10-10T00:00:00.000Z'),
+        pageTitle: 'Default product page',
+        sourceType: 'search',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 1000,
+        uniquePageViews: 800,
+        gets: 40,
+        uniqueGets: 35,
+      },
+      {
+        date: new Date('2026-10-10T00:00:00.000Z'),
+        pageTitle: 'Default product page',
+        sourceType: 'browse',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 100,
+        uniquePageViews: 80,
+        gets: 10,
+        uniqueGets: 9,
+      },
+    ]);
+
+    const report = await service.report('app_1', { days: 90 }, NOW);
+
+    const [{ select }] = prisma.storeFunnelPageDay.findMany.mock.calls[0] as [
+      { select: Record<string, boolean> },
+    ];
+    expect(select.sourceType).toBe(true);
+    expect(report.pages?.[0].bySource).toEqual([
+      {
+        sourceType: 'search',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 1000,
+          gets: 40,
+          conversion: 0.04,
+        },
+        defaultConversion: 0.04,
+        ratio: 1,
+      },
+      {
+        sourceType: 'browse',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 100,
+          gets: 10,
+          conversion: 0.1,
+        },
+        defaultConversion: 0.1,
+        ratio: 1,
+      },
+    ]);
   });
 });

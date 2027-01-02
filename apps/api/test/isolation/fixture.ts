@@ -529,6 +529,19 @@ async function seedWorkspace(
       processingDate: utcDay(0),
     },
   });
+  await db.storeFunnelPageDay.create({
+    data: {
+      workspaceId: id,
+      appId: apple.id,
+      date: utcDay(1),
+      territory: 'United States',
+      country: 'us',
+      pageTitle: `${id} page`,
+      sourceType: 'search',
+      pageViews: id === 'ws_iso_a' ? 10 : 90,
+      processingDate: utcDay(0),
+    },
+  });
   await db.storeFunnelSearchTerm.create({
     data: {
       workspaceId: id,

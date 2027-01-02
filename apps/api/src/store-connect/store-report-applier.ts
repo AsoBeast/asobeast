@@ -8,9 +8,14 @@ import type {
   AscInstance,
   DiscoveryVariant,
 } from './asc-analytics-api';
-import { pivotDetailedReport, pivotDiscoveryReport } from './discovery-report';
+import {
+  hasPageTitleColumn,
+  pivotDetailedReport,
+  pivotDiscoveryReport,
+} from './discovery-report';
 import {
   funnelUpserts,
+  pageDeletes,
   pageUpserts,
   reportTransaction,
   unresolvedTerritories,
@@ -38,7 +43,10 @@ async function pivoted(
   if (variant === 'detailed') {
     const rows = await pivotDetailedReport(raw, processingDate);
     return {
-      statements: (workspaceId) => pageUpserts(workspaceId, appId, rows),
+      statements: (workspaceId) => [
+        ...pageDeletes(appId, processingDate, rows),
+        ...pageUpserts(workspaceId, appId, rows),
+      ],
       rows: rows.length,
       unresolved: unresolvedTerritories(rows),
     };
@@ -49,6 +57,16 @@ async function pivoted(
     rows: rows.length,
     unresolved: unresolvedTerritories(rows),
   };
+}
+
+async function writePivot(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  pivot: Pivoted,
+): Promise<void> {
+  for (const statement of pivot.statements(workspaceId)) {
+    await tx.$executeRaw(statement);
+  }
 }
 
 const PROCESSED_COLUMN = {
@@ -113,9 +131,7 @@ export class StoreReportApplier {
           fetchedAt: new Date(),
         },
       });
-      for (const statement of pivot.statements(workspaceId)) {
-        await tx.$executeRaw(statement);
-      }
+      await writePivot(tx, workspaceId, pivot);
       const column = PROCESSED_COLUMN[variant];
       await tx.storeReportRequest.updateMany({
         where: {
@@ -130,5 +146,41 @@ export class StoreReportApplier {
       });
     }, reportTransaction(pivot.rows));
     return { rows: pivot.rows, unresolved: pivot.unresolved };
+  }
+
+  async repivot({
+    appId,
+    processingDate,
+    raws,
+  }: {
+    appId: string;
+    processingDate: string;
+    raws: Buffer[];
+  }): Promise<AppliedInstance> {
+    const pivots: Pivoted[] = [];
+    for (const raw of raws) {
+      if (!(await hasPageTitleColumn(raw))) continue;
+      pivots.push(await pivoted('detailed', raw, processingDate, appId));
+    }
+    if (pivots.length === 0) {
+      return { rows: 0, unresolved: [] };
+    }
+    const workspaceId = this.workspace.require('a report instance');
+    const timeout = pivots.reduce(
+      (total, pivot) => total + reportTransaction(pivot.rows).timeout,
+      0,
+    );
+    await this.prisma.withTransaction(
+      async (tx) => {
+        for (const pivot of pivots) {
+          await writePivot(tx, workspaceId, pivot);
+        }
+      },
+      { timeout },
+    );
+    return {
+      rows: pivots.reduce((total, pivot) => total + pivot.rows, 0),
+      unresolved: [...new Set(pivots.flatMap((pivot) => pivot.unresolved))],
+    };
   }
 }

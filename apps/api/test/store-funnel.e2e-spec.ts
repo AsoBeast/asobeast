@@ -297,6 +297,175 @@ describe('Store funnel (e2e)', () => {
     ).toBeUndefined();
   });
 
+  it('breaks split product pages down by traffic source and omits bySource on unsplit pages', async () => {
+    const connection = await connect();
+    await reportOn(connection.id, appId);
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(5),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'search',
+          pageViews: 600,
+          uniquePageViews: 500,
+          gets: 24,
+          uniqueGets: 20,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(4),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'search',
+          pageViews: 400,
+          uniquePageViews: 350,
+          gets: 16,
+          uniqueGets: 14,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(5),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'browse',
+          pageViews: 60,
+          uniquePageViews: 50,
+          gets: 4,
+          uniqueGets: 4,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(4),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'browse',
+          pageViews: 40,
+          uniquePageViews: 35,
+          gets: 6,
+          uniqueGets: 5,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(5),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'search',
+          pageViews: 700,
+          uniquePageViews: 600,
+          gets: 6,
+          uniqueGets: 6,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(4),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'search',
+          pageViews: 300,
+          uniquePageViews: 250,
+          gets: 4,
+          uniqueGets: 4,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(5),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'browse',
+          pageViews: 70,
+          uniquePageViews: 60,
+          gets: 20,
+          uniqueGets: 18,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(4),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'browse',
+          pageViews: 30,
+          uniquePageViews: 25,
+          gets: 10,
+          uniqueGets: 9,
+          processingDate: utcDay(4),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: utcDay(5),
+          territory: 'United States',
+          country: 'us',
+          pageTitle: 'Winter deal',
+          pageViews: 500,
+          uniquePageViews: 400,
+          gets: 25,
+          uniqueGets: 20,
+          processingDate: utcDay(4),
+        },
+      ],
+    });
+
+    const report = await funnel(`/apps/${appId}/funnel`);
+
+    expect(
+      report.pages?.map((page) => [
+        page.title,
+        page.bySource?.map((entry) => [
+          entry.sourceType,
+          entry.counts.pageViews,
+          entry.counts.gets,
+          entry.counts.conversion,
+          entry.defaultConversion,
+          entry.ratio,
+        ]),
+      ]),
+    ).toEqual([
+      [
+        'Default product page',
+        [
+          ['search', 1000, 40, 0.04, 0.04, 1],
+          ['browse', 100, 10, 0.1, 0.1, 1],
+        ],
+      ],
+      [
+        'Summer sale',
+        [
+          ['search', 1000, 10, 0.01, 0.04, 0.25],
+          ['browse', 100, 30, 0.3, 0.1, 3],
+        ],
+      ],
+      ['Winter deal', undefined],
+    ]);
+    const unsplit = report.pages?.find((page) => page.title === 'Winter deal');
+    expect(unsplit).toBeDefined();
+    expect(unsplit).not.toHaveProperty('bySource');
+  });
+
   it('leaves pages out when the detailed report brought nothing', async () => {
     const connection = await connect();
     await reportOn(connection.id, appId);
@@ -304,6 +473,38 @@ describe('Store funnel (e2e)', () => {
     const report = await funnel(`/apps/${appId}/funnel`);
 
     expect(report).not.toHaveProperty('pages');
+    expect(report).not.toHaveProperty('pagesRange');
+  });
+
+  it('names the days the page figures cover when the detailed report lags behind', async () => {
+    const connection = await connect();
+    await reportOn(connection.id, appId);
+    const rows = [];
+    for (let daysAgo = 5; daysAgo <= 30; daysAgo += 1) {
+      rows.push({
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        appId,
+        date: utcDay(daysAgo),
+        territory: 'United States',
+        country: 'us',
+        pageTitle: 'Summer sale',
+        pageViews: 100,
+        uniquePageViews: 100,
+        gets: 4,
+        uniqueGets: 4,
+        processingDate: utcDay(daysAgo),
+      });
+    }
+    await harness.prisma.storeFunnelPageDay.createMany({ data: rows });
+
+    const report = await funnel(`/apps/${appId}/funnel`);
+
+    expect(report.completeThrough).toBe(dateKey(utcDay(3)));
+    expect(report.pagesRange).toEqual({
+      from: dateKey(utcDay(30)),
+      to: dateKey(utcDay(5)),
+    });
+    expect(report.pagesRange?.to).not.toBe(report.completeThrough);
   });
 
   it('answers a play app from its country rows for a market and its traffic rows for all markets', async () => {
