@@ -19,10 +19,12 @@ import {
   activeKeywords,
   ChangeMarket,
   fallStartBefore,
+  followsWithin,
   onsetInput,
   REGRESSION_MEAN_DAYS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_VISIBILITY_DROP,
+  REGRESSION_ONSET_MAX_DAYS,
   REGRESSION_RECOVERY_TOLERANCE,
   wasCheckedBetween,
 } from './change-market';
@@ -44,7 +46,7 @@ import {
   latestChangeBy,
   REGRESSION_INDEXED_FIELDS,
 } from './indexed-changes';
-import { dateBefore, daysBetween, windowStart } from './window';
+import { dateBefore, windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 27;
 export {
@@ -52,11 +54,11 @@ export {
   REGRESSION_MEAN_DAYS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_VISIBILITY_DROP,
+  REGRESSION_ONSET_MAX_DAYS,
   REGRESSION_RECOVERY_TOLERANCE,
 };
 export const REGRESSION_MIN_OBSERVED_DAYS = 5;
 export const REGRESSION_TOTAL_SEVERITY_DROP = 20;
-export const REGRESSION_ONSET_MAX_DAYS = 7;
 
 const droppedKeywords = (
   { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
@@ -259,10 +261,6 @@ function fallReading(
     confirmed: readings.some(({ confirmed }) => confirmed),
   };
 }
-
-const followsWithin = (changeDate: string, onset: string): boolean =>
-  onset >= changeDate &&
-  daysBetween(changeDate, onset) <= REGRESSION_ONSET_MAX_DAYS;
 
 interface JudgedChange {
   detection: DetectedAction;

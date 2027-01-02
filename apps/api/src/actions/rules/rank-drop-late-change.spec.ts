@@ -247,3 +247,52 @@ describe('a listing change that the fall did follow', () => {
     ]);
   });
 });
+
+describe('a second fall long after a change made during the first one', () => {
+  it.each([
+    { changeDay: 2, secondFall: 10 },
+    { changeDay: 3, secondFall: 15 },
+    { changeDay: 2, secondFall: 22 },
+  ])(
+    'is not put down to the change on day $changeDay when it comes on day $secondFall',
+    ({ changeDay, secondFall }) => {
+      expect(
+        openedIn({
+          positionOn: (dropDay) => {
+            if (dropDay >= secondFall) return 20;
+            return dropDay >= 1 ? 9 : 3;
+          },
+          changedOn: [changeDay],
+          runs: daysFrom(0, 27),
+        }),
+      ).toEqual([{ rule: UNEXPLAINED, day: 2 }]);
+    },
+  );
+});
+
+describe('a fall and a late change right after weeks without checks', () => {
+  it.each([
+    { lastCheck: -9, changeDay: 2, rule: UNEXPLAINED, day: 2 },
+    { lastCheck: -9, changeDay: 3, rule: UNEXPLAINED, day: 2 },
+    { lastCheck: -10, changeDay: 2, rule: AFTER_CHANGE, day: 6 },
+    { lastCheck: -10, changeDay: 3, rule: AFTER_CHANGE, day: 7 },
+    { lastCheck: -26, changeDay: 2, rule: AFTER_CHANGE, day: 6 },
+    { lastCheck: -26, changeDay: 3, rule: AFTER_CHANGE, day: 7 },
+  ])(
+    'is reported once by $rule on day $day for a change on day $changeDay and no checks after day $lastCheck',
+    ({ lastCheck, changeDay, rule, day }) => {
+      const fell = fallOnDayOne();
+
+      expect(
+        openedIn({
+          positionOn: (dropDay, keywordId) =>
+            dropDay > lastCheck && dropDay < 0
+              ? undefined
+              : fell(dropDay, keywordId),
+          changedOn: [changeDay],
+          runs: daysFrom(0, 20),
+        }),
+      ).toEqual([{ rule, day }]);
+    },
+  );
+});

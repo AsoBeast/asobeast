@@ -3,12 +3,14 @@ import type { ActionContextApp } from '../action-context';
 import { comparableVisibility } from './comparable-visibility';
 import { confirmedRankings } from './confirmed-checks';
 import { dropOnset, OnsetInput } from './drop-onset';
-import { datesOf } from './window';
+import { datesOf, daysBetween } from './window';
 
 export const REGRESSION_MIN_VISIBILITY_DROP = 5;
 export const REGRESSION_MIN_DROPPED_KEYWORDS = 3;
 export const REGRESSION_RECOVERY_TOLERANCE = 2;
 export const REGRESSION_MEAN_DAYS = 3;
+export const REGRESSION_ONSET_MAX_DAYS = 7;
+export const EARLIER_FALL_BASELINE_MAX_DAYS = 14;
 
 export interface ChangeMarket {
   app: ActionContextApp;
@@ -41,10 +43,14 @@ export const onsetInput = (
   recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
 });
 
+export const followsWithin = (changeDate: string, onset: string): boolean =>
+  onset >= changeDate &&
+  daysBetween(changeDate, onset) <= REGRESSION_ONSET_MAX_DAYS;
+
 const checkedDates = ({ app, country }: ChangeMarket): string[] =>
   datesOf(app.visibilityByCountry.get(country) ?? []).sort();
 
-function fellAgain(
+function confirmedFall(
   { app, country }: ChangeMarket,
   beforeDates: readonly string[],
   recentDates: readonly string[],
@@ -62,25 +68,40 @@ function fellAgain(
   );
 }
 
+function fellAgain(
+  market: ChangeMarket,
+  sinceFall: readonly string[],
+  changedOn: string,
+  laterDates: readonly string[],
+): boolean {
+  const again = dropOnset(onsetInput(market, sinceFall, laterDates));
+  return (
+    again !== null &&
+    followsWithin(changedOn, again.day) &&
+    confirmedFall(market, sinceFall, laterDates.slice(-REGRESSION_MEAN_DAYS))
+  );
+}
+
 export function fallStartBefore(
   market: ChangeMarket,
   changedOn: string,
 ): string | null {
   const dates = checkedDates(market);
   const before = dates.filter((date) => date < changedOn);
+  const later = dates.slice(before.length);
   const compared = before.slice(-REGRESSION_MEAN_DAYS);
+  const baseline = before
+    .slice(-2 * REGRESSION_MEAN_DAYS, -REGRESSION_MEAN_DAYS)
+    .filter(
+      (date) => daysBetween(date, changedOn) <= EARLIER_FALL_BASELINE_MAX_DAYS,
+    );
+  if (baseline.length < REGRESSION_MEAN_DAYS) return null;
   const onset = dropOnset(
-    onsetInput(
-      market,
-      before.slice(-2 * REGRESSION_MEAN_DAYS, -REGRESSION_MEAN_DAYS),
-      [...compared, ...dates.slice(before.length)],
-    ),
+    onsetInput(market, baseline, [...compared, ...later]),
   );
   if (onset === null || onset.day >= changedOn) return null;
   const sinceFall = compared.filter((date) => date >= onset.day);
-  return fellAgain(market, sinceFall, dates.slice(-REGRESSION_MEAN_DAYS))
-    ? null
-    : onset.day;
+  return fellAgain(market, sinceFall, changedOn, later) ? null : onset.day;
 }
 
 export const wasCheckedBetween =
