@@ -3,6 +3,19 @@
 All notable changes to asobeast are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.5.0](https://github.com/AsoBeast/asobeast/compare/v2.4.0...v2.5.0) (2027-01-02)
+
+
+### Features
+
+* **web:** list each product page in the store funnel card ([#1362](https://github.com/AsoBeast/asobeast/issues/1362)) ([2fb8f33](https://github.com/AsoBeast/asobeast/commit/2fb8f33880bd63a8ece30fcfbe2ffdb2552a9efb))
+* **web:** say the level of a difficulty in plain words ([#1336](https://github.com/AsoBeast/asobeast/issues/1336)) ([88c8d7b](https://github.com/AsoBeast/asobeast/commit/88c8d7b58e9dae375b2d4af0c94a45315a74a64f))
+
+
+### Performance
+
+* **web:** render only the visible rows of the competitor matrix ([#1371](https://github.com/AsoBeast/asobeast/issues/1371)) ([d660d7d](https://github.com/AsoBeast/asobeast/commit/d660d7d0dcef0e463d76da15f078fbf04e91d3e6))
+
 ## [2.4.0](https://github.com/AsoBeast/asobeast/compare/v2.3.0...v2.4.0) (2027-01-02)
 
 
