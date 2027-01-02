@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { StoreReportRequest } from '@prisma/client';
 import { toDateKey } from '../analytics/analytics.support';
+import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DiscoveryVariant } from './asc-analytics-api';
 import {
@@ -89,7 +90,7 @@ type RequestRow = Pick<
 @Injectable()
 export class AscReportSync {
   private readonly logger = new Logger(AscReportSync.name);
-  private repivotAfter: RepivotDay | null = null;
+  private readonly repivotAfter = new Map<string, RepivotDay | null>();
   maxInstancesPerRun = MAX_INSTANCES_PER_RUN;
   repivotDaysPerRun = REPIVOT_DAYS_PER_RUN;
 
@@ -101,6 +102,7 @@ export class AscReportSync {
     private readonly keywordFields: AscKeywordFieldSync,
     private readonly featuring: AscFeaturingSync,
     private readonly reviewReplies: AscReviewReplySync,
+    private readonly workspace: WorkspaceContext,
   ) {}
 
   async run(finalAttempt = true): Promise<SyncSummary | null> {
@@ -154,10 +156,11 @@ export class AscReportSync {
   private async repivotStored(): Promise<void> {
     const limit = this.repivotDaysPerRun;
     if (limit <= 0) return;
+    const workspaceId = this.workspace.require('the stored reports re-pivot');
     let days: RepivotDay[];
     try {
       days = await this.prisma.$queryRaw<RepivotDay[]>(
-        repivotDays(limit, this.repivotAfter),
+        repivotDays(limit, this.repivotAfter.get(workspaceId) ?? null),
       );
     } catch (error) {
       this.logger.warn(
@@ -166,8 +169,10 @@ export class AscReportSync {
       );
       return;
     }
-    this.repivotAfter =
-      days.length === limit ? (days[days.length - 1] ?? null) : null;
+    this.repivotAfter.set(
+      workspaceId,
+      days.length === limit ? (days[days.length - 1] ?? null) : null,
+    );
     let repivoted = 0;
     for (const { appId, processingDate } of days) {
       try {

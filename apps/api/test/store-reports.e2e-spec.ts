@@ -2107,6 +2107,196 @@ describe('Store report sync (e2e)', () => {
     }
   });
 
+  it('keeps the re-pivot progress of each workspace apart', async () => {
+    const otherApp = await harness.prisma.app.create({
+      data: {
+        id: `z_${appId}`,
+        workspaceId: OTHER_WORKSPACE,
+        store: Store.APP_STORE,
+        storeAppId: SECOND_STORE_APP_ID,
+        country: 'us',
+        name: 'Drift',
+      },
+    });
+    expect(otherApp.id > appId).toBe(true);
+    const ownerUser = await harness.prisma.user.findFirstOrThrow({
+      where: { workspaceId: DEFAULT_WORKSPACE_ID },
+      select: { id: true },
+    });
+    await asWorkspace(
+      harness.app,
+      () =>
+        harness.app
+          .get(StoreConnectionService)
+          .connect('APP_STORE', CONNECTION_REQUEST, ownerUser.id),
+      OTHER_WORKSPACE,
+    );
+    scriptTwoApps();
+    const connection = await harness.prisma.storeConnection.findFirstOrThrow({
+      where: { workspaceId: DEFAULT_WORKSPACE_ID },
+    });
+    const otherConnection =
+      await harness.prisma.storeConnection.findFirstOrThrow({
+        where: { workspaceId: OTHER_WORKSPACE },
+      });
+    const request = await harness.prisma.storeReportRequest.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        connectionId: connection.id,
+        appId,
+        accessType: 'ONGOING',
+        state: 'requested',
+        remoteId: 'ongoing',
+        reportId: 'ongoing-standard',
+        lastProcessingDate: new Date('2026-09-14T00:00:00.000Z'),
+        detailedReportId: 'ongoing-detailed',
+        detailedLastProcessingDate: new Date('2026-09-14T00:00:00.000Z'),
+      },
+    });
+    const otherRequest = await harness.prisma.storeReportRequest.create({
+      data: {
+        workspaceId: OTHER_WORKSPACE,
+        connectionId: otherConnection.id,
+        appId: otherApp.id,
+        accessType: 'ONGOING',
+        state: 'requested',
+        remoteId: `ongoing-${SECOND_STORE_APP_ID}`,
+        reportId: `ongoing-${SECOND_STORE_APP_ID}-standard`,
+        lastProcessingDate: new Date('2026-09-14T00:00:00.000Z'),
+        detailedReportId: `ongoing-${SECOND_STORE_APP_ID}-detailed`,
+        detailedLastProcessingDate: new Date('2026-09-14T00:00:00.000Z'),
+      },
+    });
+    const detailed = gzipSync(
+      readFileSync(
+        join(
+          __dirname,
+          '..',
+          'src',
+          'store-connect',
+          'fixtures',
+          'asc',
+          'discovery-detailed.tsv',
+        ),
+      ),
+    );
+    await harness.prisma.storeReportInstance.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          requestId: request.id,
+          appId,
+          id: 'inst-default-detailed',
+          remoteId: 'r-default-detailed',
+          granularity: 'DAILY',
+          processingDate: new Date('2026-09-14T00:00:00.000Z'),
+          raw: detailed,
+          sizeInBytes: detailed.length,
+          segments: 1,
+        },
+        {
+          workspaceId: OTHER_WORKSPACE,
+          requestId: otherRequest.id,
+          appId: otherApp.id,
+          id: 'inst-other-standard',
+          remoteId: 'r-other-standard',
+          granularity: 'DAILY',
+          processingDate: new Date('2026-09-14T00:00:00.000Z'),
+          raw: gz,
+          sizeInBytes: gz.length,
+          segments: 1,
+        },
+      ],
+    });
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 312,
+          uniquePageViews: 261,
+          gets: 40,
+          uniqueGets: 38,
+          processingDate: new Date('2026-09-14T00:00:00.000Z'),
+        },
+        {
+          workspaceId: OTHER_WORKSPACE,
+          appId: otherApp.id,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 200,
+          uniquePageViews: 160,
+          gets: 20,
+          uniqueGets: 18,
+          processingDate: new Date('2026-09-14T00:00:00.000Z'),
+        },
+      ],
+    });
+    const sync = harness.app.get(AscReportSync);
+    const runIn = (workspaceId: string) =>
+      asWorkspace(
+        harness.app,
+        () => harness.app.get(StoreReportSyncService).run('APP_STORE'),
+        workspaceId,
+      );
+    const readPages = (targetAppId: string) =>
+      harness.prisma.storeFunnelPageDay.findMany({
+        where: { appId: targetAppId },
+        orderBy: [{ pageTitle: 'asc' }, { sourceType: 'asc' }],
+      });
+    sync.repivotDaysPerRun = 1;
+    harness.asc.requests.length = 0;
+    try {
+      const otherSummary = await runIn(OTHER_WORKSPACE);
+
+      expect(otherSummary).toMatchObject({ failed: 0, rateLimited: false });
+      const otherConnectionAfter =
+        await harness.prisma.storeConnection.findUniqueOrThrow({
+          where: { id: otherConnection.id },
+        });
+      expect(otherConnectionAfter.lastError).toBeNull();
+      expect(
+        (await readPages(otherApp.id)).map((page) => [
+          page.pageTitle,
+          page.sourceType,
+          page.pageViews,
+        ]),
+      ).toEqual([['Default product page', 'all', 200]]);
+
+      const summary = await run();
+
+      expect(summary).toMatchObject({ failed: 0, rateLimited: false });
+      const connectionAfter =
+        await harness.prisma.storeConnection.findUniqueOrThrow({
+          where: { id: connection.id },
+        });
+      expect(connectionAfter.lastError).toBeNull();
+      expect(
+        (await readPages(appId)).map((page) => [
+          page.pageTitle,
+          page.sourceType,
+          page.pageViews,
+        ]),
+      ).toEqual([
+        ['Default product page', 'referrer', 12],
+        ['Default product page', 'search', 300],
+        ['Summer sale', 'search', 100],
+      ]);
+    } finally {
+      sync.repivotDaysPerRun = REPIVOT_DAYS_PER_RUN;
+      await runIn(OTHER_WORKSPACE);
+      await run();
+    }
+  });
+
   it('imports the monthly play files into funnel rows and search terms, once per generation', async () => {
     const PACKAGE = 'com.example.habits';
     const [current, previous] = importedMonths(new Date());

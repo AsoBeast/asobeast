@@ -1,5 +1,6 @@
 import { UnrecoverableError } from 'bullmq';
 import { Logger } from '@nestjs/common';
+import type { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AscAnalyticsApi, AscInstance } from './asc-analytics-api';
 import {
@@ -120,6 +121,16 @@ function build(status: OpenedConnection['status'] = 'active') {
       update: jest.fn().mockResolvedValue({}),
     },
   };
+  let currentWorkspace = 'ws_1';
+  const workspace = {
+    get current() {
+      return currentWorkspace;
+    },
+    require: jest.fn(() => currentWorkspace),
+  };
+  const setWorkspace = (id: string) => {
+    currentWorkspace = id;
+  };
   const service = new AscReportSync(
     prisma as unknown as PrismaService,
     connections as unknown as StoreConnectionService,
@@ -128,6 +139,7 @@ function build(status: OpenedConnection['status'] = 'active') {
     keywordFields as unknown as AscKeywordFieldSync,
     featuring as unknown as AscFeaturingSync,
     reviewReplies as unknown as AscReviewReplySync,
+    workspace as unknown as WorkspaceContext,
   );
   return {
     service,
@@ -139,6 +151,7 @@ function build(status: OpenedConnection['status'] = 'active') {
     keywordFields,
     featuring,
     reviewReplies,
+    setWorkspace,
   };
 }
 
@@ -1144,6 +1157,42 @@ describe('AscReportSync', () => {
       expect(prisma.storeReportInstance.findMany).not.toHaveBeenCalled();
       expect(applier.repivot).not.toHaveBeenCalled();
       expect(requester.ensure).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the cursor per workspace when runs alternate', async () => {
+      const { service, prisma, setWorkspace } = build();
+      service.repivotDaysPerRun = 1;
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { appId: 'app_a', processingDate: '2026-09-12' },
+        ])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+
+      setWorkspace('ws_a');
+      await service.run();
+
+      setWorkspace('ws_b');
+      await service.run();
+
+      setWorkspace('ws_a');
+      await service.run();
+
+      const queries = rawQueries(prisma);
+      expect(queries).toHaveLength(3);
+      expect(queries[0].sql).not.toContain('p."processingDate" <');
+      expect(queries[0].values).toEqual([1]);
+      expect(queries[1].sql).not.toContain('p."processingDate" <');
+      expect(queries[1].values).toEqual([1]);
+      expect(queries[2].sql).toMatch(
+        /AND \(p\."processingDate" < \?::date\s+OR \(p\."processingDate" = \?::date AND p\."appId" > \?\)\)/,
+      );
+      expect(queries[2].values).toEqual([
+        new Date('2026-09-12T00:00:00.000Z'),
+        new Date('2026-09-12T00:00:00.000Z'),
+        'app_a',
+        1,
+      ]);
     });
   });
 });
