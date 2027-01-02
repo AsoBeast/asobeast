@@ -40,7 +40,10 @@ The commands run on the host and read a personal API token of the [platform oper
     Open the same customer in the provider dashboard. The provider is the source of truth for the subscription; the database is not.
   </Step>
   <Step title="Read why an event stopped">
-    An event that stopped retrying is counted by `asobeast_billing_events_failed` and keeps its `failure` text on the stored row. The API log names it with `will not be retried until an operator replays it`. It is almost always a subscription on a price that carries neither a catalog lookup key nor `asobeast_plan` metadata. Give the price that metadata in the dashboard, or run `pnpm --filter api stripe:catalog` so the current prices carry their lookup keys.
+    A failed event is counted by `asobeast_billing_events_failed` and keeps its `failure` text on the stored row. That text tells two cases apart:
+
+    - The `failure` ends with `It will not be retried until an operator replays it.` The price carries neither a catalog lookup key nor `asobeast_plan` metadata. Give the price that metadata in the dashboard, or run `pnpm --filter api stripe:catalog` so the current prices carry their lookup keys, then replay the event.
+    - The `failure` ends in any other way, such as Stripe being unreachable. The event is [tried again for almost three hours](/operations/billing#what-happens-to-an-event-this-instance-cannot-place), so a short outage needs nothing from you. After that, resend the event from the Stripe dashboard or replay it.
   </Step>
 </Steps>
 

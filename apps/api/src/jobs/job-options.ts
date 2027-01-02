@@ -15,6 +15,11 @@ export const PAGE_RETRY_OPTIONS = {
   backoff: { type: 'exponential', delay: 15_000, jitter: 0.5 },
 } satisfies JobsOptions;
 
+export const BILLING_EVENT_JOB_OPTIONS = {
+  ...JOB_OPTIONS,
+  attempts: 12,
+} satisfies DefaultJobOptions;
+
 export const REVIEW_SYNC_JOB_OPTIONS = {
   attempts: 5,
   backoff: { type: 'exponential', delay: 2 * 60_000 },

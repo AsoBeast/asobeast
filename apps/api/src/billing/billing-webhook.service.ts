@@ -46,6 +46,8 @@ import { WORKSPACE_METADATA_KEY, workspaceNamedBy } from './workspace-link';
 const RECEIPT_JUSTIFICATION =
   'a stripe delivery names its workspace in metadata, not in the request scope';
 
+const AWAITS_REPLAY = 'It will not be retried until an operator replays it.';
+
 export interface WebhookReceipt {
   received: true;
   pending: boolean;
@@ -113,13 +115,19 @@ export class BillingWebhookService {
   private async awaitingWork(eventId: string): Promise<boolean> {
     const stored = await this.prisma.billingEvent.findUnique({
       where: { id: eventId },
-      select: { processedAt: true, outcome: true },
+      select: { processedAt: true, outcome: true, failure: true },
     });
-    const pending = !stored?.processedAt;
+    if (stored?.processedAt) {
+      this.logger.log(
+        `stripe event ${eventId} was already received and is already settled as ${stored.outcome}`,
+      );
+      return false;
+    }
+    const awaitsReplay = stored?.failure?.endsWith(AWAITS_REPLAY) ?? false;
     this.logger.log(
-      `stripe event ${eventId} was already received and is ${pending ? 'still unprocessed' : `already settled as ${stored.outcome}`}`,
+      `stripe event ${eventId} was already received and ${awaitsReplay ? 'waits for an operator to replay it' : 'is still unprocessed'}`,
     );
-    return pending;
+    return !awaitsReplay;
   }
 
   process(eventId: string): Promise<void> {
@@ -181,13 +189,15 @@ export class BillingWebhookService {
         data: { processedAt: new Date(), outcome, failure: null },
       });
     } catch (error) {
-      const failure = error instanceof Error ? error.message : String(error);
+      const cause = error instanceof Error ? error.message : String(error);
       this.logger.error(`stripe event ${eventId} failed`, error);
+      const awaitsReplay = await this.awaitsAnOperator(error);
+      const failure = awaitsReplay ? `${cause} ${AWAITS_REPLAY}` : cause;
       await this.prisma.billingEvent.update({
         where: { id: eventId },
         data: { failure },
       });
-      if (await this.awaitsAnOperator(error)) {
+      if (awaitsReplay) {
         this.logger.error(
           `stripe event ${eventId} will not be retried until an operator replays it`,
         );

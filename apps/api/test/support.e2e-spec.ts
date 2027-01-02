@@ -15,7 +15,7 @@ import { configureAdminSurfaces } from '../src/admin-surfaces';
 import { AppModule } from '../src/app.module';
 import { WorkspaceSuspension } from '../src/auth/abuse/workspace-suspension.service';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
-import { JOBS, QUEUES } from '../src/jobs/jobs.types';
+import { JOBS, QUEUES, type BillingEventPayload } from '../src/jobs/jobs.types';
 import { ownerAgent, useCookies } from './helpers/session';
 import { obliterateQueues, pauseQueues } from './obliterate-queues';
 import { testDb } from './helpers/test-db';
@@ -535,8 +535,8 @@ describe('Support tooling (e2e)', () => {
       expect(
         queued
           .filter((job) => job.name === JOBS.BILLING_EVENT)
-          .map((job) => job.data as unknown),
-      ).toContainEqual({ eventId: FAILED_EVENT });
+          .map((job) => (job.data as BillingEventPayload).eventId),
+      ).toContain(FAILED_EVENT);
       await expect(
         prisma.supportAccess.findFirst({
           where: { workspaceId: OTHER_WORKSPACE, action: 'replay' },
