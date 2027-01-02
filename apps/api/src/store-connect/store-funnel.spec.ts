@@ -448,15 +448,18 @@ describe('funnelPages', () => {
     pageTitle: string,
     pageViews: number,
     gets: number,
+    overrides: Partial<PageDayRow> = {},
   ): PageDayRow => ({
     date: '2026-10-10',
     pageTitle,
+    sourceType: 'all',
     impressions: 0,
     uniqueImpressions: 0,
     pageViews,
     uniquePageViews: pageViews,
     gets,
     uniqueGets: gets,
+    ...overrides,
   });
 
   it('measures each page of the real detailed report by its Get taps over its product page views, since Apple counts no impression against a page', async () => {
@@ -476,6 +479,32 @@ describe('funnelPages', () => {
         },
         defaultConversion: 0.1282,
         ratio: 1,
+        bySource: [
+          {
+            sourceType: 'search',
+            counts: {
+              impressions: null,
+              uniqueImpressions: null,
+              pageViews: 300,
+              gets: 40,
+              conversion: 0.1333,
+            },
+            defaultConversion: 0.1333,
+            ratio: 1,
+          },
+          {
+            sourceType: 'referrer',
+            counts: {
+              impressions: null,
+              uniqueImpressions: null,
+              pageViews: 12,
+              gets: 0,
+              conversion: 0,
+            },
+            defaultConversion: 0,
+            ratio: null,
+          },
+        ],
       },
       {
         title: 'Summer sale',
@@ -488,6 +517,20 @@ describe('funnelPages', () => {
         },
         defaultConversion: 0.1282,
         ratio: 0.546,
+        bySource: [
+          {
+            sourceType: 'search',
+            counts: {
+              impressions: null,
+              uniqueImpressions: null,
+              pageViews: 100,
+              gets: 7,
+              conversion: 0.07,
+            },
+            defaultConversion: 0.1333,
+            ratio: 0.525,
+          },
+        ],
       },
     ]);
   });
@@ -521,5 +564,274 @@ describe('funnelPages', () => {
 
   it('answers no pages without rows', () => {
     expect(funnelPages([])).toEqual([]);
+  });
+
+  it('sums split rows per source across dates in source order with null impressions', () => {
+    const pages = funnelPages([
+      page('Default product page', 60, 3, {
+        sourceType: 'browse',
+        date: '2026-10-09',
+      }),
+      page('Default product page', 400, 6, {
+        sourceType: 'search',
+        date: '2026-10-09',
+      }),
+      page('Default product page', 40, 7, {
+        sourceType: 'browse',
+        date: '2026-10-10',
+      }),
+      page('Default product page', 600, 4, {
+        sourceType: 'search',
+        date: '2026-10-10',
+      }),
+    ]);
+
+    expect(pages).toHaveLength(1);
+    expect(pages[0].bySource).toEqual([
+      {
+        sourceType: 'search',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 1000,
+          gets: 10,
+          conversion: 0.01,
+        },
+        defaultConversion: 0.01,
+        ratio: 1,
+      },
+      {
+        sourceType: 'browse',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 100,
+          gets: 10,
+          conversion: 0.1,
+        },
+        defaultConversion: 0.1,
+        ratio: 1,
+      },
+    ]);
+  });
+
+  it('compares each custom page source against the default page for the same source and gives the default page ratio 1', () => {
+    const pages = funnelPages([
+      page('Summer sale', 1000, 10, { sourceType: 'search' }),
+      page('Summer sale', 100, 30, { sourceType: 'browse' }),
+      page('Default product page', 1000, 40, { sourceType: 'search' }),
+      page('Default product page', 100, 10, { sourceType: 'browse' }),
+    ]);
+
+    expect(pages.map((each) => [each.title, each.bySource])).toEqual([
+      [
+        'Default product page',
+        [
+          {
+            sourceType: 'search',
+            counts: {
+              impressions: null,
+              uniqueImpressions: null,
+              pageViews: 1000,
+              gets: 40,
+              conversion: 0.04,
+            },
+            defaultConversion: 0.04,
+            ratio: 1,
+          },
+          {
+            sourceType: 'browse',
+            counts: {
+              impressions: null,
+              uniqueImpressions: null,
+              pageViews: 100,
+              gets: 10,
+              conversion: 0.1,
+            },
+            defaultConversion: 0.1,
+            ratio: 1,
+          },
+        ],
+      ],
+      [
+        'Summer sale',
+        [
+          {
+            sourceType: 'search',
+            counts: {
+              impressions: null,
+              uniqueImpressions: null,
+              pageViews: 1000,
+              gets: 10,
+              conversion: 0.01,
+            },
+            defaultConversion: 0.04,
+            ratio: 0.25,
+          },
+          {
+            sourceType: 'browse',
+            counts: {
+              impressions: null,
+              uniqueImpressions: null,
+              pageViews: 100,
+              gets: 30,
+              conversion: 0.3,
+            },
+            defaultConversion: 0.1,
+            ratio: 3,
+          },
+        ],
+      ],
+    ]);
+  });
+
+  it('omits bySource on a page mixing all rows with split rows while keeping it on a split page', () => {
+    const pages = funnelPages([
+      page('Default product page', 1000, 40, { sourceType: 'search' }),
+      page('Default product page', 200, 8, { sourceType: 'all' }),
+      page('Summer sale', 400, 12, { sourceType: 'search' }),
+    ]);
+
+    expect(pages[0]).not.toHaveProperty('bySource');
+    expect(pages[1].bySource).toEqual([
+      {
+        sourceType: 'search',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 400,
+          gets: 12,
+          conversion: 0.03,
+        },
+        defaultConversion: null,
+        ratio: null,
+      },
+    ]);
+  });
+
+  it('gives conversion 0 for zero taps with views and null conversion and ratio for zero views', () => {
+    const pages = funnelPages([
+      page('Default product page', 100, 10, { sourceType: 'search' }),
+      page('Default product page', 100, 10, { sourceType: 'browse' }),
+      page('Default product page', 20, 0, { sourceType: 'referrer' }),
+      page('Summer sale', 50, 0, { sourceType: 'search' }),
+      page('Summer sale', 0, 5, { sourceType: 'browse', impressions: 30 }),
+      page('Summer sale', 0, 4, { sourceType: 'referrer' }),
+    ]);
+
+    expect(pages[0].bySource).toEqual([
+      {
+        sourceType: 'search',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 100,
+          gets: 10,
+          conversion: 0.1,
+        },
+        defaultConversion: 0.1,
+        ratio: 1,
+      },
+      {
+        sourceType: 'browse',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 100,
+          gets: 10,
+          conversion: 0.1,
+        },
+        defaultConversion: 0.1,
+        ratio: 1,
+      },
+      {
+        sourceType: 'referrer',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 20,
+          gets: 0,
+          conversion: 0,
+        },
+        defaultConversion: 0,
+        ratio: null,
+      },
+    ]);
+    expect(pages[1].bySource).toEqual([
+      {
+        sourceType: 'search',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 50,
+          gets: 0,
+          conversion: 0,
+        },
+        defaultConversion: 0.1,
+        ratio: 0,
+      },
+      {
+        sourceType: 'browse',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 0,
+          gets: 5,
+          conversion: null,
+        },
+        defaultConversion: 0.1,
+        ratio: null,
+      },
+      {
+        sourceType: 'referrer',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 0,
+          gets: 4,
+          conversion: null,
+        },
+        defaultConversion: 0,
+        ratio: null,
+      },
+    ]);
+  });
+
+  it('leaves out a source whose rows sum to zero views and zero taps', () => {
+    const pages = funnelPages([
+      page('Summer sale', 0, 0, { sourceType: 'browse', impressions: 500 }),
+      page('Summer sale', 10, 2, { sourceType: 'other' }),
+      page('Summer sale', 20, 1, { sourceType: 'referrer' }),
+      page('Summer sale', 30, 0, { sourceType: 'search' }),
+      page('Summer sale', 0, 0, { sourceType: 'other', date: '2026-10-11' }),
+    ]);
+
+    expect(pages[0].bySource?.map((entry) => entry.sourceType)).toEqual([
+      'search',
+      'referrer',
+      'other',
+    ]);
+  });
+
+  it('gives null defaultConversion and ratio for a source absent from the default page', () => {
+    const pages = funnelPages([
+      page('Default product page', 1000, 40, { sourceType: 'search' }),
+      page('Summer sale', 200, 10, { sourceType: 'referrer' }),
+    ]);
+
+    expect(pages[1].bySource).toEqual([
+      {
+        sourceType: 'referrer',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 200,
+          gets: 10,
+          conversion: 0.05,
+        },
+        defaultConversion: null,
+        ratio: null,
+      },
+    ]);
   });
 });

@@ -246,6 +246,7 @@ export class StoreFunnelService {
       select: {
         date: true,
         pageTitle: true,
+        sourceType: true,
         impressions: true,
         uniqueImpressions: true,
         pageViews: true,

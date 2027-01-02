@@ -280,4 +280,65 @@ describe('StoreFunnelService', () => {
       service.report('nope', { days: 90 }, NOW),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('selects sourceType on page rows and forwards it into per-source page breakdowns', async () => {
+    const { service, prisma } = build();
+    prisma.storeFunnelPageDay.findMany.mockResolvedValue([
+      {
+        date: new Date('2026-10-10T00:00:00.000Z'),
+        pageTitle: 'Default product page',
+        sourceType: 'search',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 1000,
+        uniquePageViews: 800,
+        gets: 40,
+        uniqueGets: 35,
+      },
+      {
+        date: new Date('2026-10-10T00:00:00.000Z'),
+        pageTitle: 'Default product page',
+        sourceType: 'browse',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 100,
+        uniquePageViews: 80,
+        gets: 10,
+        uniqueGets: 9,
+      },
+    ]);
+
+    const report = await service.report('app_1', { days: 90 }, NOW);
+
+    const [{ select }] = prisma.storeFunnelPageDay.findMany.mock.calls[0] as [
+      { select: Record<string, boolean> },
+    ];
+    expect(select.sourceType).toBe(true);
+    expect(report.pages?.[0].bySource).toEqual([
+      {
+        sourceType: 'search',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 1000,
+          gets: 40,
+          conversion: 0.04,
+        },
+        defaultConversion: 0.04,
+        ratio: 1,
+      },
+      {
+        sourceType: 'browse',
+        counts: {
+          impressions: null,
+          uniqueImpressions: null,
+          pageViews: 100,
+          gets: 10,
+          conversion: 0.1,
+        },
+        defaultConversion: 0.1,
+        ratio: 1,
+      },
+    ]);
+  });
 });

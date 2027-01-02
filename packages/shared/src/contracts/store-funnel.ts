@@ -69,11 +69,19 @@ export interface StoreFunnelWindow {
   change: StoreFunnelChange | null;
 }
 
+export interface StoreFunnelPageSource {
+  sourceType: StoreFunnelSource;
+  counts: StoreFunnelCounts;
+  defaultConversion: number | null;
+  ratio: number | null;
+}
+
 export interface StoreFunnelPage {
   title: string;
   counts: StoreFunnelCounts;
   defaultConversion: number | null;
   ratio: number | null;
+  bySource?: StoreFunnelPageSource[];
 }
 
 export interface StoreFunnelReport {
