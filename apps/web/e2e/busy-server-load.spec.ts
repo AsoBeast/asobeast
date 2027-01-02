@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { answerBusy, busyEnvelope, countPosts } from "./busy-answer.mts";
 import { BUSY_ONCE_COOKIE } from "./fixtures.mts";
+import { chooseKeywordMarket } from "./keyword-controls.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 
@@ -83,6 +84,82 @@ test("added keywords are tracked once the server is free again", async ({
 
   await expect(dialog).toBeHidden();
   expect(adds).toHaveLength(2);
+});
+
+for (const { market, open } of [
+  { market: "another market", open: undefined },
+  { market: "the market on screen", open: /^Poland/ },
+]) {
+  test(`keywords added to ${market} never wait long for its refused list`, async ({
+    page,
+  }) => {
+    await page.route("**/api/backend/apps/app-1/keywords?*", async (route) => {
+      const { searchParams } = new URL(route.request().url());
+      if (searchParams.get("country") !== "pl") return route.fallback();
+      await route.fulfill({
+        status: 503,
+        json: {
+          ...busyEnvelope("/apps/app-1/keywords"),
+          retryAfterSeconds: 5,
+          notStarted: true,
+        },
+      });
+    });
+    await page.route("**/api/backend/apps/app-1/keywords", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 201, json: [] })
+        : route.fallback(),
+    );
+    const adds = countPosts(page, /\/apps\/app-1\/keywords$/);
+    await page.goto("/apps/app-1/keywords");
+    if (open) await chooseKeywordMarket(page, open);
+    await page.getByRole("button", { name: "Add keywords" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Keywords", { exact: true }).fill("busy hours");
+    if (!open) {
+      await dialog.getByRole("combobox", { name: "Keyword market" }).click();
+      await page.getByRole("option", { name: /Poland/ }).click();
+    }
+    await dialog.getByRole("button", { name: "Add keywords" }).click();
+
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    expect(adds).toHaveLength(1);
+  });
+}
+
+test("a list read before keywords were added never hides them", async ({
+  page,
+}) => {
+  const release = Promise.withResolvers<void>();
+  let reads = 0;
+  await page.route("**/api/backend/apps/app-1/keywords?*", async (route) => {
+    const { searchParams } = new URL(route.request().url());
+    if (searchParams.get("country") !== "pl") return route.fallback();
+    reads += 1;
+    if (reads > 1) return route.fallback();
+    await release.promise;
+    await route.fulfill({ json: [] });
+  });
+  await page.route("**/api/backend/apps/app-1/keywords", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 201, json: [] })
+      : route.fallback(),
+  );
+  await page.goto("/apps/app-1/keywords");
+  await page.getByRole("button", { name: "Add keywords" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Keywords", { exact: true }).fill("busy hours");
+  await dialog.getByRole("combobox", { name: "Keyword market" }).click();
+  await page.getByRole("option", { name: /Poland/ }).click();
+  await dialog.getByRole("button", { name: "Add keywords" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+  const outdated = page.waitForResponse(/\/app-1\/keywords\?.*country=pl/);
+  release.resolve();
+  await (await outdated).finished();
+  await chooseKeywordMarket(page, /^Poland/);
+
+  await expect.poll(() => reads).toBe(2);
 });
 
 test("a draft is judged once the server is free again", async ({ page }) => {

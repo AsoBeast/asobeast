@@ -2,15 +2,17 @@
 
 import { useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { CHECKOUT_RETURN_COMPLETE } from "@asobeast/shared";
 import { toast } from "sonner";
 import { ApiError, reconcileBilling } from "@/lib/api";
 import { entryDestination } from "@/lib/auth-routes";
 import {
-  checkoutReturned,
+  billingReturnOf,
   checkoutSessionId,
   trialStartedToast,
-  urlWithoutCheckout,
+  urlWithoutReturn,
 } from "@/lib/checkout-return";
+import { PLAN_FOLLOWS, PLAN_NOT_CHECKED } from "@/lib/plan-choice";
 import {
   accountPlanOptions,
   authMeOptions,
@@ -27,9 +29,8 @@ function refused(error: unknown): boolean {
   );
 }
 
-function forgetCheckout(): void {
-  const { pathname, search } = window.location;
-  window.history.replaceState(null, "", urlWithoutCheckout(pathname, search));
+function forgetReturn(): void {
+  window.history.replaceState(null, "", urlWithoutReturn(window.location));
 }
 
 function refreshedAccount(client: QueryClient) {
@@ -46,39 +47,52 @@ function leaveForTheOwedStep(client: QueryClient): void {
   }
 }
 
+function sayThePlanFollows(client: QueryClient): void {
+  toast.error(PLAN_NOT_CHECKED, {
+    description: PLAN_FOLLOWS,
+    duration: Infinity,
+  });
+  invalidateAuth(client);
+}
+
 export function CheckoutReturn() {
   const client = useQueryClient();
   const zoneNow = useZoneNow();
   const settled = useRef(false);
 
   useEffect(() => {
-    if (settled.current || !checkoutReturned(window.location.search)) return;
+    const { search } = window.location;
+    const returnedFrom = billingReturnOf(search);
+    if (settled.current || !returnedFrom) return;
     settled.current = true;
 
-    void reconcileBilling(checkoutSessionId(window.location.search))
+    void reconcileBilling(checkoutSessionId(search))
       .then(
         async () => {
           const [plan] = await Promise.all([
             client.fetchQuery({ ...accountPlanOptions, staleTime: 0 }),
             client.ensureQueryData(authMeOptions).catch(() => undefined),
           ]);
-          const welcome = trialStartedToast(plan, zoneNow());
+          const welcome =
+            returnedFrom === CHECKOUT_RETURN_COMPLETE
+              ? trialStartedToast(plan, zoneNow())
+              : null;
           if (welcome) toast.success(welcome);
           await refetchAuth(client);
-          forgetCheckout();
+          forgetReturn();
           leaveForTheOwedStep(client);
         },
         async (error: unknown) => {
-          if (!refused(error)) return invalidateAuth(client);
+          if (!refused(error)) return sayThePlanFollows(client);
           try {
             await refetchAuth(client);
           } finally {
-            forgetCheckout();
+            forgetReturn();
             leaveForTheOwedStep(client);
           }
         },
       )
-      .catch(() => invalidateAuth(client));
+      .catch(() => sayThePlanFollows(client));
   }, [client, zoneNow]);
 
   return null;

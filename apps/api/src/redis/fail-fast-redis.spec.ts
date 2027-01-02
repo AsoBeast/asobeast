@@ -1,14 +1,17 @@
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:net';
 import { Logger } from '@nestjs/common';
-import { ReplyError } from 'ioredis';
+import { ReplyError, type Redis } from 'ioredis';
 import { RedisUnavailableError } from './redis.errors';
+import { WRITE_PROBE_KEY } from './refused-write';
 import {
   FAIL_FAST_COMMAND_TIMEOUT_MS,
   FAIL_FAST_MAX_RECONNECT_DELAY_MS,
   FAIL_FAST_RETRY_AFTER_SECONDS,
   FailFastRedis,
 } from './fail-fast-redis';
+
+const RedisReplyError = ReplyError as new (message: string) => Error;
 
 const FAST_REFUSAL_MS = FAIL_FAST_COMMAND_TIMEOUT_MS / 2;
 const HUNG_REFUSAL_MS = FAIL_FAST_COMMAND_TIMEOUT_MS * 3;
@@ -133,6 +136,47 @@ describe('FailFastRedis', () => {
     await expect(
       redis.runOpen((client) => client.incr('key'), -1),
     ).rejects.toBeInstanceOf(ReplyError);
+  });
+
+  it.each([
+    "-OOM command not allowed when used memory > 'maxmemory'.\r\n",
+    "-READONLY You can't write against a read only replica.\r\n",
+    '-MISCONF Redis is configured to save RDB snapshots, but it is unable to persist to disk.\r\n',
+  ])('is unavailable while redis refuses writes with %j', async (reply) => {
+    const logged = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const redis = open(await serve(reply));
+    await once(redis.client, 'ready');
+
+    await expect(
+      redis.run((client) => client.incr('key')),
+    ).rejects.toMatchObject({
+      name: 'RedisUnavailableError',
+      message: expect.stringContaining('Redis accepts no writes') as string,
+      retryAfterSeconds: FAIL_FAST_RETRY_AFTER_SECONDS,
+    });
+    await expect(
+      redis.runOpen((client) => client.incr('key'), -1),
+    ).resolves.toBe(-1);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining(`with ${reply.slice(1).split(' ')[0]},`),
+    );
+  });
+
+  it('asks redis to take a write, which a ping does not tell', async () => {
+    const set = jest.fn().mockResolvedValue('OK');
+    const redis = new FailFastRedis({ set } as unknown as Redis);
+
+    await expect(redis.takesWrites()).resolves.toBeUndefined();
+    expect(set).toHaveBeenCalledWith(WRITE_PROBE_KEY, '1', 'EX', 60);
+
+    jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    set.mockRejectedValue(
+      new RedisReplyError("OOM command not allowed when used memory > 'max'"),
+    );
+    await expect(redis.takesWrites()).rejects.toBeInstanceOf(
+      RedisUnavailableError,
+    );
   });
 
   it('warns once per interval however many commands fail', async () => {

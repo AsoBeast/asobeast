@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 import { QueueBase } from 'bullmq';
+import { refusedWriteOf } from '../redis/refused-write';
 import { codeOf, RedisOutageLog } from '../redis/redis-outage-log';
 import { discoveredQueues, discoveredWorkers } from './discovered-queues';
 
@@ -23,7 +24,6 @@ const UNREACHABLE_CODES = new Set([
 ]);
 const CONNECTION_CLOSED = 'Connection is closed.';
 const RETRIES_EXHAUSTED = 'MaxRetriesPerRequestError';
-const WRITE_REFUSED = 'OOM command not allowed';
 
 export function isRedisUnreachable(error: Error): boolean {
   const code = codeOf(error);
@@ -32,10 +32,6 @@ export function isRedisUnreachable(error: Error): boolean {
     error.message === CONNECTION_CLOSED ||
     error.name === RETRIES_EXHAUSTED
   );
-}
-
-export function isRedisFull(error: Error): boolean {
-  return error.message.includes(WRITE_REFUSED);
 }
 
 export function reportQueueError(
@@ -47,8 +43,9 @@ export function reportQueueError(
     outage.report(error);
     return;
   }
-  if (isRedisFull(error)) {
-    outage.reportFull();
+  const refusal = refusedWriteOf(error);
+  if (refusal !== undefined) {
+    outage.reportRefusedWrite(refusal);
     return;
   }
   logger.error('a queue reported an error', error);

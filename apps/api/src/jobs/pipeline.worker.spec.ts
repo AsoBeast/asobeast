@@ -16,6 +16,8 @@ import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { WorkspaceFanOut } from '../common/tenancy/workspace-fanout';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Redis } from 'ioredis';
+import { FailFastRedis } from '../redis/fail-fast-redis';
 import { RedisOutageLog } from '../redis/redis-outage-log';
 import { PublishedStatusService } from '../store-providers/canary/published-status.service';
 import { KeywordDiscoverySweep } from './keyword-discovery-sweep.service';
@@ -28,6 +30,7 @@ import { PipelineService } from './pipeline.service';
 import { ApplePopularitySync } from '../scoring/apple-popularity.sync';
 import type { DefaultAlertsRun } from './default-alerts-run';
 import { PipelineWorker } from './pipeline.worker';
+import { ScheduledActionRun } from './scheduled-action-run';
 import { WorkspaceActionRun } from './workspace-action-run';
 import { StoreIndexService } from '../store-index/store-index.service';
 import { AccountDeletionService } from '../account/account-deletion.service';
@@ -71,6 +74,10 @@ describe('PipelineWorker', () => {
     storeIndexCron = '30 0 * * *',
   ) => {
     const client = { set: jest.fn().mockResolvedValue('OK') };
+    const marks = {
+      set: jest.fn().mockResolvedValue(null),
+      del: jest.fn().mockResolvedValue(1),
+    };
     const schedulers = new Map<
       string,
       { name: string; pattern?: string; tz?: string; next?: number }
@@ -176,6 +183,14 @@ describe('PipelineWorker', () => {
       popularity as unknown as ApplePopularitySync,
       storeReports as unknown as StoreReportFanOut,
     );
+    const actionRun = new WorkspaceActionRun(
+      pipelineQueue as unknown as Queue,
+      {
+        estimate: pipeline.estimateDailyBudget,
+      } as unknown as DailyBudgetService,
+      actions as unknown as ActionsGenerator,
+      workspace,
+    );
     const worker = new PipelineWorker(
       pipelineQueue as unknown as Queue,
       alertsQueue as unknown as Queue,
@@ -184,13 +199,12 @@ describe('PipelineWorker', () => {
       deletion as unknown as AccountDeletionService,
       digest as unknown as DigestDispatcher,
       audit as unknown as AuditService,
-      new WorkspaceActionRun(
-        pipelineQueue as unknown as Queue,
-        {
-          estimate: pipeline.estimateDailyBudget,
-        } as unknown as DailyBudgetService,
-        actions as unknown as ActionsGenerator,
+      actionRun,
+      new ScheduledActionRun(
+        new FailFastRedis(marks as unknown as Redis),
+        actionRun,
         workspace,
+        tracking as unknown as ErrorTracking,
       ),
       crossTenant,
       workspace,
@@ -217,6 +231,7 @@ describe('PipelineWorker', () => {
       schedulers,
       config,
       client,
+      marks,
       pipeline,
       retention,
       statistics,
@@ -972,6 +987,38 @@ describe('PipelineWorker', () => {
     expect(completions(dailyRunner)).toBe(1);
   });
 
+  it('finishes the day without a workspace that ended an earlier attempt', async () => {
+    const { worker, actions, alertsQueue, dailyRunner, marks, tracking } =
+      build();
+    jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    marks.set.mockImplementation((mark: string) =>
+      Promise.resolve(mark.endsWith(':ws_one') ? 'an earlier process' : null),
+    );
+
+    await worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+    expect(actions.generateForWorkspace).toHaveBeenCalledTimes(1);
+    expect(tracking.capture).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'InterruptedActionRunError' }),
+    );
+    expect(alertsQueue.add).toHaveBeenCalledWith(
+      JOBS.FLUSH_ALERTS,
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(completions(dailyRunner)).toBe(1);
+  });
+
+  it('never skips a run a person asked for', async () => {
+    const { worker, actions, marks } = build();
+    marks.set.mockResolvedValue('an earlier process');
+
+    await worker.process(job(JOBS.ACTIONS, { workspaceId: 'ws_one' }));
+
+    expect(actions.generateForWorkspace).toHaveBeenCalledTimes(1);
+    expect(marks.set).not.toHaveBeenCalled();
+  });
+
   it('generates actions before the flush so new ones ride the same report', async () => {
     const { worker, actions, alertsQueue } = build();
 
@@ -980,6 +1027,16 @@ describe('PipelineWorker', () => {
     expect(
       actions.generateForWorkspace.mock.invocationCallOrder[0],
     ).toBeLessThan(alertsQueue.add.mock.invocationCallOrder[0]);
+  });
+
+  it('generates the actions before it marks the day complete', async () => {
+    const { worker, actions, dailyRunner } = build();
+
+    await worker.process(job(JOBS.DAILY_COMPLETE, payload));
+
+    expect(
+      Math.max(...actions.generateForWorkspace.mock.invocationCallOrder),
+    ).toBeLessThan(dailyRunner.complete.mock.invocationCallOrder[0]);
   });
 
   it('never lets a failing generator hold alert delivery hostage', async () => {

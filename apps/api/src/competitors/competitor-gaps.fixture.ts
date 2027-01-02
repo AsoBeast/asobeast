@@ -1,6 +1,6 @@
-import { KeywordComparisonRow, TrackedKeywordItem } from '@asobeast/shared';
+import { KeywordComparisonRow } from '@asobeast/shared';
 import { trackedKeyword } from '../actions/rules/rule-context.fixture';
-import { GapRow } from './competitor-gap-lists';
+import { GapRow } from './competitor-gaps';
 
 export const PRIMARY = 'app-you';
 export const RIVAL = 'app-rival';
@@ -17,7 +17,6 @@ export interface GapRowInput {
   volume?: number | null;
   opportunity?: number | null;
   latestCheckedOn?: string | null;
-  tracked?: boolean;
 }
 
 export function gapEntry(input: GapRowInput = {}): GapRow {
@@ -35,23 +34,13 @@ export function gapEntry(input: GapRowInput = {}): GapRow {
     gap: false,
     ...(input.unchecked ? { unchecked: input.unchecked } : {}),
   };
-  const item =
-    input.tracked === false
-      ? undefined
-      : trackedKeyword({
-          keywordId,
-          text,
-          country,
-          volume: input.volume ?? null,
-          opportunity: input.opportunity ?? null,
-          latestCheckedOn: input.latestCheckedOn,
-        });
+  const item = trackedKeyword({
+    keywordId,
+    text,
+    country,
+    volume: input.volume ?? null,
+    opportunity: input.opportunity ?? null,
+    latestCheckedOn: input.latestCheckedOn,
+  });
   return { row, item };
 }
-
-export const trackedById = (
-  entries: readonly GapRow[],
-): Map<string, TrackedKeywordItem> =>
-  new Map(
-    entries.flatMap(({ item }) => (item ? [[item.keywordId, item]] : [])),
-  );

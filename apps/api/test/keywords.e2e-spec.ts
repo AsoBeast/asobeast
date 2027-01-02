@@ -525,6 +525,30 @@ describe('KeywordsController (e2e)', () => {
     ).toBe(0);
   });
 
+  it.each([
+    [
+      'chinese and japanese',
+      '写真，加工、動画，編集，保存，共有，日記',
+      ['写真', '加工', '動画', '編集', '保存', '共有', '日記'],
+    ],
+    ['arabic', 'صور،فيديو،تعديل', ['صور', 'فيديو', 'تعديل']],
+  ])(
+    'stores a keyword field written with %s commas as separate keywords',
+    async (_, text, phrases) => {
+      const id = await importApp();
+
+      const response = await api
+        .put(`/apps/${id}/keyword-field`)
+        .send({ text })
+        .expect(200);
+
+      const saved = response.body as KeywordFieldResult;
+      expect(saved.phrases).toEqual(phrases);
+      expect(saved.tracked.map((item) => item.text)).toEqual(phrases);
+      expect(saved.charactersUsed).toBe([...text].length);
+    },
+  );
+
   it('refuses a keyword field phrase no store search box would accept', async () => {
     const id = await importApp();
 

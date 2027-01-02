@@ -13,12 +13,10 @@ import {
   Store,
   STORES,
   visibility,
-  VisibilityKeyword,
 } from '@asobeast/shared';
 import {
   addDays,
   DAY_MS,
-  KeywordWindow,
   rankingAt,
   toDateKey,
   TrackedRow,
@@ -26,19 +24,17 @@ import {
 import { isImpactField } from '../changes/change-impact';
 import { hasBaseline, keywordsAtBaseline, keywordsNow } from './baseline';
 import { mergePortfolioMovers, rankInsight } from './portfolio-insights';
-import {
-  bucketPositions,
-  rankDistributionNow,
-  RankDistributionBands,
-} from './rank-distribution';
+import type { PortfolioCharts } from './portfolio-charts';
+import { rankDistributionNow } from './rank-distribution';
 
-const TOP_TEN = 10;
 const RANGE_MOVER_LIMIT = 8;
 const LAST_RUN_DAYS = 1;
 
-export interface HistoryMember extends KeywordWindow {
+export interface HistoryMember {
   appId: string;
   store: Store;
+  rows: TrackedRow[];
+  referenceDate: Date;
 }
 
 export interface ListingChangeStamp {
@@ -47,25 +43,8 @@ export interface ListingChangeStamp {
   capturedAt: Date;
 }
 
-interface DayFigures {
-  point: PortfolioHistoryPoint;
-  bands: RankDistributionBands;
-}
-
-interface CheckedRow {
-  positions: Map<number, number | null>;
-  traffic: Map<number, number | null>;
-}
-
-interface CheckedMember {
-  appId: string;
-  store: Store;
-  rows: TrackedRow[];
-  reference: Date;
+interface CheckedMember extends HistoryMember {
   lag: number;
-  checks: CheckedRow[];
-  days: number[];
-  before: Map<number, number>;
 }
 
 const NO_MOVEMENT: PortfolioMovement = { up: 0, down: 0, entered: 0, lost: 0 };
@@ -73,155 +52,8 @@ const NO_MOVEMENT: PortfolioMovement = { up: 0, down: 0, entered: 0, lost: 0 };
 const offsetOf = (date: Date, reference: Date): number =>
   Math.round((date.getTime() - reference.getTime()) / DAY_MS);
 
-const rankOf = (position: number | null): number =>
-  position ?? Number.POSITIVE_INFINITY;
-
-function trafficByDay(
-  row: TrackedRow,
-  newest: Date,
-  days: number[],
-): Map<number, number | null> {
-  const { metrics } = row.keyword;
-  const traffic = new Map<number, number | null>();
-  let index = 0;
-  for (const day of [...days].reverse()) {
-    const date = addDays(newest, day).getTime();
-    while (index < metrics.length && metrics[index].date.getTime() > date) {
-      index += 1;
-    }
-    traffic.set(day, metrics[index]?.traffic ?? null);
-  }
-  return traffic;
-}
-
-function checked(
-  member: HistoryMember,
-  reference: Date,
-  newest: Date,
-): CheckedMember {
-  const positions = member.rows.map(
-    (row) =>
-      new Map(
-        row.keyword.rankings.map((ranking) => [
-          offsetOf(ranking.date, newest),
-          ranking.position,
-        ]),
-      ),
-  );
-  const days = [...new Set(positions.flatMap((each) => [...each.keys()]))].sort(
-    (a, b) => a - b,
-  );
-  return {
-    appId: member.appId,
-    store: member.store,
-    rows: member.rows,
-    reference,
-    lag: offsetOf(reference, newest),
-    days,
-    before: new Map(days.slice(1).map((day, index) => [day, days[index]])),
-    checks: member.rows.map((row, index) => ({
-      positions: positions[index],
-      traffic: trafficByDay(row, newest, days),
-    })),
-  };
-}
-
-function movedSince(
-  { positions }: CheckedRow,
-  day: number,
-  before: number | undefined,
-): 'climbed' | 'fell' | null {
-  if (before === undefined) {
-    return null;
-  }
-  const now = positions.get(day);
-  const then = positions.get(before);
-  if (now === undefined || then === undefined || now === then) {
-    return null;
-  }
-  return rankOf(now) < rankOf(then) ? 'climbed' : 'fell';
-}
-
-function latestCheck(days: number[], day: number): number | undefined {
-  for (let index = days.length - 1; index >= 0; index -= 1) {
-    if (days[index] <= day) {
-      return days[index];
-    }
-  }
-  return undefined;
-}
-
-const checkDayOf = (
-  { positions }: CheckedRow,
-  member: CheckedMember,
-  day: number,
-): number =>
-  day === member.lag && !positions.has(day) && positions.has(day - 1)
-    ? day - 1
-    : day;
-
-function dayFigures(
-  members: CheckedMember[],
-  day: number,
-  newest: Date,
-): DayFigures | null {
-  if (!members.some((member) => member.days.includes(day))) {
-    return null;
-  }
-  const totals = { top10: 0, climbed: 0, fell: 0 };
-  const keywords: VisibilityKeyword[] = [];
-
-  for (const member of members) {
-    const latest = latestCheck(member.days, day);
-    if (latest === undefined) {
-      continue;
-    }
-    const before = latest === day ? member.before.get(day) : undefined;
-    for (const check of member.checks) {
-      const position =
-        check.positions.get(checkDayOf(check, member, latest)) ?? null;
-      keywords.push({ traffic: check.traffic.get(latest) ?? null, position });
-      if (position !== null && position <= TOP_TEN) {
-        totals.top10 += 1;
-      }
-      const moved = movedSince(check, day, before);
-      if (moved) {
-        totals[moved] += 1;
-      }
-    }
-  }
-
-  return {
-    point: {
-      date: toDateKey(addDays(newest, day)),
-      visibility: visibility(keywords),
-      ...totals,
-    },
-    bands: bucketPositions(keywords.map((keyword) => keyword.position)),
-  };
-}
-
-function period(
-  members: CheckedMember[],
-  newest: Date,
-  from: number,
-  to: number,
-): DayFigures[] {
-  const figures: DayFigures[] = [];
-  for (let day = from; day <= to; day += 1) {
-    const figure = dayFigures(members, day, newest);
-    if (figure) {
-      figures.push(figure);
-    }
-  }
-  return figures;
-}
-
-const pointsOf = (figures: DayFigures[]): PortfolioHistoryPoint[] =>
-  figures.map(({ point }) => point);
-
 const startOf = (member: CheckedMember, days: number): Date =>
-  addDays(member.reference, -days);
+  addDays(member.referenceDate, -days);
 
 const comparedOver = (members: CheckedMember[], days: number) =>
   members.filter(
@@ -232,10 +64,12 @@ const comparedOver = (members: CheckedMember[], days: number) =>
 function comparison(compared: CheckedMember[], days: number) {
   const ranked = compared.map((member) => ({
     appId: member.appId,
-    ...rankInsight(member.rows, member.reference, days),
+    ...rankInsight(member.rows, member.referenceDate, days),
   }));
   const now = visibility(
-    compared.flatMap((member) => keywordsNow(member.rows, member.reference)),
+    compared.flatMap((member) =>
+      keywordsNow(member.rows, member.referenceDate),
+    ),
   );
   const then = visibility(
     compared.flatMap((member) =>
@@ -295,12 +129,14 @@ function partChange(
       : comparison(compared, days);
   return {
     visibility: visibility(
-      members.flatMap((member) => keywordsNow(member.rows, member.reference)),
+      members.flatMap((member) =>
+        keywordsNow(member.rows, member.referenceDate),
+      ),
     ),
     visibilityDelta: deltas.visibilityDelta,
     top10: members.reduce(
       (total, member) =>
-        total + rankDistributionNow(member.rows, member.reference).top10,
+        total + rankDistributionNow(member.rows, member.referenceDate).top10,
       0,
     ),
     top10Delta: deltas.top10Delta,
@@ -314,7 +150,7 @@ const checkedOnBothDays = (member: CheckedMember): CheckedMember => {
     ...member,
     rows: member.rows.filter(
       ({ keyword }) =>
-        rankingAt(keyword.rankings, member.reference) !== null &&
+        rankingAt(keyword.rankings, member.referenceDate) !== null &&
         rankingAt(keyword.rankings, dayBefore) !== null,
     ),
   };
@@ -322,11 +158,11 @@ const checkedOnBothDays = (member: CheckedMember): CheckedMember => {
 
 const appHistory = (
   member: CheckedMember,
-  newest: Date,
+  points: PortfolioHistoryPoint[],
   days: PortfolioHistoryDays,
 ): PortfolioAppHistory => ({
   appId: member.appId,
-  points: pointsOf(period([member], newest, 1 - days, 0)),
+  points,
   change: partChange([member], days),
   lastRun: partChange([checkedOnBothDays(member)], LAST_RUN_DAYS).movement,
 });
@@ -377,34 +213,41 @@ function listingChanges(
     });
 }
 
-export function newestReference(windows: KeywordWindow[]): Date | null {
-  const references = windows.flatMap(({ referenceDate }) =>
-    referenceDate ? [referenceDate.getTime()] : [],
+export const newestReference = (
+  members: readonly Pick<HistoryMember, 'referenceDate'>[],
+): Date =>
+  new Date(
+    Math.max(...members.map(({ referenceDate }) => referenceDate.getTime())),
   );
-  return references.length === 0 ? null : new Date(Math.max(...references));
-}
+
+export const emptyHistory = (days: PortfolioHistoryDays): PortfolioHistory => ({
+  days,
+  points: [],
+  previous: [],
+  change: rangeChange([], days),
+});
 
 export function portfolioHistory(
-  windows: HistoryMember[],
+  windows: readonly HistoryMember[],
+  charts: PortfolioCharts,
   days: PortfolioHistoryDays,
-  stamps: readonly ListingChangeStamp[] = [],
+  stamps: readonly ListingChangeStamp[],
 ): PortfolioHistory {
-  const newest = newestReference(windows) ?? new Date(0);
-  const members = windows.flatMap((window) =>
-    window.referenceDate ? [checked(window, window.referenceDate, newest)] : [],
-  );
-  const change = rangeChange(members, days);
-  if (members.length === 0) {
-    return { days, points: [], previous: [], change };
-  }
-  const current = period(members, newest, 1 - days, 0);
+  const newest = newestReference(windows);
+  const members = windows.map((window) => ({
+    ...window,
+    lag: offsetOf(window.referenceDate, newest),
+  }));
+  const { current, previous } = charts;
   return {
     days,
-    points: pointsOf(current),
-    previous: pointsOf(period(members, newest, 1 - 2 * days, -days)),
-    change,
+    points: current.map(({ point }) => point),
+    previous: previous.map(({ point }) => point),
+    change: rangeChange(members, days),
     bands: current.map(({ point, bands }) => ({ date: point.date, ...bands })),
-    apps: members.map((member) => appHistory(member, newest, days)),
+    apps: members.map((member) =>
+      appHistory(member, charts.pointsOf(member.appId), days),
+    ),
     stores: storeHistories(members, days),
     lastRun: rangeChange(members.map(checkedOnBothDays), LAST_RUN_DAYS),
     listingChanges: listingChanges(stamps, members, newest, days),

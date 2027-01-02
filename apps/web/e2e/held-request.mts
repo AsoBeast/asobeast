@@ -21,7 +21,9 @@ export async function holdRequest(
 }
 
 export async function pressFromKeyboard(control: Locator): Promise<void> {
-  await (await hydrated(control)).focus();
+  await hydrated(control);
+  await expect(control).not.toHaveAttribute("disabled");
+  await control.focus();
   await control.page().keyboard.press("Enter");
 }
 

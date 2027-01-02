@@ -41,7 +41,10 @@ import {
   RATINGS_HISTORY_SETS,
   RIVALS_FAILING_COOKIE,
 } from "./reviews-fixtures.mts";
-import { auditHistoryFor } from "./audit-fixtures.mts";
+import {
+  auditHistoryFor,
+  withUnreadSubtitleFactor,
+} from "./audit-fixtures.mts";
 import { BREAKDOWNS } from "./keyword-breakdowns.mts";
 import {
   DIFFICULTY_FAILING_COOKIE,
@@ -198,6 +201,7 @@ import {
   BUSY_ACTIONS_COOKIE,
   BUSY_ONCE_COOKIE,
   BUSY_SUMMARY_COOKIE,
+  MISSED_TURNS_COOKIE,
   SLOW_PORTFOLIO_COOKIE,
   APP_1_MARKET_SUMMARIES,
   APP_AUDIT,
@@ -301,6 +305,8 @@ import {
   DATABASE_DOWN_RETRY_SECONDS,
   databaseDownAnswer,
   errorEnvelope,
+  DAY_BUDGET_SPENT_COOKIE,
+  dayBudgetEnvelope,
   rateLimitedEnvelope,
   SIMILAR_APPS,
   STORE_SEARCH,
@@ -1388,6 +1394,31 @@ function busyOnce(req: IncomingMessage, pathname: string): boolean {
   if (busyAnswersGiven.has(asked)) return false;
   busyAnswersGiven.add(asked);
   return true;
+}
+
+const LOADS_A_KEYWORD_LIST =
+  /^\/apps\/[^/]+\/(summary|visibility-history|rankings|audit|metadata\/audit|keywords|keywords\/compare|competitors\/(analysis|discovery|since-yesterday))$/;
+
+const turnsMissed = new Map<string, number>();
+
+function missesTurn(req: IncomingMessage, pathname: string): boolean {
+  const asked = cookieValue(req, MISSED_TURNS_COOKIE);
+  if (asked === undefined || !LOADS_A_KEYWORD_LIST.test(pathname)) return false;
+  const [, times] = asked.split(":");
+  const read = `${asked} ${req.url}`;
+  const missed = turnsMissed.get(read) ?? 0;
+  turnsMissed.set(read, missed + 1);
+  return missed < Number(times);
+}
+
+const SERVED_PAST_THE_DAY =
+  /^(GET \/(health|auth\/(status|me|plan|tokens)|billing\/catalog|workspace\/team)|POST \/(auth\/(logout|password)|billing\/(checkout|portal|reconcile))|DELETE \/(auth\/tokens|workspace\/members)\/[^/]+)$/;
+
+function refusedByTheDay(req: IncomingMessage, pathname: string): boolean {
+  return (
+    hasCookie(req, DAY_BUDGET_SPENT_COOKIE, "1") &&
+    !SERVED_PAST_THE_DAY.test(`${req.method} ${pathname}`)
+  );
 }
 
 const LATE_ANSWER_MS = 500;
@@ -2690,6 +2721,9 @@ const runState = (
 const printsPrivateReport = (req: IncomingMessage): boolean =>
   hasCookie(req, PRIVATE_REPORT_COOKIE, "1");
 
+const subtitleUnread = (req: IncomingMessage): boolean =>
+  cookieValue(req, METADATA_AUDIT_COOKIE) === SUBTITLE_UNREAD_VARIANT;
+
 function auditBase(id: string, req: IncomingMessage): AppAuditResult {
   if (id === "app-gp") return PLAY_AUDIT;
   if (id === "app-long") return LONG_AUDIT;
@@ -2698,6 +2732,7 @@ function auditBase(id: string, req: IncomingMessage): AppAuditResult {
     return { ...PROVISIONAL_AUDIT, appId: id };
   }
   if (printsPrivateReport(req)) return withPrivateParts(APP_AUDIT);
+  if (subtitleUnread(req)) return withUnreadSubtitleFactor(APP_AUDIT);
   return { ...APP_AUDIT, appId: id };
 }
 
@@ -4011,6 +4046,20 @@ const routes: Route[] = [
       ),
   },
   {
+    method: "DELETE",
+    pattern: /^\/(auth\/tokens|workspace\/members)\/[^/]+$/,
+    handler: (_p, _req, res) => {
+      res.writeHead(204);
+      res.end();
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^\/auth\/password$/,
+    handler: (_p, req, res) =>
+      withBody<unknown>(req, res, () => json(res, 200, viewerOf(req))),
+  },
+  {
     method: "GET",
     pattern: /^\/store-connections$/,
     handler: (_p, req, res) =>
@@ -5051,12 +5100,24 @@ const routes: Route[] = [
   },
   whileBusy(
     BUSY_SUMMARY_COOKIE,
-    appRoute(/^\/apps\/([^/]+)\/summary$/, (dataset, query) =>
-      dataset.detail.id === "app-1"
-        ? (APP_1_MARKET_SUMMARIES[query.get("country") ?? ""] ??
-          dataset.summary)
-        : dataset.summary,
-    ),
+    appRoute(/^\/apps\/([^/]+)\/summary$/, (dataset, query, req) => {
+      const summary =
+        dataset.detail.id === "app-1"
+          ? (APP_1_MARKET_SUMMARIES[query.get("country") ?? ""] ??
+            dataset.summary)
+          : dataset.summary;
+      return subtitleUnread(req)
+        ? {
+            ...summary,
+            coverage: {
+              ...summary.coverage,
+              inSubtitle: 0,
+              subtitleUnread: true,
+              uncoveredHighOpportunity: [],
+            },
+          }
+        : summary;
+    }),
   ),
   {
     method: "POST",
@@ -5510,10 +5571,7 @@ const routes: Route[] = [
                   action.scope.appId === id &&
                   (action.status === "OPEN" || action.status === "SNOOZED"),
               ),
-              subtitleUnread:
-                store === "APP_STORE" &&
-                cookieValue(req, METADATA_AUDIT_COOKIE) ===
-                  SUBTITLE_UNREAD_VARIANT,
+              subtitleUnread: store === "APP_STORE" && subtitleUnread(req),
             },
           ),
         );
@@ -6998,11 +7056,26 @@ const server = createServer(async (req, res) => {
       errorEnvelope(401, req.url ?? "/", "Not authenticated"),
     );
   }
+  if (refusedByTheDay(req, pathname)) {
+    return json(res, 429, dayBudgetEnvelope(req.url ?? "/"));
+  }
   if (busyOnce(req, pathname)) {
     return json(
       res,
       503,
       { ...errorEnvelope(503, req.url ?? "/"), retryAfterSeconds: 1 },
+      { "retry-after": "1" },
+    );
+  }
+  if (req.method === "GET" && missesTurn(req, pathname)) {
+    return json(
+      res,
+      503,
+      {
+        ...errorEnvelope(503, req.url ?? "/"),
+        retryAfterSeconds: 1,
+        notStarted: true,
+      },
       { "retry-after": "1" },
     );
   }

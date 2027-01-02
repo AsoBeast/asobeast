@@ -2,6 +2,7 @@ import { answerOf } from "@/lib/api";
 import { isLostRequest } from "@/lib/error-recovery";
 
 const READ_RETRIES = 1;
+const TURN_RETRIES = 10;
 const MAX_DELAY_MS = 30_000;
 const UNREACHED_STATUS = 502;
 const BUSY_STATUS = 503;
@@ -19,11 +20,23 @@ export function refusedWithWait(error: unknown): boolean {
   );
 }
 
-export function shouldRetry(failureCount: number, error: unknown): boolean {
+export function missedItsTurn(error: unknown): boolean {
+  return refusedWithWait(error) && answerOf(error)?.notStarted === true;
+}
+
+export function retryOnce(failureCount: number, error: unknown): boolean {
   return (
     failureCount < READ_RETRIES &&
     (neverReachedApi(error) || refusedWithWait(error))
   );
+}
+
+export function retryMissedTurn(failureCount: number, error: unknown): boolean {
+  return failureCount < TURN_RETRIES && missedItsTurn(error);
+}
+
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  return retryMissedTurn(failureCount, error) || retryOnce(failureCount, error);
 }
 
 export function retryDelayFor(failureCount: number, error: unknown): number {

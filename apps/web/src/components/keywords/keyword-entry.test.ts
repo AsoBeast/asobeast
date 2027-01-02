@@ -7,6 +7,7 @@ describe("parseKeywords", () => {
     ["Japanese commas", "Notes、tasks、To do"],
     ["full width commas", "Notes，tasks，To do"],
     ["Arabic commas", "Notes، tasks، To do"],
+    ["half width commas", "Notes､tasks､To do"],
   ])("splits on %s", (_, input) => {
     expect(parseKeywords(input)).toEqual(["notes", "tasks", "to do"]);
   });

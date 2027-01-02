@@ -313,6 +313,15 @@ describe("keywordFieldDraft", () => {
     expect(cased.used).toBe(7);
     expect(cased.storedAs).toBe("fitness");
   });
+
+  it("shows a field typed with other commas as the keywords it stores", () => {
+    const draft = keywordFieldDraft("写真，加工、動画，編集", []);
+
+    expect(draft.phrases).toEqual(["写真", "加工", "動画", "編集"]);
+    expect(draft.storedAs).toBe("写真,加工,動画,編集");
+    expect(draft.used).toBe(11);
+  });
+
   it("W-LOC-10 counts a character outside the BMP once", () => {
     const draft = keywordFieldDraft("𠮷野家,𪚥𪚥𪚥", []);
 

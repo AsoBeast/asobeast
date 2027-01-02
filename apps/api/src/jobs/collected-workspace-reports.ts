@@ -6,7 +6,7 @@ import {
 } from '../common/tenancy/workspace-fanout';
 import { ActiveWorkspaces } from './active-workspaces';
 import { CheckedToday } from './checked-today';
-import { WorkspaceActionRun } from './workspace-action-run';
+import { ScheduledActionRun } from './scheduled-action-run';
 
 export interface CollectedReports {
   sent: number;
@@ -20,14 +20,14 @@ export class CollectedWorkspaceReports {
     private readonly activeWorkspaces: ActiveWorkspaces,
     private readonly fanOut: WorkspaceFanOut,
     private readonly checkedToday: CheckedToday,
-    private readonly actionRun: WorkspaceActionRun,
+    private readonly actionRun: ScheduledActionRun,
     private readonly alertFlush: AlertFlushService,
   ) {}
 
   async send(date: string): Promise<CollectedReports> {
     const { results, failures } = await this.fanOut.eachOf(
       await this.activeWorkspaces.forDailyRun(),
-      () => this.sendOnceCollected(new Date(date)),
+      () => this.sendOnceCollected(date),
     );
     const sent = results.filter(Boolean).length;
     return {
@@ -40,9 +40,9 @@ export class CollectedWorkspaceReports {
     };
   }
 
-  private async sendOnceCollected(date: Date): Promise<boolean> {
-    if (!(await this.checkedToday.allChecked(date))) return false;
-    await this.actionRun.run();
+  private async sendOnceCollected(date: string): Promise<boolean> {
+    if (!(await this.checkedToday.allChecked(new Date(date)))) return false;
+    await this.actionRun.run(date);
     await this.alertFlush.flush();
     return true;
   }

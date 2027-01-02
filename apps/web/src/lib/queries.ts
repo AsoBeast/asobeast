@@ -310,6 +310,8 @@ export const appKeys = {
   marketSuggestions: (id: string) =>
     [...appKeys.detail(id), "market-suggestions"] as const,
   firstRun: (id: string) => [...appKeys.detail(id), "first-run"] as const,
+  reportProgress: (id: string) =>
+    [...appKeys.detail(id), "report-progress"] as const,
   runStatus: (id: string) => [...appKeys.detail(id), "run-status"] as const,
   screenshots: (id: string, market?: string, localization?: string) =>
     [
@@ -1511,7 +1513,7 @@ export const storeHealthOptions = queryOptions({
 
 export const FIRST_RUN_POLL_MS = 15_000;
 
-const collectingNow = (status: FirstRunStatus | undefined): boolean =>
+export const collectingNow = (status: FirstRunStatus | undefined): boolean =>
   status?.stages.some(
     (stage) => !stage.complete && stage.stage !== "history",
   ) ?? false;

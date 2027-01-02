@@ -1,6 +1,7 @@
 import './helpers/enable-billing';
 import './helpers/enable-stripe';
-import type { BillingReconcileReport } from '@asobeast/shared';
+import type Stripe from 'stripe';
+import type { AccountPlan, BillingReconcileReport } from '@asobeast/shared';
 import { WORKSPACE_METADATA_KEY } from '../src/billing/workspace-link';
 import {
   resetBillingState,
@@ -19,6 +20,8 @@ import {
 
 const RECONCILE = '/billing/reconcile';
 const CUSTOMER = 'cus_test_stored';
+const SCHEDULE = 'sub_sched_downgrade';
+const DAY_SECONDS = 24 * 60 * 60;
 
 describe('Billing reconcile (e2e)', () => {
   let harness: BillingHarness;
@@ -189,6 +192,158 @@ describe('Billing reconcile (e2e)', () => {
     await expect(workspaceRow(harness)).resolves.toMatchObject({
       plan: 'indie',
       subscriptionId: 'sub_done',
+    });
+  });
+
+  describe('a downgrade scheduled for the period end', () => {
+    const warnedAt = new Date('2026-12-01T00:00:00.000Z');
+    let periodEnd: number;
+
+    const hold = async (
+      stored: Parameters<typeof resetBillingState>[1],
+      schedule: string | null,
+    ) => {
+      await resetBillingState(harness, {
+        plan: 'ultimate',
+        billingCustomerId: CUSTOMER,
+        subscriptionId: 'sub_shrinking',
+        subscriptionStatus: 'active',
+        trialEndsAt: null,
+        planExpiresAt: new Date(periodEnd * 1000),
+        ...stored,
+      });
+      const subscription = subscriptionFrom({
+        id: 'sub_shrinking',
+        status: 'active',
+        customer: CUSTOMER,
+        schedule,
+        metadata: { [WORKSPACE_METADATA_KEY]: WORKSPACE },
+      });
+      const [item] = subscription.items.data;
+      const held: Stripe.Subscription = {
+        ...subscription,
+        items: {
+          ...subscription.items,
+          data: [
+            {
+              ...item,
+              current_period_end: periodEnd,
+              price: { ...item.price, id: 'price_TestUltimateMonthly' },
+            },
+          ],
+        },
+      };
+      harness.fake.subscriptionStore.set(held.id, held);
+      return held;
+    };
+
+    const scheduleIndie = (
+      status: Stripe.SubscriptionSchedule.Status = 'active',
+    ) =>
+      harness.fake.schedules.set(SCHEDULE, {
+        id: SCHEDULE,
+        status,
+        phases: [
+          {
+            start_date: periodEnd - 30 * DAY_SECONDS,
+            items: [{ price: 'price_TestUltimateMonthly' }],
+          },
+          {
+            start_date: periodEnd,
+            items: [{ price: 'price_TestIndieMonthly' }],
+          },
+        ],
+      } as unknown as Stripe.SubscriptionSchedule);
+
+    const correctedBy = async () =>
+      ((await reconcile().expect(200)).body as BillingReconcileReport)
+        .corrected;
+
+    beforeEach(() => {
+      periodEnd = Math.floor(Date.now() / 1000) + 5 * DAY_SECONDS;
+    });
+
+    it('is recorded when no webhook announced it, and only once', async () => {
+      await hold({ downgradeWarnedAt: warnedAt }, SCHEDULE);
+      scheduleIndie();
+
+      await expect(correctedBy()).resolves.toBe(1);
+
+      await expect(workspaceRow(harness)).resolves.toMatchObject({
+        plan: 'ultimate',
+        pendingPlan: 'indie',
+        downgradeWarnedAt: null,
+      });
+      const account = await harness.owner.get('/auth/plan').expect(200);
+      expect((account.body as AccountPlan).scheduledPlan).toBe('indie');
+      await expect(correctedBy()).resolves.toBe(0);
+    });
+
+    it('keeps the warning it already sent while the schedule stands', async () => {
+      await hold(
+        { pendingPlan: 'indie', downgradeWarnedAt: warnedAt },
+        SCHEDULE,
+      );
+      scheduleIndie();
+
+      await expect(correctedBy()).resolves.toBe(0);
+
+      await expect(workspaceRow(harness)).resolves.toMatchObject({
+        pendingPlan: 'indie',
+        downgradeWarnedAt: warnedAt,
+      });
+    });
+
+    it('is forgotten once the schedule was released', async () => {
+      await hold({ pendingPlan: 'indie', downgradeWarnedAt: warnedAt }, null);
+
+      await expect(correctedBy()).resolves.toBe(1);
+
+      await expect(workspaceRow(harness)).resolves.toMatchObject({
+        plan: 'ultimate',
+        pendingPlan: null,
+        downgradeWarnedAt: null,
+      });
+    });
+
+    it('ends with a subscription that was cancelled at once', async () => {
+      const held = await hold(
+        { pendingPlan: 'indie', downgradeWarnedAt: warnedAt },
+        SCHEDULE,
+      );
+      scheduleIndie('canceled');
+      harness.fake.subscriptionStore.set(held.id, {
+        ...held,
+        status: 'canceled',
+      });
+
+      await expect(correctedBy()).resolves.toBe(1);
+
+      await expect(workspaceRow(harness)).resolves.toMatchObject({
+        plan: 'free',
+        subscriptionStatus: 'canceled',
+        pendingPlan: null,
+        downgradeWarnedAt: null,
+      });
+    });
+
+    it('is kept while stripe cannot answer for the schedule, and the plan still follows', async () => {
+      await hold(
+        {
+          plan: 'indie',
+          pendingPlan: 'indie',
+          downgradeWarnedAt: warnedAt,
+        },
+        SCHEDULE,
+      );
+
+      await expect(correctedBy()).resolves.toBe(1);
+
+      await expect(workspaceRow(harness)).resolves.toMatchObject({
+        plan: 'ultimate',
+        pendingPlan: 'indie',
+        downgradeWarnedAt: warnedAt,
+      });
     });
   });
 

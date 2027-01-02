@@ -145,6 +145,25 @@ describe('validateDrafts', () => {
     expect(draft.chars).toBe(63);
   });
 
+  it('writes a keyword field draft with other commas as separate keywords', () => {
+    const [draft] = validateDrafts(
+      {
+        drafts: [
+          {
+            field: 'keywordField',
+            value: '写真，加工、 動画',
+            rationale: 'r',
+          },
+        ],
+      },
+      Store.APP_STORE,
+      ['keywordField'],
+      EMPTY_CONTEXT,
+    );
+
+    expect(draft.value).toBe('写真,加工,動画');
+  });
+
   it('measures a decomposed keyword field draft once it is composed', () => {
     const [draft] = validateDrafts(
       {

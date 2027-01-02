@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   EXPORT_PAGE_SIZE,
   exportTables,
-  withoutSecrets,
+  withoutWithheldFields,
   type ExportRow,
   type ExportTable,
 } from './export-tables';
@@ -66,7 +66,7 @@ export class AccountExportService {
     do {
       const page = await table.page(after, EXPORT_PAGE_SIZE);
       for (const row of page.rows) {
-        yield ndjson({ table: table.name, row: withoutSecrets(row) });
+        yield ndjson({ table: table.name, row: withoutWithheldFields(row) });
       }
       after = page.next;
     } while (after);

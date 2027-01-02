@@ -1,10 +1,19 @@
-import { normalizeText, type TrackedKeywordItem } from "@asobeast/shared";
+import {
+  normalizeText,
+  withPlainCommas,
+  type TrackedKeywordItem,
+} from "@asobeast/shared";
 import { pluralize } from "@/lib/format";
 
-const PHRASE_BREAK = /[,\n、，،]/;
+const PHRASE_BREAK = /[,\n]/;
 
 export const parseKeywords = (input: string): string[] => [
-  ...new Set(input.split(PHRASE_BREAK).map(normalizeText).filter(Boolean)),
+  ...new Set(
+    withPlainCommas(input)
+      .split(PHRASE_BREAK)
+      .map(normalizeText)
+      .filter(Boolean),
+  ),
 ];
 
 export function newKeywords(

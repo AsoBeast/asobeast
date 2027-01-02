@@ -22,12 +22,9 @@ import {
 import { FirstPositionChecks } from './first-position-checks';
 import { KeywordTracker, keywordRows } from './keyword-tracker';
 import {
-  isGap,
-  latestPositions,
-  positionKey,
-  sortComparison,
-  uncheckedApps,
-} from './keyword-gaps';
+  type CheckedComparison,
+  checkedComparison,
+} from './keyword-comparison';
 import { sortTracked } from './keyword-sort';
 import { loadSerpDays } from './keyword-serp-days';
 import { competitorsInTop10 } from './keyword-rivals';
@@ -43,7 +40,7 @@ import { untrackKeywords } from './listing-targets/listing-target-cleanup';
 import { MarketListingRequests } from './market-listing.requests';
 import { playAcquisitions } from './play-acquisitions';
 import { ensureApp, normalizeKeyword, trackedArgs } from './keywords.support';
-import { newestScores, withNewestMetrics } from './newest-metrics';
+import { withNewestMetrics } from './newest-metrics';
 import { withRankingHistories } from './ranking-history';
 
 @Injectable()
@@ -196,51 +193,15 @@ export class KeywordsService {
   }
 
   async compare(appId: string, onlyGaps: boolean): Promise<KeywordComparison> {
+    const { comparison } = await this.checkedComparison(appId);
+    return onlyGaps
+      ? { ...comparison, rows: comparison.rows.filter((row) => row.gap) }
+      : comparison;
+  }
+
+  async checkedComparison(appId: string): Promise<CheckedComparison> {
     await ensureApp(this.prisma, appId);
-
-    const competitors = await this.prisma.app.findMany({
-      where: { primaryAppId: appId },
-      select: { id: true, name: true },
-      orderBy: { createdAt: 'asc' },
-    });
-
-    const tracked = await this.prisma.trackedKeyword.findMany({
-      where: { appId, active: true },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        keywordId: true,
-        keyword: { select: { text: true, country: true } },
-      },
-    });
-
-    const appIds = [appId, ...competitors.map((competitor) => competitor.id)];
-    const keywordIds = tracked.map((row) => row.keywordId);
-    const scores = await newestScores(this.prisma, keywordIds);
-    const latest = await latestPositions(this.prisma, appIds, keywordIds);
-
-    const rows = tracked.map((row) => {
-      const you = latest.get(positionKey(appId, row.keywordId)) ?? null;
-      const positions: Record<string, number | null> = {};
-      for (const competitor of competitors) {
-        positions[competitor.id] =
-          latest.get(positionKey(competitor.id, row.keywordId)) ?? null;
-      }
-      const score = scores.get(row.keywordId);
-      return {
-        keywordId: row.keywordId,
-        text: row.keyword.text,
-        country: row.keyword.country,
-        traffic: score?.traffic ?? null,
-        difficulty: score?.difficulty ?? null,
-        you,
-        positions,
-        gap: isGap(you, positions),
-        unchecked: uncheckedApps(latest, appIds, row.keywordId),
-      };
-    });
-
-    const filtered = onlyGaps ? rows.filter((row) => row.gap) : rows;
-    return { competitors, rows: sortComparison(filtered) };
+    return checkedComparison(this.prisma, appId);
   }
 
   async addManual(

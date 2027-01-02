@@ -67,28 +67,28 @@ describe('RedisOutageLog', () => {
     );
   });
 
-  it('names a full redis again only once the interval has passed', () => {
+  it('names a redis that refuses writes again only once the interval has passed', () => {
     const log = new RedisOutageLog();
 
-    log.reportFull();
+    log.reportRefusedWrite('OOM');
     jest.advanceTimersByTime(OUTAGE_WARN_INTERVAL_MS - 1);
-    log.reportFull();
+    log.reportRefusedWrite('OOM');
     expect(failed.mock.calls).toEqual([
-      ['redis is full, so queued work waits until memory is freed'],
+      ['redis refuses writes with OOM, so queued work and sign ins wait'],
     ]);
 
     jest.advanceTimersByTime(1);
-    log.reportFull();
+    log.reportRefusedWrite('OOM');
     expect(failed).toHaveBeenCalledTimes(2);
   });
 
-  it('names a full redis right after an outage, and an outage right after a full redis', () => {
+  it('names refused writes right after an outage, and an outage right after refused writes', () => {
     const outageFirst = new RedisOutageLog();
     outageFirst.report(refused());
-    outageFirst.reportFull();
+    outageFirst.reportRefusedWrite('OOM');
 
     const fullFirst = new RedisOutageLog();
-    fullFirst.reportFull();
+    fullFirst.reportRefusedWrite('OOM');
     fullFirst.report(refused());
 
     expect(warn).toHaveBeenCalledTimes(2);

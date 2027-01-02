@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
-import { exportTables, withoutSecrets } from './export-tables';
+import { exportTables, withoutWithheldFields } from './export-tables';
 
 const CREDENTIAL_SHAPED = /hash|secret|password|token|session/i;
 
@@ -38,16 +38,28 @@ describe('the credential shaped columns of the exported models', () => {
   it.each(credentialShaped.filter((c) => !REVIEWED_NOT_SECRET.includes(c)))(
     'leaves %s out of the export',
     (column) => {
-      expect(withoutSecrets({ [fieldOf(column)]: 'value' })).toEqual({});
+      expect(withoutWithheldFields({ [fieldOf(column)]: 'value' })).toEqual({});
     },
   );
 
   it.each(REVIEWED_NOT_SECRET)(
     'keeps %s, which only looks like a credential',
     (column) => {
-      expect(withoutSecrets({ [fieldOf(column)]: 1 })).toEqual({
+      expect(withoutWithheldFields({ [fieldOf(column)]: 1 })).toEqual({
         [fieldOf(column)]: 1,
       });
     },
   );
+});
+
+describe('what the browser of a member reported', () => {
+  it('stays out of the export beside what the member chose', () => {
+    expect(
+      withoutWithheldFields({
+        timeZone: 'Europe/Warsaw',
+        clockFormat: '24h',
+        detectedTimeZone: 'Asia/Tokyo',
+      }),
+    ).toEqual({ timeZone: 'Europe/Warsaw', clockFormat: '24h' });
+  });
 });

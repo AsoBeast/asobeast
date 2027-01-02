@@ -1,5 +1,5 @@
 import { SESSION_COOKIE } from "@asobeast/shared";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./clocked.mts";
 
 test("a redirected rsc request says it varies on the rsc request headers", async ({
   request,

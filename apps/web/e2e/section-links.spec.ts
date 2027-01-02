@@ -39,6 +39,17 @@ const scrolledTo = (page: Page) =>
 
 const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
 
+const hideScrollToTop = (page: Page) =>
+  page.addInitScript(() => {
+    window.addEventListener(
+      "scroll",
+      (event) => {
+        if (window.scrollY <= 0) event.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+  });
+
 const STILL_FRAMES = 30;
 
 const settledScroll = (page: Page) =>
@@ -73,7 +84,7 @@ async function expectOpenedAt(page: Page, id: string) {
   await expect(page.locator(`#${id}`)).toBeVisible();
   await expect.poll(() => placeOf(page, id)).toBe("below the header");
   await settledScroll(page);
-  expect(await placeOf(page, id)).toBe("below the header");
+  await expect.poll(() => placeOf(page, id)).toBe("below the header");
 }
 
 async function followPastSkeleton(page: Page, link: Locator, id: string) {
@@ -82,6 +93,21 @@ async function followPastSkeleton(page: Page, link: Locator, id: string) {
   await link.evaluate((anchor) => (anchor as HTMLElement).click());
   await expect(page).toHaveURL(new RegExp(`${href}$`));
   await expect(page.locator(`#${id}`)).toHaveCount(0);
+}
+
+const historyLength = (page: Page) => page.evaluate(() => history.length);
+
+const planLink = (page: Page) =>
+  page.getByRole("link", { name: "View the full plan" });
+
+const sidebarLink = (page: Page, href: string) =>
+  page.locator(`[data-sidebar="sidebar"] a[href="${href}"]`);
+
+async function openAlertsFromSettings(page: Page) {
+  await page.goto("/settings#email-alerts");
+  await expectOpenedAt(page, "email-alerts");
+  await (await hydrated(sidebarLink(page, "/alerts"))).click();
+  await expect(page).toHaveURL("/alerts");
 }
 
 test.beforeEach(({ page }) =>
@@ -272,27 +298,70 @@ test("a section that replaces a skeleton of its own height opens there", async (
   expect(await heldReveals()).toBeGreaterThan(0);
 });
 
-test("a section link leaves a person who went back to the top before the scripts arrived", async ({
-  page,
-}) => {
-  const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
-  await page.goto("/apps/app-1/audit#action-plan", { waitUntil: "commit" });
-  await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
-  await page.mouse.move(700, 400);
-  await page.mouse.wheel(0, -100_000);
-  await expect.poll(() => scrolled(page)).toBe(0);
+for (const [detail, reported] of [
+  ["", true],
+  [", also when the browser has not reported it yet", false],
+] as const) {
+  test(`a section link leaves a person who went back to the top before the scripts arrived${detail}`, async ({
+    page,
+  }) => {
+    if (!reported) await hideScrollToTop(page);
+    const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+    await page.goto("/apps/app-1/audit#action-plan", { waitUntil: "commit" });
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(0);
+    await page.mouse.move(700, 400);
+    await expect(async () => {
+      await page.mouse.wheel(0, -100_000);
+      expect(await settledScroll(page)).toBe(0);
+    }).toPass();
 
-  scripts.release();
+    scripts.release();
 
-  await hydrated(page.getByRole("tab", { name: /^Quick wins/ }));
-  expect(await settledScroll(page)).toBe(0);
-});
+    await hydrated(page.getByRole("tab", { name: /^Quick wins/ }));
+    expect(await settledScroll(page)).toBe(0);
+  });
+}
+
+for (const [then, growsAgain] of [
+  ["stayed short", false],
+  ["grew again at once", true],
+] as const) {
+  test(`a section link opens after the page shrank to the window and ${then}`, async ({
+    page,
+  }) => {
+    const scripts = await holdRequest(page, /\/_next\/static\/.*\.js/, "GET");
+    await page.goto("/integrations#store-connections", { waitUntil: "commit" });
+    await page.waitForLoadState("domcontentloaded");
+    await expect(page.locator("#store-connections")).toBeVisible();
+    await page.evaluate(async (growsAgain) => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const painted = () => new Promise((resolve) => setTimeout(resolve));
+      const taller = new CSSStyleSheet();
+      taller.replaceSync("body { min-height: 1100px }");
+      document.adoptedStyleSheets.push(taller);
+      window.scrollTo(0, 200);
+      await frame();
+      await frame();
+      document.adoptedStyleSheets.pop();
+      await painted();
+      if (growsAgain) document.adoptedStyleSheets.push(taller);
+      await frame();
+      await frame();
+    }, growsAgain);
+    expect(await scrolled(page)).toBe(0);
+
+    scripts.release();
+
+    await expectOpenedAt(page, "store-connections");
+  });
+}
 
 test("a section stays in place after its element is drawn again", async ({
   page,
 }) => {
   await page.goto("/apps/app-1/audit#ai-analysis");
   await expectOpenedAt(page, "ai-analysis");
+  await hydrated(page.locator("#ai-analysis"));
 
   await page.evaluate(() => {
     const section = document.getElementById("ai-analysis");
@@ -323,4 +392,109 @@ test("a section link lets go once the person scrolls", async ({ page }) => {
 
   await expect(page.getByRole("button", { name: "New token" })).toBeVisible();
   expect(await settledScroll(page)).toBe(0);
+});
+
+test("a section link opens its own section after a full load at another one", async ({
+  page,
+}) => {
+  await openAlertsFromSettings(page);
+
+  await followPastSkeleton(
+    page,
+    page.getByRole("link", { name: "Alert settings" }),
+    "alerts",
+  );
+
+  await expectOpenedAt(page, "alerts");
+  await expect(page).toHaveURL("/settings#alerts");
+  await page.goBack();
+  await expect(page).toHaveURL("/alerts");
+  await page.goBack();
+  await expect(page).toHaveURL("/settings#email-alerts");
+});
+
+test("a link without a section opens the top after a full load at a section", async ({
+  page,
+}) => {
+  await openAlertsFromSettings(page);
+
+  await followPastSkeleton(
+    page,
+    sidebarLink(page, "/settings"),
+    "email-alerts",
+  );
+
+  await expect(page.locator("#email-alerts")).toBeVisible();
+  expect(await settledScroll(page)).toBe(0);
+  await expect(page).toHaveURL("/settings");
+});
+
+test("a section link opens after a full load at the same section", async ({
+  page,
+}) => {
+  const competitors = "/apps/app-2/competitors#competitor-search";
+  await page.goto(competitors);
+  await expectOpenedAt(page, "competitor-search");
+  const overview = page.locator('a[href="/apps/app-2"]').first();
+  await (await hydrated(overview)).click();
+
+  await followPastSkeleton(
+    page,
+    page.locator(`a[href="${competitors}"]`),
+    "competitor-search",
+  );
+
+  await expectOpenedAt(page, "competitor-search");
+  await expect(page).toHaveURL(competitors);
+});
+
+test("a link to the section in the address opens it again without a history entry", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-1/audit#action-plan");
+  await expectOpenedAt(page, "action-plan");
+  const entries = await historyLength(page);
+  const link = await hydrated(planLink(page));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => scrolled(page)).toBe(0);
+
+  await link.click();
+
+  await expect
+    .poll(() => placeOf(page, "action-plan"))
+    .toBe("below the header");
+  await settledScroll(page);
+  await expect(page).toHaveURL("/apps/app-1/audit#action-plan");
+  expect(await historyLength(page)).toBe(entries);
+});
+
+test("a link to another section of the loaded page keeps the query string", async ({
+  page,
+}) => {
+  const audit = "/apps/app-1/audit?from=email";
+  await page.goto(`${audit}#factors-conversion`);
+  await expectOpenedAt(page, "factors-conversion");
+
+  await (await hydrated(planLink(page))).click();
+
+  await expect(page).toHaveURL(`${audit}#action-plan`);
+  await expect
+    .poll(() => placeOf(page, "action-plan"))
+    .toBe("below the header");
+  await page.goBack();
+  await expect(page).toHaveURL(`${audit}#factors-conversion`);
+});
+
+test("a link to the loaded page without its section adds a history entry", async ({
+  page,
+}) => {
+  await page.goto("/settings#email-alerts");
+  await expectOpenedAt(page, "email-alerts");
+
+  await (await hydrated(sidebarLink(page, "/settings"))).click();
+
+  await expect(page).toHaveURL("/settings");
+  await expect.poll(() => scrolled(page)).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL("/settings#email-alerts");
 });

@@ -50,6 +50,7 @@ for (const theme of THEMES) {
       page,
     }) => {
       const signIn = page.getByRole("button", { name: "Sign in" });
+      await expect(signIn).toBeEnabled();
       await signIn.focus();
       await expect
         .poll(() =>

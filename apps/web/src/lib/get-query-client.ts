@@ -7,6 +7,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { authMeKey } from "@/lib/queries";
 import { retryDelayFor, shouldRetry } from "@/lib/query-retry";
+import { forgetUnaskedReads } from "@/lib/unasked-reads";
 
 const FORBIDDEN = 403;
 
@@ -48,6 +49,9 @@ let browserQueryClient: QueryClient | undefined;
 
 export function getQueryClient(): QueryClient {
   if (isServer) return makeQueryClient();
-  browserQueryClient ??= makeQueryClient();
+  if (!browserQueryClient) {
+    browserQueryClient = makeQueryClient();
+    forgetUnaskedReads(browserQueryClient);
+  }
   return browserQueryClient;
 }

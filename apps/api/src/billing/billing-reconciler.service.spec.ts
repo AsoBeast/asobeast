@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Workspace } from '@prisma/client';
 import type { Queue } from 'bullmq';
@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BillingReconciler } from './billing-reconciler.service';
 import { PriceCatalog } from './price-catalog';
 import type { FirstPayment } from './first-payment';
+import { ScheduledPlans } from './scheduled-plan';
 import type { UnpaidRecovery } from './unpaid-recovery';
 import type { TrialStarts } from './trial-starts';
 import { StripeService } from './stripe.service';
@@ -18,9 +19,13 @@ import { WORKSPACE_METADATA_KEY } from './workspace-link';
 const PERIOD_END = 1_800_000_000;
 const EXPIRES_AT = new Date(PERIOD_END * 1000);
 
+const PRICE_IDS: Record<string, string> = {
+  STRIPE_PRICE_INDIE_MONTHLY: 'price_indie_month',
+  STRIPE_PRICE_ULTIMATE_MONTHLY: 'price_ultimate_month',
+};
+
 const config = {
-  get: (key: string) =>
-    key === 'STRIPE_PRICE_INDIE_MONTHLY' ? 'price_indie_month' : undefined,
+  get: (key: string) => PRICE_IDS[key],
 } as unknown as ConfigService<Env, true>;
 
 const workspaceOf = (over: Partial<Workspace> = {}): Workspace =>
@@ -32,6 +37,8 @@ const workspaceOf = (over: Partial<Workspace> = {}): Workspace =>
     subscriptionId: 'sub_1',
     subscriptionStatus: 'active',
     cancelAtPeriodEnd: false,
+    pendingPlan: null,
+    downgradeWarnedAt: null,
     ...over,
   }) as Workspace;
 
@@ -71,6 +78,7 @@ describe('BillingReconciler', () => {
   const build = (over: {
     workspaces?: Workspace[];
     subscription?: Stripe.Subscription;
+    schedule?: Stripe.SubscriptionSchedule | Error;
     retrieveFails?: Error;
     listFails?: Error;
     customerSubscriptions?: Stripe.Subscription[];
@@ -134,16 +142,26 @@ describe('BillingReconciler', () => {
       },
     } as unknown as PrismaService;
 
-    const reconciler = new BillingReconciler(
-      {
-        enabled: over.enabled ?? true,
-        retrieveSubscription,
-        retrieveCheckoutSession,
-        listCustomerSubscriptions,
-        listActiveSubscriptions: () => over.remote ?? [],
-      } as unknown as StripeService,
+    const retrieveSchedule = jest.fn(() =>
+      over.schedule instanceof Error
+        ? Promise.reject(over.schedule)
+        : Promise.resolve(over.schedule),
+    );
+    const stripe = {
+      enabled: over.enabled ?? true,
+      retrieveSubscription,
+      retrieveSchedule,
+      retrieveCheckoutSession,
+      listCustomerSubscriptions,
+      listActiveSubscriptions: () => over.remote ?? [],
+    } as unknown as StripeService;
+    const prices =
       over.prices ??
-        new PriceCatalog(config, { enabled: false } as StripeService),
+      new PriceCatalog(config, { enabled: false } as StripeService);
+
+    const reconciler = new BillingReconciler(
+      stripe,
+      prices,
       prisma,
       {
         becauseThisWorkIsNotOwnedByOneWorkspace: <T>(
@@ -159,6 +177,7 @@ describe('BillingReconciler', () => {
       {
         settled: (held: Stripe.Subscription) => Promise.resolve(held),
       } as unknown as UnpaidRecovery,
+      new ScheduledPlans(stripe, prices),
     );
 
     return {
@@ -679,6 +698,170 @@ describe('BillingReconciler', () => {
       corrected: 0,
     });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  describe('a downgrade scheduled at Stripe', () => {
+    const warnedAt = new Date('2026-12-01T00:00:00.000Z');
+    const shrinking = (over: Partial<Workspace> = {}) =>
+      workspaceOf({
+        plan: 'ultimate',
+        downgradeWarnedAt: warnedAt,
+        ...over,
+      });
+    const scheduled = (schedule: string | null = 'sub_sched_1') =>
+      subscriptionOf({
+        schedule,
+        items: {
+          data: [
+            {
+              current_period_end: PERIOD_END,
+              price: { id: 'price_ultimate_month' },
+            },
+          ],
+        },
+      });
+    const toIndie = () =>
+      ({
+        phases: [
+          { start_date: 1, items: [{ price: 'price_ultimate_month' }] },
+          {
+            start_date: 4_000_000_000,
+            items: [{ price: 'price_indie_month' }],
+          },
+        ],
+      }) as unknown as Stripe.SubscriptionSchedule;
+
+    it('is recorded by the nightly run and named in the log', async () => {
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const { reconciler, rows } = build({
+        workspaces: [shrinking()],
+        subscription: scheduled(),
+        schedule: toIndie(),
+      });
+
+      await expect(reconciler.reconcile()).resolves.toMatchObject({
+        corrected: 1,
+      });
+
+      expect(rows[0]).toMatchObject({
+        pendingPlan: 'indie',
+        downgradeWarnedAt: null,
+      });
+      expect(error).toHaveBeenCalledWith(
+        'workspace ws_1 drifted from Stripe: local ultimate/active, Stripe ultimate/active switching to indie',
+      );
+      error.mockRestore();
+    });
+
+    it('writes nothing while the recorded one still stands', async () => {
+      const { reconciler, update } = build({
+        workspaces: [shrinking({ pendingPlan: 'indie' })],
+        subscription: scheduled(),
+        schedule: toIndie(),
+      });
+
+      await expect(reconciler.reconcile()).resolves.toMatchObject({
+        corrected: 0,
+      });
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('never holds the plan back while Stripe cannot answer for it', async () => {
+      const { reconciler, rows } = build({
+        workspaces: [shrinking({ plan: 'free', pendingPlan: 'indie' })],
+        subscription: scheduled(),
+        schedule: stripeErrorOf({ statusCode: 500 }),
+      });
+
+      await expect(reconciler.reconcile()).resolves.toMatchObject({
+        corrected: 1,
+        unreconciled: [],
+      });
+      expect(rows[0]).toMatchObject({
+        plan: 'ultimate',
+        pendingPlan: 'indie',
+        downgradeWarnedAt: warnedAt,
+      });
+    });
+
+    it('is forgotten by the nightly run once it was released', async () => {
+      const { reconciler, rows } = build({
+        workspaces: [shrinking({ pendingPlan: 'indie' })],
+        subscription: scheduled(null),
+      });
+
+      await expect(reconciler.reconcile()).resolves.toMatchObject({
+        corrected: 1,
+      });
+      expect(rows[0]).toMatchObject({
+        plan: 'ultimate',
+        pendingPlan: null,
+        downgradeWarnedAt: null,
+      });
+    });
+
+    it('keeps the warning a webhook and the hourly sweep recorded meanwhile', async () => {
+      const { reconciler, record, rows } = build({
+        workspaces: [shrinking({ downgradeWarnedAt: null })],
+        subscription: scheduled(),
+        schedule: toIndie(),
+      });
+      record.mockImplementation(() => {
+        Object.assign(rows[0], {
+          pendingPlan: 'indie',
+          downgradeWarnedAt: warnedAt,
+        });
+        return Promise.resolve(new Date('2026-09-01'));
+      });
+
+      await expect(reconciler.reconcileOne('ws_1')).resolves.toMatchObject({
+        corrected: 0,
+      });
+      expect(rows[0]).toMatchObject({
+        pendingPlan: 'indie',
+        downgradeWarnedAt: warnedAt,
+      });
+    });
+
+    it('writes nothing else over a plan that changed meanwhile', async () => {
+      const { reconciler, record, rows } = build({
+        workspaces: [shrinking()],
+        subscription: scheduled(),
+        schedule: toIndie(),
+      });
+      record.mockImplementation(() => {
+        Object.assign(rows[0], { plan: 'indie', subscriptionId: 'sub_new' });
+        return Promise.resolve(new Date('2026-09-01'));
+      });
+
+      await expect(reconciler.reconcileOne('ws_1')).resolves.toMatchObject({
+        corrected: 0,
+      });
+      expect(rows[0]).toMatchObject({
+        plan: 'indie',
+        subscriptionId: 'sub_new',
+        pendingPlan: null,
+        downgradeWarnedAt: warnedAt,
+      });
+    });
+
+    it('goes with the plan of a subscription Stripe has forgotten', async () => {
+      const { reconciler, rows } = build({
+        workspaces: [shrinking({ pendingPlan: 'indie' })],
+        retrieveFails: stripeErrorOf({
+          code: 'resource_missing',
+          statusCode: 404,
+        }),
+      });
+
+      await reconciler.reconcile();
+
+      expect(rows[0]).toMatchObject({
+        plan: 'free',
+        pendingPlan: null,
+        downgradeWarnedAt: null,
+      });
+    });
   });
 
   it('still revokes a paid plan Stripe cannot back', async () => {

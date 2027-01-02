@@ -379,6 +379,21 @@ describe('buildAlert', () => {
     expect(report.link).toEqual({ href: `${ORIGIN}/`, label: 'Open AsoBeast' });
   });
 
+  it('words an audit score without a move as a dash', () => {
+    const [first] = digest.apps;
+    const report = buildAlert(
+      {
+        ...digest,
+        apps: [{ ...first, audit: { current: 78, delta7d: null } }],
+      },
+      ORIGIN,
+    );
+
+    expect(factMap(report.facts)['App 0']).toBe(
+      'vis 40 (+2.5) · 0 changes · Audit 78 (—)',
+    );
+  });
+
   it('tones each event', () => {
     expect(buildAlert(improved, null).tone).toBe('up');
     expect(buildAlert(firstRanking(), null).tone).toBe('up');

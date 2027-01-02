@@ -222,6 +222,8 @@ describe('Routes that manage credentials, the team and the workspace', () => {
     ['post', '/store-connections/APP_STORE/verify'],
     ['post', '/store-connections/APP_STORE/sync'],
     ['delete', '/store-connections/APP_STORE'],
+    ['post', '/billing/portal'],
+    ['post', '/billing/checkout'],
   ] as const)(
     'refuses a write-scoped token that tries to %s %s',
     async (method, path) => {

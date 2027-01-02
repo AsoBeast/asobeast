@@ -369,18 +369,41 @@ describe('rank.investigate_unexplained_drop', () => {
       },
     );
 
-    it('reports a fresh fall that began long after a change your earlier drop is blamed on', () => {
-      const twice = {
+    it('leaves a deeper fall of the same keywords to the drop your change is blamed for', () => {
+      const deeper = {
         ...lasting((offset) => (offset > 14 ? 2 : offset > 4 ? 6 : 30)),
         changeEvents: [titleChange(20)],
       };
 
       expect(
-        detectRankInvestigateDrop(actionContext([twice]), NOW).map(
+        detectRankInvestigateDrop(actionContext([deeper]), NOW).map(
           (detection) => detection.withheld,
         ),
       ).toEqual([undefined]);
-      const [detection] = detect([twice]);
+      const [detection] = detect([deeper]);
+      expect(detection.withheld).toBe(true);
+    });
+
+    it('reports a later fall of other keywords than the drop your change is blamed for', () => {
+      const first = ORIGINAL.slice(0, 3);
+      const others = ['kw_us_4', 'kw_us_5', 'kw_us_6'];
+      const separate = {
+        ...lasting(
+          (offset, keywordId) =>
+            first.includes(keywordId)
+              ? offset > 14
+                ? 2
+                : 12
+              : offset > 4
+                ? 2
+                : 30,
+          35,
+          [...first, ...others],
+        ),
+        changeEvents: [titleChange(20)],
+      };
+
+      const [detection] = detect([separate]);
       expect(detection.withheld).toBeUndefined();
     });
 
@@ -491,7 +514,7 @@ describe('rank.investigate_unexplained_drop', () => {
       expect(detect([lasting(fellAt(5))])).toHaveLength(1);
       expect(
         detect([
-          anchored(lasting(fellAt(5)), day(5), {
+          anchored(lasting(fellAt(5)), day(20), {
             ...STORED,
             visibilityBefore: 25,
           }),

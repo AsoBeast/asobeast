@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQueries } from "@tanstack/react-query";
 import type { KeywordMover, RankDistribution } from "@asobeast/shared";
 import { bandSegments } from "@/components/charts/rank-bands";
 import { VisibilityPlot } from "@/components/charts/VisibilityPlot";
@@ -26,7 +26,7 @@ const COLLECTED = ["rankings", "scores"];
 const VISIBILITY_TITLE = `Search visibility, last ${presetDays(REPORT_RANGE)} days`;
 
 function Collecting({ reads }: { reads: ReportReads }) {
-  const read = useQuery(reads.firstRun);
+  const read = useQuery(reads.progress);
   const { data, dataUpdatedAt } = read;
   if (failedRead(read)) {
     return (
@@ -36,8 +36,8 @@ function Collecting({ reads }: { reads: ReportReads }) {
       />
     );
   }
-  if (!data || data.complete) return null;
-  return firstRunRows(data, dataUpdatedAt)
+  if (!data || data.firstRun.complete) return null;
+  return firstRunRows(data.firstRun, dataUpdatedAt)
     .filter(
       ({ stage, state }) => COLLECTED.includes(stage) && state !== "ready",
     )
@@ -97,9 +97,10 @@ export function ReportKeywords({
   country: string;
   reads: ReportReads;
 }) {
-  const { data: keywords } = useSuspenseQuery(reads.keywords);
-  const { data: summary } = useSuspenseQuery(reads.summary);
-  const { data: visibility } = useSuspenseQuery(reads.visibility);
+  const [{ data: keywords }, { data: summary }, { data: visibility }] =
+    useSuspenseQueries({
+      queries: [reads.keywords, reads.summary, reads.visibility],
+    });
   const hidden = fieldKeywords(keywords);
   const popular = popularKeywords(withoutPrivate(keywords, hidden));
 

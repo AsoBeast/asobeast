@@ -1,3 +1,4 @@
+import type { Workspace } from '@prisma/client';
 import type Stripe from 'stripe';
 import {
   FREE_PLAN,
@@ -80,6 +81,24 @@ export function stateFrom(
     prices.intervalOf(subscription),
     everPaid,
   );
+}
+
+export function matches(
+  workspace: Workspace,
+  desired: SubscriptionState,
+): boolean {
+  return (
+    workspace.subscriptionId === desired.subscriptionId &&
+    workspace.plan === desired.plan &&
+    workspace.subscriptionStatus === desired.status &&
+    workspace.cancelAtPeriodEnd === desired.cancelAtPeriodEnd &&
+    sameMoment(workspace.planExpiresAt, desired.planExpiresAt)
+  );
+}
+
+function sameMoment(left: Date | null, right: Date | null): boolean {
+  if (left === null || right === null) return left === right;
+  return left.getTime() === right.getTime();
 }
 
 export interface TrialDates {

@@ -55,8 +55,25 @@ describe('Tenant policies and query plans', () => {
 
     expect(workspaceScan).toBeDefined();
     expect(workspaceScan?.['Index Cond']).toContain(
-      '"workspaceId" = app_current_workspace()',
+      `"workspaceId" = current_setting('app.workspace_id'`,
     );
+  });
+
+  it('checks the workspace of each row without calling a function of its own', async () => {
+    const plan = await workspace.run(fixture.a.id, () =>
+      prisma.withTransaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL enable_indexscan = off`;
+        await tx.$executeRaw`SET LOCAL enable_bitmapscan = off`;
+        return tx.$queryRaw`
+          EXPLAIN (FORMAT JSON) SELECT position FROM "KeywordRanking"
+        `;
+      }),
+    );
+
+    expect(JSON.stringify(plan)).toContain(
+      `\\"workspaceId\\" = current_setting('app.workspace_id'`,
+    );
+    expect(JSON.stringify(plan)).not.toContain('app_current_workspace');
   });
 
   it('runs cross-tenant work as its own role, which bypasses nothing', async () => {

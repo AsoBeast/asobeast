@@ -36,6 +36,7 @@ describe("api error digest", () => {
       statusCode: 429,
       retryAfterSeconds: 4,
       planRefusal: false,
+      notStarted: false,
     });
   });
 
@@ -44,6 +45,7 @@ describe("api error digest", () => {
       statusCode: 404,
       retryAfterSeconds: null,
       planRefusal: false,
+      notStarted: false,
     });
   });
 
@@ -52,6 +54,18 @@ describe("api error digest", () => {
       statusCode: 429,
       retryAfterSeconds: 4,
       planRefusal: true,
+      notStarted: false,
+    });
+  });
+
+  it("marks a read the server refused before it started", () => {
+    const refused = { ...envelope(503, 5), notStarted: true as const };
+
+    expect(readApiErrorDigest(writeApiErrorDigest(refused))).toEqual({
+      statusCode: 503,
+      retryAfterSeconds: 5,
+      planRefusal: false,
+      notStarted: true,
     });
   });
 
@@ -93,6 +107,7 @@ describe("api error digest", () => {
         statusCode: 429,
         retryAfterSeconds: null,
         planRefusal: false,
+        notStarted: false,
       });
     }
   });

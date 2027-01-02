@@ -133,6 +133,7 @@ for (const [device, slowdown] of [
     );
     await expect(chartOf(page)).toBeVisible();
     await expect(tile(page, "Visibility")).toContainText("62");
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     release();
     await expect(chartOf(page, "PL")).toBeVisible();
   });

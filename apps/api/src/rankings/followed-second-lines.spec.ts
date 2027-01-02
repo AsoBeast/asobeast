@@ -2,7 +2,12 @@ import { Store } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { followedSecondLines } from './followed-second-lines';
 
-type Row = { appId: string; subtitle: string | null; summary?: string | null };
+type Row = {
+  appId: string;
+  subtitle: string | null;
+  subtitleUnread?: boolean;
+  summary?: string | null;
+};
 
 const setup = (rows: Row[] = []) => {
   const findMany = jest
@@ -51,7 +56,12 @@ describe('followedSecondLines', () => {
       },
       orderBy: { capturedAt: 'desc' },
       distinct: ['appId'],
-      select: { appId: true, subtitle: true, summary: true },
+      select: {
+        appId: true,
+        subtitle: true,
+        subtitleUnread: true,
+        summary: true,
+      },
     });
     expect([...subtitles]).toEqual([
       ['home-store', 'Habit tracker and planner'],
@@ -116,6 +126,46 @@ describe('followedSecondLines', () => {
     expect([...subtitles]).toEqual([
       ['self-store', 'Habit tracker und Planer'],
     ]);
+  });
+
+  it('leaves out an app whose subtitle was not read', async () => {
+    const { prisma } = setup([
+      { appId: 'unread-app', subtitle: null, subtitleUnread: true },
+      { appId: 'empty-app', subtitle: null, subtitleUnread: false },
+    ]);
+
+    const lines = await followedSecondLines(
+      prisma,
+      Store.APP_STORE,
+      [
+        { id: 'unread-app', storeAppId: 'unread-store', country: 'us' },
+        { id: 'empty-app', storeAppId: 'empty-store', country: 'us' },
+      ],
+      'us',
+      '2026-07-01',
+    );
+
+    expect([...lines]).toEqual([['empty-store', null]]);
+  });
+
+  it('never fills an unread newest listing from an older record of the store app', async () => {
+    const { prisma } = setup([
+      { appId: 'american-record', subtitle: null, subtitleUnread: true },
+      { appId: 'german-record', subtitle: 'Gewohnheiten planen' },
+    ]);
+
+    const lines = await followedSecondLines(
+      prisma,
+      Store.APP_STORE,
+      [
+        { id: 'german-record', storeAppId: 'self-store', country: 'de' },
+        { id: 'american-record', storeAppId: 'self-store', country: 'us' },
+      ],
+      'de',
+      '2026-07-01',
+    );
+
+    expect(lines.has('self-store')).toBe(false);
   });
 
   it('reads the short description of a google play listing', async () => {

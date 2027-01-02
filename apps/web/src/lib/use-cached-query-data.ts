@@ -14,9 +14,9 @@ export function subscribeToQueryCache(queryClient: QueryClient) {
     queryClient.getQueryCache().subscribe(notifyManager.batchCalls(onChange));
 }
 
-export function useCachedQueryData<TKey extends QueryKey>(
-  queryKey: TKey,
-): InferDataFromTag<unknown, TKey> | undefined {
+export function useQueryCacheValue<T>(
+  read: (queryClient: QueryClient) => T,
+): T | undefined {
   const queryClient = useQueryClient();
   const subscribe = useMemo(
     () => subscribeToQueryCache(queryClient),
@@ -24,7 +24,12 @@ export function useCachedQueryData<TKey extends QueryKey>(
   );
   return useSyncExternalStore(
     subscribe,
-    () => queryClient.getQueryData(queryKey),
+    () => read(queryClient),
     () => undefined,
   );
 }
+
+export const useCachedQueryData = <TKey extends QueryKey>(
+  queryKey: TKey,
+): InferDataFromTag<unknown, TKey> | undefined =>
+  useQueryCacheValue((queryClient) => queryClient.getQueryData(queryKey));

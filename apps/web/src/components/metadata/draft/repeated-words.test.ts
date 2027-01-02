@@ -101,6 +101,14 @@ describe("removeRepeats", () => {
     ).toEqual({ value: "app, habit tracker", words: 1, chars: 6 });
   });
 
+  it("keeps the terms between other commas apart", () => {
+    expect(removeRepeats("写真，加工、動画", new Set(["加工"]))).toEqual({
+      value: "写真,動画",
+      words: 1,
+      chars: 3,
+    });
+  });
+
   it("reads a word the way search does", () => {
     expect(removeRepeats("Timer!,clock", new Set(["timer"]))).toEqual({
       value: "clock",

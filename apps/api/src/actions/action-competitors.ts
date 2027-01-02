@@ -3,7 +3,9 @@ import {
   isChangeField,
   TrackedKeywordItem,
 } from '@asobeast/shared';
+import { toDateKey } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
+import { checkHistories } from '../rankings/check-histories';
 import type { ActionRankingDay } from './action-context';
 import { REGRESSION_INDEXED_FIELDS } from './rules/rank-investigate-drop';
 import { HOME_EVENTS, HOME_LISTING } from '../apps/listing';
@@ -34,21 +36,19 @@ interface CompetitorChangeRow {
   app: { name: string | null };
 }
 
-interface CompetitorRankingRow {
-  appId: string;
-  keywordId: string;
-  date: Date;
-  position: number | null;
-}
-
 interface CompetitorSnapshotRow {
   appId: string;
   storeUpdatedAt: Date | null;
 }
 
+export type CompetitorRankingDays = Map<
+  string,
+  ReadonlyMap<string, ActionRankingDay[]>
+>;
+
 export interface CompetitorRows {
   changes: CompetitorChangeRow[];
-  rankings: CompetitorRankingRow[];
+  rankingDays: CompetitorRankingDays;
   snapshots: CompetitorSnapshotRow[];
 }
 
@@ -87,20 +87,38 @@ interface PairRead {
   keywordIds: string[];
 }
 
-function competitorRankings(
+async function competitorRankingDays(
   prisma: PrismaService,
-  { competitorIds, keywordIds }: PairRead,
+  pairs: readonly PairRead[],
   now: Date,
-): Promise<CompetitorRankingRow[]> {
-  return prisma.keywordRanking.findMany({
-    where: {
-      appId: { in: competitorIds },
-      keywordId: { in: keywordIds },
-      date: { gte: daysBefore(now, COMPETITOR_RANKING_WINDOW_DAYS) },
-    },
-    select: { appId: true, keywordId: true, date: true, position: true },
-    orderBy: { date: 'asc' },
-  });
+): Promise<CompetitorRankingDays> {
+  const from = daysBefore(now, COMPETITOR_RANKING_WINDOW_DAYS);
+  const dayKeys = new Map<number, string>();
+  const dayKeyOf = (date: Date): string => {
+    const known = dayKeys.get(date.getTime()) ?? toDateKey(date);
+    dayKeys.set(date.getTime(), known);
+    return known;
+  };
+  const rankingDays: CompetitorRankingDays = new Map();
+  for (const { competitorIds, keywordIds } of pairs) {
+    for (const competitorId of competitorIds) {
+      const histories = await checkHistories(prisma, competitorId, keywordIds, {
+        from,
+      });
+      rankingDays.set(
+        competitorId,
+        new Map(
+          [...histories].map(([keywordId, checks]) => [
+            keywordId,
+            checks
+              .map(({ date, position }) => ({ date: dayKeyOf(date), position }))
+              .reverse(),
+          ]),
+        ),
+      );
+    }
+  }
+  return rankingDays;
 }
 
 function overtakePairs(
@@ -135,7 +153,7 @@ export async function loadCompetitorRows(
     app.competitors.map(({ id }) => id),
   );
   if (competitorIds.length === 0) {
-    return { changes: [], rankings: [], snapshots: [] };
+    return { changes: [], rankingDays: new Map(), snapshots: [] };
   }
   const [changes, snapshots] = await Promise.all([
     prisma.changeEvent.findMany({
@@ -165,11 +183,12 @@ export async function loadCompetitorRows(
       select: { appId: true, storeUpdatedAt: true },
     }),
   ]);
-  const rankingsByPair: CompetitorRankingRow[][] = [];
-  for (const pair of overtakePairs(live, ownChecksByApp, changes)) {
-    rankingsByPair.push(await competitorRankings(prisma, pair, now));
-  }
-  return { changes, rankings: rankingsByPair.flat(), snapshots };
+  const rankingDays = await competitorRankingDays(
+    prisma,
+    overtakePairs(live, ownChecksByApp, changes),
+    now,
+  );
+  return { changes, rankingDays, snapshots };
 }
 
 function competitorChangesFor(
@@ -195,22 +214,18 @@ function competitorChangesFor(
 function competitorRankingDaysFor(
   competitors: ActionCompetitor[],
   keywordIds: ReadonlySet<string>,
-  rows: CompetitorRows,
+  { rankingDays }: CompetitorRows,
 ): Map<string, ActionRankingDay[]> {
-  const ids = new Set(competitors.map((competitor) => competitor.id));
-  const days = new Map<string, ActionRankingDay[]>();
-  for (const row of rows.rankings) {
-    if (!ids.has(row.appId) || !keywordIds.has(row.keywordId)) continue;
-    const key = competitorRankingKey(row.appId, row.keywordId);
-    const day = {
-      date: row.date.toISOString().slice(0, 10),
-      position: row.position,
-    };
-    const bucket = days.get(key);
-    if (bucket) bucket.push(day);
-    else days.set(key, [day]);
-  }
-  return days;
+  return new Map(
+    competitors.flatMap(({ id }) =>
+      [...(rankingDays.get(id) ?? [])]
+        .filter(([keywordId]) => keywordIds.has(keywordId))
+        .map(([keywordId, days]): [string, ActionRankingDay[]] => [
+          competitorRankingKey(id, keywordId),
+          days,
+        ]),
+    ),
+  );
 }
 
 export function competitorContext(
