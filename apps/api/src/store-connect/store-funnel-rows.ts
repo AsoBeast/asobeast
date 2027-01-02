@@ -29,6 +29,7 @@ interface UpsertTarget<R extends CounterRow> {
   table: 'StoreFunnelDay' | 'StoreFunnelPageDay';
   keyColumns: readonly string[];
   keyValues: (row: R) => Prisma.Sql[];
+  guardColumns?: readonly string[];
 }
 
 const COUNTER_COLUMNS = [
@@ -44,6 +45,14 @@ const dateValue = (key: string): Date => new Date(`${key}T00:00:00.000Z`);
 
 const quoted = (columns: readonly string[]): Prisma.Sql =>
   Prisma.raw(columns.map((column) => `"${column}"`).join(', '));
+
+const guardOf = (columns: readonly string[]): Prisma.Sql =>
+  Prisma.raw(
+    columns
+      .map((column) => `stored."${column}" = incoming."${column}"`)
+      .concat('stored."processingDate" > incoming."processingDate"')
+      .join('\n          AND '),
+  );
 
 function upserts<R extends CounterRow>(
   target: UpsertTarget<R>,
@@ -83,15 +92,26 @@ function upserts<R extends CounterRow>(
             Prisma.sql`${row.territory}`,
             Prisma.sql`${countryOf(row)}`,
             ...target.keyValues(row),
-            ...COUNTER_COLUMNS.map((column) => Prisma.sql`${row[column]}`),
+            ...COUNTER_COLUMNS.map((column) => Prisma.sql`${row[column]}::int`),
             Prisma.sql`${dateValue(row.processingDate)}::date`,
           ])})`,
       );
-    batches.push(Prisma.sql`
-      INSERT INTO ${table} (${quoted(columns)})
-      VALUES ${Prisma.join(values)}
-      ON CONFLICT (${conflict}) DO UPDATE SET ${updates}
-      WHERE ${table}."processingDate" <= EXCLUDED."processingDate"`);
+    batches.push(
+      target.guardColumns
+        ? Prisma.sql`
+          INSERT INTO ${table} (${quoted(columns)})
+          SELECT ${quoted(columns)} FROM (VALUES ${Prisma.join(values)}) AS incoming (${quoted(columns)})
+          WHERE NOT EXISTS (
+            SELECT 1 FROM ${table} AS stored
+            WHERE ${guardOf(target.guardColumns)})
+          ON CONFLICT (${conflict}) DO UPDATE SET ${updates}
+          WHERE ${table}."processingDate" <= EXCLUDED."processingDate"`
+        : Prisma.sql`
+          INSERT INTO ${table} (${quoted(columns)})
+          VALUES ${Prisma.join(values)}
+          ON CONFLICT (${conflict}) DO UPDATE SET ${updates}
+          WHERE ${table}."processingDate" <= EXCLUDED."processingDate"`,
+    );
   }
   return batches;
 }
@@ -112,6 +132,7 @@ const FUNNEL_PAGE_DAY: UpsertTarget<PageFunnelRow> = {
     Prisma.sql`${row.pageTitle}`,
     Prisma.sql`${row.sourceType}`,
   ],
+  guardColumns: ['date', 'territory', 'pageTitle'],
 };
 
 export const funnelUpserts = (
@@ -128,7 +149,11 @@ export const pageUpserts = (
 
 type PageKey = Pick<PageFunnelRow, 'date' | 'territory' | 'pageTitle'>;
 
-export function pageDeletes(appId: string, rows: PageKey[]): Prisma.Sql[] {
+export function pageDeletes(
+  appId: string,
+  processingDate: string,
+  rows: PageKey[],
+): Prisma.Sql[] {
   const unique = new Map<string, PageKey>();
   for (const row of rows) {
     const id = JSON.stringify([row.date, row.territory, row.pageTitle]);
@@ -147,7 +172,7 @@ export function pageDeletes(appId: string, rows: PageKey[]): Prisma.Sql[] {
     batches.push(Prisma.sql`
       DELETE FROM ${table}
       WHERE "appId" = ${appId}
-        AND "sourceType" = 'all'
+        AND "processingDate" <= ${dateValue(processingDate)}::date
         AND ("date", "territory", "pageTitle") IN (${Prisma.join(tuples)})`);
   }
   return batches;

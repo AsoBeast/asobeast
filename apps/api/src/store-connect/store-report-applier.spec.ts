@@ -108,6 +108,8 @@ describe('StoreReportApplier', () => {
     expect(create.segments).toBe(2);
     expect(create.workspaceId).toBe('ws_1');
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(rawStatements(tx)[0].sql).toContain('INSERT INTO "StoreFunnelDay"');
+    expect(rawStatements(tx)[0].sql).not.toContain('NOT EXISTS');
     expect(
       rawStatements(tx).filter((statement) =>
         statement.sql.toUpperCase().includes('DELETE'),
@@ -225,21 +227,29 @@ describe('StoreReportApplier', () => {
     expect(inserts).toHaveLength(1);
     expect(calls[0]).toBe(deletes[0]);
     expect(calls[1]).toBe(inserts[0]);
-    expect(deletes[0].sql).toContain('"sourceType"');
-    expect(deletes[0].sql).toContain("'all'");
-    expect(deletes[0].sql).not.toContain('"processingDate"');
+    expect(deletes[0].sql).toContain('"processingDate" <= ?::date');
+    expect(deletes[0].sql).not.toContain('"sourceType"');
+    expect(deletes[0].sql).not.toContain("'all'");
     expect(deletes[0].sql).not.toContain('"workspaceId"');
     expect(deletes[0].sql).not.toContain('Summer sale');
     expect(deletes[0].sql).not.toContain('United States');
     expect(deletes[0].sql).not.toContain('app_1');
     expect(deletes[0].values).toEqual([
       'app_1',
+      new Date('2026-09-12T00:00:00.000Z'),
       new Date('2026-09-10T00:00:00.000Z'),
       'United States',
       'Summer sale',
     ]);
     expect(inserts[0].sql).toContain('"StoreFunnelPageDay"');
     expect(inserts[0].sql).toContain('"sourceType"');
+    expect(inserts[0].sql).toContain('NOT EXISTS');
+    expect(inserts[0].sql).toContain(
+      'stored."pageTitle" = incoming."pageTitle"',
+    );
+    expect(inserts[0].sql).toContain(
+      'stored."processingDate" > incoming."processingDate"',
+    );
     expect(inserts[0].sql).toContain(
       'ON CONFLICT ("appId", "date", "territory", "pageTitle", "sourceType")',
     );
@@ -420,9 +430,18 @@ describe('StoreReportApplier', () => {
     expect(inserts).toHaveLength(1);
     expect(calls[0]).toBe(deletes[0]);
     expect(calls[1]).toBe(inserts[0]);
-    expect(deletes[0].sql).not.toContain('"processingDate"');
-    expect(deletes[0].values).toContainEqual(
+    expect(deletes[0].sql).toContain('"processingDate" <= ?::date');
+    expect(deletes[0].sql).not.toContain('"sourceType"');
+    expect(deletes[0].values).toEqual([
+      'app_1',
+      new Date('2026-09-12T00:00:00.000Z'),
       new Date('2026-09-10T00:00:00.000Z'),
+      'United States',
+      'Default product page',
+    ]);
+    expect(inserts[0].sql).toContain('NOT EXISTS');
+    expect(inserts[0].sql).toContain(
+      'stored."pageTitle" = incoming."pageTitle"',
     );
     expect(tx.storeReportInstance.upsert).not.toHaveBeenCalled();
     expect(tx.storeReportInstance.update).not.toHaveBeenCalled();

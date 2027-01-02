@@ -1298,7 +1298,7 @@ describe('Store report sync (e2e)', () => {
     await expect(funnelRows()).resolves.toHaveLength(7);
   });
 
-  it('replaces every unsplit page row of the keys it writes and keeps other dates', async () => {
+  it('replaces the unsplit page rows of the keys it writes that are not newer, and keeps other dates', async () => {
     scriptApple();
     scriptDetailed('2026-09-12');
     await harness.prisma.storeFunnelPageDay.createMany({
@@ -1368,15 +1368,168 @@ describe('Store report sync (e2e)', () => {
       ['2026-09-09', 'Default product page', 'all', 300, 39, '2026-09-10'],
       ['2026-09-10', 'Default product page', 'referrer', 12, 0, '2026-09-12'],
       ['2026-09-10', 'Default product page', 'search', 300, 40, '2026-09-12'],
-      ['2026-09-10', 'Summer sale', 'search', 100, 7, '2026-09-12'],
+      ['2026-09-10', 'Summer sale', 'all', 111, 8, '2026-09-13'],
     ]);
-    expect(
-      pages.filter(
-        (page) =>
-          page.date.toISOString().slice(0, 10) === '2026-09-10' &&
-          page.sourceType === 'all',
+    const kept = pages.find(
+      (page) =>
+        page.date.toISOString().slice(0, 10) === '2026-09-10' &&
+        page.sourceType === 'all',
+    );
+    expect(kept).toMatchObject({ pageTitle: 'Summer sale', pageViews: 111 });
+  });
+
+  it('drops a source a newer detailed report no longer lists', async () => {
+    scriptApple();
+    scriptDetailed('2026-09-12');
+    const newer = gzipSync(
+      Buffer.from(
+        'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tPage Title\tCounts\tUnique Counts\n' +
+          '2026-09-10\t1476097583\tPage view\tProduct page\tApp Store search\t\tUS\tDefault product page\t300\t250\n',
       ),
-    ).toEqual([]);
+    );
+    harness.asc
+      .on(
+        'GET',
+        /\/analyticsReports\/ongoing-detailed\/instances/,
+        answer(instances(['d1', '2026-09-12'], ['d2', '2026-09-13'])),
+      )
+      .on(
+        'GET',
+        /\/analyticsReportInstances\/d2\/segments/,
+        answer(segmentOf('d2', newer)),
+      )
+      .on('GET', /d2\.csv\.gz$/, bytes(newer));
+
+    const summary = await run();
+
+    expect(summary).toMatchObject({ instances: 3 });
+    const pages = await harness.prisma.storeFunnelPageDay.findMany({
+      where: { appId, pageTitle: 'Default product page' },
+    });
+    expect(
+      pages.map((page) => [
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.gets,
+        page.processingDate.toISOString().slice(0, 10),
+      ]),
+    ).toEqual([['Default product page', 'search', 300, 0, '2026-09-13']]);
+  });
+
+  it('never adds a source from an older detailed report again', async () => {
+    scriptApple();
+    scriptDetailed('2026-09-13');
+    const newer = gzipSync(
+      Buffer.from(
+        'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tPage Title\tCounts\tUnique Counts\n' +
+          '2026-09-10\t1476097583\tPage view\tProduct page\tApp Store search\t\tUS\tDefault product page\t300\t250\n',
+      ),
+    );
+    harness.asc
+      .on(
+        'GET',
+        /\/analyticsReportInstances\/d1\/segments/,
+        answer(segmentOf('d1', newer)),
+      )
+      .on('GET', /d1\.csv\.gz$/, bytes(newer));
+    await run();
+    const older = gzipSync(
+      readFileSync(
+        join(
+          __dirname,
+          '..',
+          'src',
+          'store-connect',
+          'fixtures',
+          'asc',
+          'discovery-detailed.tsv',
+        ),
+      ),
+    );
+    harness.asc
+      .on(
+        'GET',
+        /\/analyticsReportInstances\/older\/segments/,
+        answer(segmentOf('older', older)),
+      )
+      .on('GET', /older\.csv\.gz$/, bytes(older));
+    const request = await harness.prisma.storeReportRequest.findFirstOrThrow({
+      where: { accessType: 'ONGOING' },
+    });
+
+    await asWorkspace(harness.app, async () => {
+      const connection = await harness.app
+        .get(StoreConnectionService)
+        .openAppStore();
+      await harness.app.get(StoreReportApplier).apply(connection!.api, {
+        requestId: request.id,
+        appId,
+        variant: 'detailed',
+        instance: {
+          id: 'older',
+          granularity: 'DAILY',
+          processingDate: '2026-09-12',
+        },
+      });
+    });
+
+    const pages = await harness.prisma.storeFunnelPageDay.findMany({
+      where: { appId, pageTitle: 'Default product page' },
+    });
+    expect(
+      pages.map((page) => [
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.gets,
+        page.processingDate.toISOString().slice(0, 10),
+      ]),
+    ).toEqual([['Default product page', 'search', 300, 0, '2026-09-13']]);
+  });
+
+  it('never replaces a newer unsplit page row with an older detailed report', async () => {
+    scriptApple();
+    scriptDetailed('2026-09-12');
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'all',
+          pageViews: 111,
+          uniquePageViews: 95,
+          gets: 8,
+          uniqueGets: 8,
+          processingDate: new Date('2026-09-13T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    const summary = await run();
+
+    expect(summary).toMatchObject({ instances: 2 });
+    const pages = await harness.prisma.storeFunnelPageDay.findMany({
+      where: { appId },
+      orderBy: [{ pageTitle: 'asc' }, { sourceType: 'asc' }],
+    });
+    expect(
+      pages.map((page) => [
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.gets,
+        page.processingDate.toISOString().slice(0, 10),
+      ]),
+    ).toEqual([
+      ['Default product page', 'referrer', 12, 0, '2026-09-12'],
+      ['Default product page', 'search', 300, 40, '2026-09-12'],
+      ['Summer sale', 'all', 111, 8, '2026-09-13'],
+    ]);
   });
 
   it('repivots stored detailed instances to replace unsplit page rows without downloading from apple', async () => {
@@ -1524,9 +1677,8 @@ describe('Store report sync (e2e)', () => {
         where: { appId },
         orderBy: [{ date: 'asc' }, { pageTitle: 'asc' }, { sourceType: 'asc' }],
       });
-    const afterFirst = await readPages();
-    expect(
-      afterFirst.map((page) => [
+    const pageValues = (rows: Awaited<ReturnType<typeof readPages>>) =>
+      rows.map((page) => [
         page.date.toISOString().slice(0, 10),
         page.territory,
         page.pageTitle,
@@ -1534,8 +1686,9 @@ describe('Store report sync (e2e)', () => {
         page.pageViews,
         page.gets,
         page.processingDate.toISOString().slice(0, 10),
-      ]),
-    ).toEqual([
+      ]);
+    const afterFirst = await readPages();
+    expect(pageValues(afterFirst)).toEqual([
       [
         '2026-09-09',
         'US',
@@ -1585,7 +1738,7 @@ describe('Store report sync (e2e)', () => {
     const secondSummary = await run();
 
     expect(secondSummary).toMatchObject({ instances: 0 });
-    await expect(readPages()).resolves.toEqual(afterFirst);
+    expect(pageValues(await readPages())).toEqual(pageValues(afterFirst));
     const instanceAfterSecond =
       await harness.prisma.storeReportInstance.findUniqueOrThrow({
         where: { id: stored.id },
