@@ -79,6 +79,13 @@ function build(overrides: Partial<Setup> = {}) {
   return { service, prisma };
 }
 
+type GroupByArgs = { by: string[]; where: { date: unknown } };
+
+const seriesReads = (prisma: ReturnType<typeof build>['prisma']) =>
+  prisma.storeFunnelDay.groupBy.mock.calls
+    .map(([args]: [GroupByArgs]) => args)
+    .filter((args) => args.by.includes('sourceType'));
+
 describe('StoreFunnelService', () => {
   it('answers connected false with empty series for a competitor', async () => {
     const { service, prisma } = build({
@@ -164,6 +171,149 @@ describe('StoreFunnelService', () => {
       'measured',
       'measured',
     ]);
+  });
+
+  it('reads an old period apart from the days the windows need', async () => {
+    const { service, prisma } = build();
+
+    const report = await service.report(
+      'app_1',
+      { from: '2026-03-01', to: '2026-03-31' },
+      NOW,
+    );
+
+    expect(seriesReads(prisma).map((args) => args.where.date)).toEqual([
+      {
+        gte: new Date('2026-03-01T00:00:00.000Z'),
+        lte: new Date('2026-03-31T00:00:00.000Z'),
+      },
+      { gte: new Date('2026-08-19T00:00:00.000Z') },
+    ]);
+    expect(report.days).toBe(31);
+    expect(report.points).toHaveLength(31);
+    expect(report.points[0].date).toBe('2026-03-01');
+    expect(report.points.at(-1)).toMatchObject({
+      date: '2026-03-31',
+      complete: true,
+    });
+  });
+
+  it('keeps the windows and pages the same whatever the period', async () => {
+    const { service, prisma } = build();
+    const stored = (await prisma.storeFunnelDay.groupBy()) as unknown[];
+    prisma.storeFunnelDay.groupBy.mockImplementation(
+      ({ where }: { where: { date: { lte?: Date } } }) =>
+        Promise.resolve(where.date.lte ? [] : stored),
+    );
+
+    const newest = await service.report('app_1', {}, NOW);
+    const past = await service.report(
+      'app_1',
+      { from: '2026-03-01', to: '2026-03-31' },
+      NOW,
+    );
+
+    expect(newest.points).toHaveLength(90);
+    expect(past.windows).toEqual(newest.windows);
+    expect(past.pages).toEqual(newest.pages);
+    expect(past.completeThrough).toBe(newest.completeThrough);
+  });
+
+  it('reads every day of the windows while the console lags behind', async () => {
+    const { service, prisma } = build();
+    prisma.storeFunnelDay.aggregate.mockResolvedValue({
+      _min: { date: new Date('2026-01-01T00:00:00.000Z') },
+      _max: { date: new Date('2026-10-06T00:00:00.000Z') },
+    });
+
+    const report = await service.report('app_1', { days: 7 }, NOW);
+
+    expect(prisma.storeFunnelDay.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          appId: 'app_1',
+          date: { gte: new Date('2026-08-12T00:00:00.000Z') },
+        },
+      }),
+    );
+    expect(report.windows.at(-1)).toMatchObject({
+      days: 28,
+      from: '2026-09-09',
+      to: '2026-10-06',
+    });
+  });
+
+  it.each([
+    ['2026-08-18', 2],
+    ['2026-08-19', 1],
+    ['2026-09-01', 1],
+  ])(
+    'reads a period up to %s in %i queries around the first day of the windows',
+    async (to, queries) => {
+      const { service, prisma } = build();
+
+      await service.report('app_1', { from: '2026-08-10', to }, NOW);
+
+      expect(seriesReads(prisma)).toHaveLength(queries);
+    },
+  );
+
+  it.each([
+    ['GOOGLE_PLAY', undefined, { territory: 'all' }],
+    ['GOOGLE_PLAY', 'de', { territory: { not: 'all' } }],
+    ['APP_STORE', 'de', {}],
+  ])(
+    'marks the days the %s report of market %s holds no row for',
+    async (store, country, scope) => {
+      const { service, prisma } = build({
+        app: { id: 'app_1', store, isCompetitor: false },
+      });
+
+      const report = await service.report(
+        'app_1',
+        { from: '2026-10-09', to: '2026-10-11', country },
+        NOW,
+      );
+
+      expect(prisma.storeFunnelDay.groupBy).toHaveBeenCalledWith({
+        by: ['date'],
+        where: {
+          appId: 'app_1',
+          date: {
+            gte: new Date('2026-10-09T00:00:00.000Z'),
+            lte: new Date('2026-10-11T00:00:00.000Z'),
+          },
+          ...scope,
+        },
+      });
+      expect(
+        report.points.map(({ date, complete, reported }) => [
+          date,
+          complete,
+          reported,
+        ]),
+      ).toEqual([
+        ['2026-10-09', true, false],
+        ['2026-10-10', true, true],
+        ['2026-10-11', true, false],
+      ]);
+    },
+  );
+
+  it('names the first reported day, and leaves it out before the first report', async () => {
+    const { service, prisma } = build();
+
+    expect((await service.report('app_1', {}, NOW)).reportedFrom).toBe(
+      '2026-08-01',
+    );
+
+    prisma.storeFunnelDay.aggregate.mockResolvedValue({
+      _min: { date: null },
+      _max: { date: null },
+    });
+    expect(await service.report('app_1', {}, NOW)).not.toHaveProperty(
+      'reportedFrom',
+    );
   });
 
   it('names the newest imported month when its play report named no search terms', async () => {

@@ -54,6 +54,7 @@ export interface StoreFunnelChange {
 export interface StoreFunnelPoint {
   date: string;
   complete: boolean;
+  reported?: boolean;
   total: StoreFunnelCounts;
   search: StoreFunnelCounts;
   browse?: StoreFunnelCounts;
@@ -84,6 +85,7 @@ export interface StoreFunnelReport {
   source: StoreFunnelSourceKind | null;
   days: number;
   completeThrough: string | null;
+  reportedFrom?: string;
   points: StoreFunnelPoint[];
   windows: StoreFunnelWindow[];
   pages?: StoreFunnelPage[];

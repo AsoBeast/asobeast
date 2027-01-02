@@ -29,6 +29,7 @@ const NUMERIC: Array<[string, string, keyof typeof QUERY_BOUNDS]> = [
   ["change_impact", "days", "changeTimelineDays"],
   ["alert_events", "limit", "alertEventsLimit"],
   ["funnel_spikes", "days", "storeFunnelDays"],
+  ["store_funnel", "days", "storeFunnelDays"],
   ["actions_activity", "days", "actionActivityDays"],
 ];
 
@@ -67,6 +68,7 @@ describe("mcp input bounds match the api", () => {
     ["rank_distribution_history", "country"],
     ["compare_rankings", "country"],
     ["funnel_spikes", "country"],
+    ["store_funnel", "country"],
     ["top_chart", "country"],
     ["peer_comparison", "country"],
   ];
@@ -91,6 +93,8 @@ describe("mcp input bounds match the api", () => {
     ["audit_history", "to"],
     ["category_ranks", "from"],
     ["category_ranks", "to"],
+    ["store_funnel", "from"],
+    ["store_funnel", "to"],
     ["top_chart", "date"],
     ["compare_rankings", "from"],
     ["compare_rankings", "to"],

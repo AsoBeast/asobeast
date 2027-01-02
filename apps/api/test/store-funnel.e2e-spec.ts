@@ -200,6 +200,82 @@ describe('Store funnel (e2e)', () => {
     await owner.get(`/apps/${appId}/funnel?days=366`).expect(400);
   });
 
+  it('reads a past period and keeps the windows on the newest days', async () => {
+    await reportOn((await connect()).id, appId);
+    const from = dateKey(utcDay(45));
+    const to = dateKey(utcDay(30));
+
+    const newest = await funnel(`/apps/${appId}/funnel`);
+    const past = await funnel(`/apps/${appId}/funnel?from=${from}&to=${to}`);
+
+    expect(past.days).toBe(16);
+    expect(past.points).toHaveLength(16);
+    expect(past.points[0]).toMatchObject({
+      date: from,
+      complete: true,
+      total: { gets: 0 },
+    });
+    expect(past.points.at(-1)).toMatchObject({
+      date: to,
+      complete: true,
+      total: { gets: 12 },
+    });
+    expect(past.reportedFrom).toBe(dateKey(utcDay(39)));
+    expect(past.windows).toEqual(newest.windows);
+    expect(past.completeThrough).toBe(newest.completeThrough);
+  });
+
+  it('reads the rows of a period older than the windows', async () => {
+    await reportOn((await connect()).id, appId);
+    await harness.prisma.storeFunnelDay.updateMany({
+      where: { appId, date: utcDay(39) },
+      data: { date: utcDay(200) },
+    });
+    const day = dateKey(utcDay(200));
+
+    const past = await funnel(`/apps/${appId}/funnel?from=${day}&to=${day}`);
+
+    expect(past.points).toHaveLength(1);
+    expect(past.points[0]).toMatchObject({ date: day, total: { gets: 12 } });
+    expect(past.reportedFrom).toBe(day);
+  });
+
+  it('reads the days ending on to', async () => {
+    await reportOn((await connect()).id, appId);
+    const to = dateKey(utcDay(10));
+
+    const week = await funnel(`/apps/${appId}/funnel?days=7&to=${to}`);
+    const quarter = await funnel(`/apps/${appId}/funnel?to=${to}`);
+
+    expect(week.points.map((point) => point.date)).toEqual(
+      [16, 15, 14, 13, 12, 11, 10].map((ago) => dateKey(utcDay(ago))),
+    );
+    expect(quarter.points).toHaveLength(90);
+    expect(quarter.points.at(-1)?.date).toBe(to);
+  });
+
+  it('refuses a period it cannot read', async () => {
+    await reportOn((await connect()).id, appId);
+    const day = (ago: number) => dateKey(utcDay(ago));
+
+    for (const query of [
+      `from=${day(5)}&to=${day(6)}`,
+      `from=${day(-2)}`,
+      `to=${day(-2)}`,
+      `from=${day(10)}&days=7`,
+      `from=${day(365)}&to=${day(0)}`,
+      'from=2026-02-30',
+      'to=yesterday',
+    ]) {
+      await owner.get(`/apps/${appId}/funnel?${query}`).expect(400);
+    }
+    await owner
+      .get(`/apps/${appId}/funnel?from=${day(364)}&to=${day(0)}`)
+      .expect(200);
+    await owner.get(`/apps/${appId}/funnel/spikes?from=${day(10)}`).expect(400);
+    await owner.get(`/apps/${appId}/funnel/spikes?to=${day(1)}`).expect(400);
+  });
+
   it('answers connected false for a competitor and 404 for an unknown or foreign app', async () => {
     const connection = await connect();
     await reportOn(connection.id, appId);
@@ -393,6 +469,19 @@ describe('Store funnel (e2e)', () => {
       pageViews: 200,
       gets: 10,
     });
+    expect(point(de)?.reported).toBe(true);
+
+    await harness.prisma.storeFunnelDay.deleteMany({
+      where: { appId: play.id, territory: { not: 'all' } },
+    });
+    const late = await funnel(`/apps/${play.id}/funnel?days=30&country=de`);
+    expect(point(late)).toMatchObject({
+      complete: true,
+      reported: false,
+      total: { pageViews: 0 },
+    });
+    const whole = await funnel(`/apps/${play.id}/funnel?days=30`);
+    expect(point(whole)).toMatchObject({ complete: true, reported: true });
   });
 
   it('answers the month whose play report named no search terms and leaves it out once terms are named', async () => {

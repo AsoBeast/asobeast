@@ -336,6 +336,48 @@ export const INSIGHT_TOOLS: ReadTool[] = [
   }),
 
   defineReadTool({
+    name: "store_funnel",
+    title: "Store funnel",
+    description:
+      "Daily store funnel of one app from the connected store console: impressions, product page views, installs (gets) and conversion, in total and from search and browse, one point per day of the period. gets are Get taps on the App Store and acquisitions on Google Play, where pageViews are store listing visitors and impressions are null. Days before reportedFrom or after completeThrough are not fully reported yet, so their zeros are not real: never read them as a drop. reported false marks a day the console sent no report for, even when complete is true: its zeros are a gap, and windows count them as 0. An older API leaves reported out. reportedFrom is absent while nothing has been reported. On Google Play with a country, search is not reported, so read total, and Google reports smaller countries together as Other, so a country can read 0 while it had visitors. Google Play days keep filling in for about a week, and Google changed how it counts on 10 July 2026, so do not compare across that date. windows (7, 14 and 28 days against the days before) and pages always describe the newest complete days, never the chosen period. connected false means the console does not report this app or the connection is broken, not that the app had no traffic. Pass from and to for a past period, or days for the days ending on to. For a before and after question ask only for the weeks you compare.",
+    inputSchema: z.object({
+      appId,
+      country: z
+        .string()
+        .regex(COUNTRY_PATTERN)
+        .optional()
+        .describe(
+          "Two-letter storefront code. Reads that market alone; omitted means every market the console reports.",
+        ),
+      days: z
+        .number()
+        .int()
+        .min(QUERY_BOUNDS.storeFunnelDays.min)
+        .max(QUERY_BOUNDS.storeFunnelDays.max)
+        .optional()
+        .describe(
+          `Days the series covers, ending on to (${QUERY_BOUNDS.storeFunnelDays.min}-${QUERY_BOUNDS.storeFunnelDays.max}). Defaults to ${QUERY_BOUNDS.storeFunnelDays.default}. Cannot be combined with from.`,
+        ),
+      from: utcDate
+        .optional()
+        .describe(
+          `First day of the series as a UTC date string (YYYY-MM-DD). The period covers at most ${QUERY_BOUNDS.storeFunnelDays.max} days.`,
+        ),
+      to: utcDate
+        .optional()
+        .describe(
+          "Last day of the series as a UTC date string (YYYY-MM-DD). Defaults to today and cannot be later.",
+        ),
+    }),
+    request: ({ appId, country, days, from, to }) => ({
+      path: `/apps/${seg(appId)}/funnel`,
+      params: { country, days, from, to },
+    }),
+    unavailableOn404:
+      "The store funnel is not available on this instance; it needs a newer asobeast API.",
+  }),
+
+  defineReadTool({
     name: "funnel_spikes",
     title: "Store funnel spikes",
     description:

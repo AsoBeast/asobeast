@@ -21,6 +21,12 @@ The card shows the last 28 complete days, with the change against the 28 days be
 
 An app the connection does not cover and a competitor show no numbers. A member sees the card and the connection, and only the owner connects, verifies or disconnects.
 
+## Read a past period
+
+The card always shows the newest days. To look at an earlier period, ask an agent connected over [MCP](/mcp/tools), which reads the daily numbers with the `store_funnel` tool, or call `GET /apps/{id}/funnel` with `from` and `to`. Both are inclusive UTC dates, and one answer covers up to 365 days. Without `from`, `days` sets how many days end on `to`.
+
+`reportedFrom` in the answer is the first day your console reported for the app, and `completeThrough` is the last complete day. A zero outside those two days means that the store has not reported the day, not that nobody saw the app. Between them, a day with `reported: false` is one your console sent no report for, for example because a Google Play file came late, so its zeros are a gap and not a drop. The windows still count such a day as zero. On Google Play one market has no split by source, so its search figures stay at zero and only the total counts. Google also reports smaller countries together as Other, so a market can read zero while it had visitors. The 7, 14 and 28 day windows in the answer always describe the newest days, whatever period you ask for.
+
 ## Spike days
 
 A featuring usually shows up in your console before anyone tells you about it. AsoBeast compares each day with the 28 days before it and calls it a spike when browse traffic or Get taps (acquisitions on Google Play) jump far above their usual level: at least twice the usual number, and at least 50 browse impressions (store listing visitors on Google Play) or 20 Get taps. With one market chosen, the first activity there after 90 quiet days counts too. That day reads only as a new country, and a jump there waits until the country has 28 days of its own to compare with. Spiking days close together read as one spike.
