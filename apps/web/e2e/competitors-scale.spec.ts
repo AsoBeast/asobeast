@@ -345,6 +345,8 @@ test("keeps the keyword column width steady while scrolling", async ({
     .evaluateAll((rows) => {
       const overflowing: string[] = [];
       let truncated = 0;
+      let gapRows = 0;
+      let gapKeywordRoom = Number.POSITIVE_INFINITY;
       for (const row of rows) {
         const button = row.querySelector<HTMLElement>(
           "[data-breakdown-keyword]",
@@ -361,9 +363,15 @@ test("keeps the keyword column width steady while scrolling", async ({
         if (button.scrollWidth > button.clientWidth) {
           truncated += 1;
         }
+        if (button.nextElementSibling?.textContent?.trim() === "Gap") {
+          gapRows += 1;
+          gapKeywordRoom = Math.min(gapKeywordRoom, buttonRect.width);
+        }
       }
-      return { overflowing, truncated };
+      return { overflowing, truncated, gapRows, gapKeywordRoom };
     });
   expect(check.overflowing).toEqual([]);
   expect(check.truncated).toBeGreaterThan(0);
+  expect(check.gapRows).toBeGreaterThan(0);
+  expect(check.gapKeywordRoom).toBeGreaterThanOrEqual(220);
 });

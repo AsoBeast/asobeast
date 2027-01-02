@@ -57,7 +57,7 @@ const TOTALS_CELL = "h-9 align-middle";
 
 const MARKET_PIN = "w-24 min-w-24 max-w-24 bg-inherit md:sticky md:left-0";
 
-const KEYWORD_PIN = "bg-inherit md:w-64 md:min-w-64 md:max-w-64";
+const KEYWORD_PIN = "bg-inherit md:w-77 md:min-w-77 md:max-w-77";
 
 function pinClasses(
   marketShown: boolean,
