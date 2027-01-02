@@ -400,6 +400,7 @@ describe('AllExceptionsFilter', () => {
       'TimeoutError: The operation was aborted due to timeout',
     ],
     ['answered 500', 'Request failed with status 500'],
+    ['cut its answer', 'terminated'],
   ])('keeps a store that %s out of error tracking', (_, cause) => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 

@@ -466,6 +466,27 @@ describe('store failure reasons', () => {
       TURNED_AWAY,
     ],
     [
+      'names an app store connection cut in the answer as unreachable',
+      Store.APP_STORE,
+      'terminated',
+      'unreachable',
+      'The App Store could not be reached. Try again in a few minutes.',
+    ],
+    [
+      'names a play connection cut in the answer as unreachable',
+      Store.GOOGLE_PLAY,
+      'TypeError: terminated',
+      'unreachable',
+      'Google Play could not be reached. Try again in a few minutes.',
+    ],
+    [
+      'names a page that only mentions the word as unreadable',
+      Store.APP_STORE,
+      'no listing for The Terminated App',
+      'unreadable',
+      'The App Store answered something asobeast could not read. Try again later.',
+    ],
+    [
       'names a connection failure as unreachable',
       Store.GOOGLE_PLAY,
       'RequestError: fetch failed',

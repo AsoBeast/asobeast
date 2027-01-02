@@ -1,5 +1,5 @@
 import { type ProxyOutcome, Store } from '@prisma/client';
-import { classifyFailure } from './egress/proxy-outcome';
+import { classifyFailure, CUT_CONNECTION } from './egress/proxy-outcome';
 import { withoutAddresses } from './failure-text';
 import {
   ON_DEMAND_STORE_DEADLINE_MS,
@@ -38,8 +38,9 @@ export const TRANSPORT_MESSAGES = [
 
 function mentionsTransport(text: string): boolean {
   const lowered = text.toLowerCase();
-  return TRANSPORT_MESSAGES.some((marker) =>
-    lowered.includes(marker.toLowerCase()),
+  return (
+    CUT_CONNECTION.test(text) ||
+    TRANSPORT_MESSAGES.some((marker) => lowered.includes(marker.toLowerCase()))
   );
 }
 

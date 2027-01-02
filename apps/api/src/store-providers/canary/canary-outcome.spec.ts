@@ -83,6 +83,10 @@ describe('outcomeOfError', () => {
     expect(outcomeOfError(requestError(cause))).toBe('broken');
   });
 
+  it('calls an answer cut in the middle unreachable', () => {
+    expect(outcomeOfError(requestError('terminated'))).toBe('unreachable');
+  });
+
   it.each([
     'Request failed with status 400',
     'Request failed with status 404',

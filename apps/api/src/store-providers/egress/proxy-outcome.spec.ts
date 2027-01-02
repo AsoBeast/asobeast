@@ -37,6 +37,8 @@ describe('proxy failure classification', () => {
       'socket hang up',
       'fetch failed',
       'UND_ERR_CONNECT_TIMEOUT',
+      'terminated',
+      'TypeError: terminated',
     ]) {
       expect(classifyFailure(message)).toBe(ProxyOutcome.TRANSPORT);
     }

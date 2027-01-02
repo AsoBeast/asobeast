@@ -6,6 +6,8 @@ const BLOCKED = /\b(403|407|451)\b|forbidden|captcha|unusual traffic|consent/i;
 const TRANSPORT =
   /econnrefused|econnreset|etimedout|ehostunreach|enetunreach|epipe|socket hang up|fetch failed|network|timed? ?out|und_err|tunneling socket|proxy/i;
 
+export const CUT_CONNECTION = /(?:^|: )terminated$/;
+
 const BASE_COOLDOWN_MS: Record<ProxyOutcome, number> = {
   SUCCESS: 0,
   TRANSPORT: 30_000,
@@ -21,7 +23,9 @@ export function classifyFailure(message: string): ProxyOutcome | null {
   const text = withoutAddresses(message);
   if (RATE_LIMITED.test(text)) return ProxyOutcome.RATE_LIMITED;
   if (BLOCKED.test(text)) return ProxyOutcome.BLOCKED;
-  if (TRANSPORT.test(text)) return ProxyOutcome.TRANSPORT;
+  if (TRANSPORT.test(text) || CUT_CONNECTION.test(text)) {
+    return ProxyOutcome.TRANSPORT;
+  }
   return null;
 }
 
