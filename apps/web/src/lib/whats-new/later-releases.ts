@@ -2,11 +2,17 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
-    version: "2.4.1",
+    version: "2.5.0",
     date: "2027-01-02",
-    title: "Smoother competitor matrix",
-    summary: "Faster comparison tables for large keyword lists.",
+    title: "Each custom product page in the funnel",
+    summary:
+      "The store funnel lists each custom product page next to the default page.",
     changes: [
+      {
+        kind: "new",
+        title: "A table of your product pages",
+        text: "The store funnel on the overview now lists each custom product page with its product page views, Get taps and conversion next to the default page, for the last 28 complete days. A figure Apple did not report shows a dash instead of a zero.",
+      },
       {
         kind: "improved",
         title: "A big comparison table no longer freezes the page",

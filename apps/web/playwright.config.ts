@@ -18,6 +18,7 @@ const WEBKIT_SPECS = [
 const ANY_ENGINE_SPECS = [
   "**/auth-form-ready.spec.ts",
   "**/keyword-tag-picker.spec.ts",
+  "**/overview-product-pages.spec.ts",
   "**/report-print.spec.ts",
   "**/section-links.spec.ts",
   "**/unsaved-reply.spec.ts",
