@@ -2,6 +2,19 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.4.1",
+    date: "2027-01-02",
+    title: "Smoother competitor matrix",
+    summary: "Faster comparison tables for large keyword lists.",
+    changes: [
+      {
+        kind: "improved",
+        title: "A big comparison table no longer freezes the page",
+        text: "On the Competitors page, the table that compares your positions with every competitor now draws only the rows on screen when you track many keywords, so a large workspace opens without freezing the browser. Above fifty rows it scrolls inside its own box with the headings and the totals kept in view. Searching, sorting and the CSV export work as before.",
+      },
+    ],
+  },
+  {
     version: "2.4.0",
     date: "2027-01-02",
     title: "A report you can hand over",
@@ -72,11 +85,6 @@ export const LATER_RELEASES: readonly Release[] = [
         kind: "fixed",
         title: "Chinese, Japanese and Arabic commas in keyword fields",
         text: "A keyword field typed with these commas is now saved as separate keywords. If yours was saved as one long phrase, type it again. A field imported from App Store Connect corrects itself with the next daily sync, as long as your plan has room for the extra keywords.",
-      },
-      {
-        kind: "improved",
-        title: "A big comparison table no longer freezes the page",
-        text: "On the Competitors page, the table that compares your positions with every competitor now draws only the rows on screen when you track many keywords, so a large workspace opens without freezing the browser. Above fifty rows it scrolls inside its own box with the headings and the totals kept in view. Searching, sorting and the CSV export work as before.",
       },
     ],
   },
