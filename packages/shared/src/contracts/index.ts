@@ -25,6 +25,7 @@ export * from './store-search';
 export * from './changes';
 export * from './alert-events';
 export * from './change-impact';
+export * from './change-text';
 export * from './store-connect';
 export * from './store-funnel';
 export * from './funnel-spikes';
