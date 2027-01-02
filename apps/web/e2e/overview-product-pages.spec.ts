@@ -52,6 +52,14 @@ const PL_PAGES: StoreFunnelPage[] = [
   pageRow("Default product page", 0.02, 1, 180, 4),
 ];
 
+const LONG_PAGE_NAME = "Onboarding tour for students who want to sleep better";
+
+const LONG_NAME_PAGES: StoreFunnelPage[] = [
+  pageRow("Default product page", 0.08, 1),
+  pageRow(LONG_PAGE_NAME, 0.0437, 0.546),
+  pageRow("Summer sale", 0.12, 1.5),
+];
+
 const withPages = (
   page: Page,
   pagesOf: (country: string | null) => StoreFunnelPage[] | undefined,
@@ -293,6 +301,42 @@ test("the caption and the note stay inside the card at a phone width", async ({
   await expect(pagesSection(page).locator("table caption")).toHaveText(
     / in all markets\.$/,
   );
+});
+
+test("a long page name is cut so the figures stay in view on a phone", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => LONG_NAME_PAGES);
+  await page.goto("/apps/app-1");
+
+  await expect(pagesSection(page).locator("tbody tr")).toHaveCount(3);
+  const card = funnelCard(page);
+  const cardRight = await card.evaluate(
+    (node) => node.getBoundingClientRect().right,
+  );
+  const longRow = pagesSection(page)
+    .locator("tbody tr")
+    .filter({ hasText: LONG_PAGE_NAME });
+  await expect(longRow).toBeVisible();
+  const viewsRight = await longRow
+    .locator("td")
+    .nth(1)
+    .evaluate((node) => node.getBoundingClientRect().right);
+  expect(viewsRight).toBeLessThanOrEqual(cardRight);
+
+  const name = longRow.locator("td").first().locator("span");
+  const overflow = await name.evaluate((node) => ({
+    scrollWidth: node.scrollWidth,
+    clientWidth: node.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeGreaterThan(overflow.clientWidth);
+  await expect(name).toHaveAttribute("title", LONG_PAGE_NAME);
+  await expect(name).toHaveText(LONG_PAGE_NAME);
 });
 
 test("shows no product pages table on google play", async ({ page }) => {

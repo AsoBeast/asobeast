@@ -28,7 +28,11 @@ export function funnelPageColumns(store: Store) {
       id: "title",
       header: "Page",
       cell: ({ row }) => (
-        <span className="font-medium" dir="auto">
+        <span
+          className="block max-w-40 truncate font-medium sm:max-w-48 xl:max-w-80"
+          dir="auto"
+          title={row.original.title}
+        >
           {row.original.title}
         </span>
       ),
