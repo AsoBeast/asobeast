@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { IconImageSource } from '../store-providers/icon-image.source';
 import { DiffableChangeSnapshot } from './change-detector';
 import { ChangesService } from './changes.service';
+import { textHash } from './listing-texts';
 
 function makeSnapshot(
   overrides: Partial<DiffableChangeSnapshot> = {},
@@ -31,6 +32,13 @@ const keyed = (...keys: string[]) =>
 describe('ChangesService', () => {
   let service: ChangesService;
   const createMany = jest.fn();
+  const listingTextUpsert = jest.fn();
+  const withTransaction = jest.fn((run: (tx: unknown) => Promise<unknown>) =>
+    run({
+      listingText: { upsert: listingTextUpsert },
+      changeEvent: { createMany },
+    }),
+  );
   const changeEventFindFirst = jest.fn();
   const findMany = jest.fn<Promise<unknown>, [Record<string, unknown>]>();
   const findFirst = jest.fn();
@@ -45,6 +53,8 @@ describe('ChangesService', () => {
 
   beforeEach(async () => {
     createMany.mockReset();
+    listingTextUpsert.mockReset();
+    withTransaction.mockClear();
     changeEventFindFirst.mockReset().mockResolvedValue(null);
     findMany.mockReset();
     findFirst.mockReset();
@@ -60,11 +70,13 @@ describe('ChangesService', () => {
         {
           provide: PrismaService,
           useValue: {
+            withTransaction,
             changeEvent: {
               createMany,
               findMany,
               findFirst: changeEventFindFirst,
             },
+            listingText: { upsert: listingTextUpsert },
             appSnapshot: { findFirst: snapshotFindFirst },
             app: { findFirst, findUnique, findMany: appFindMany },
           },
@@ -1138,6 +1150,406 @@ describe('ChangesService', () => {
 
       expect(createMany).not.toHaveBeenCalled();
       expect(dispatch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listing texts', () => {
+    it('stores full before and after texts with pointers when summary or description changes', async () => {
+      listingTextUpsert
+        .mockResolvedValueOnce({ id: 'lt_desc_old' })
+        .mockResolvedValueOnce({ id: 'lt_desc_new' });
+      const prev = makeSnapshot({ description: 'Old body' });
+      const next = makeSnapshot({ description: 'New longer body' });
+
+      const changes = await service.recordRefresh('app_1', prev, next);
+
+      expect(changes).toEqual([
+        { field: 'description', before: '8', after: '15' },
+      ]);
+      expect(withTransaction).toHaveBeenCalledTimes(1);
+      expect(listingTextUpsert).toHaveBeenNthCalledWith(1, {
+        where: {
+          appId_field_hash: {
+            appId: 'app_1',
+            field: 'description',
+            hash: textHash('Old body'),
+          },
+        },
+        create: {
+          appId: 'app_1',
+          field: 'description',
+          text: 'Old body',
+          hash: textHash('Old body'),
+        },
+        update: {},
+        select: { id: true },
+      });
+      expect(listingTextUpsert).toHaveBeenNthCalledWith(2, {
+        where: {
+          appId_field_hash: {
+            appId: 'app_1',
+            field: 'description',
+            hash: textHash('New longer body'),
+          },
+        },
+        create: {
+          appId: 'app_1',
+          field: 'description',
+          text: 'New longer body',
+          hash: textHash('New longer body'),
+        },
+        update: {},
+        select: { id: true },
+      });
+      expect(createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            appId: 'app_1',
+            field: 'description',
+            before: '8',
+            after: '15',
+            beforeTextId: 'lt_desc_old',
+            afterTextId: 'lt_desc_new',
+          },
+        ],
+      });
+      expect(dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changes: [{ field: 'description', before: '8', after: '15' }],
+        }),
+      );
+      expect(withTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+        dispatch.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('leaves beforeTextId unset when the before text is null', async () => {
+      listingTextUpsert.mockResolvedValueOnce({ id: 'lt_summary_new' });
+      const prev = makeSnapshot({ summary: null });
+      const next = makeSnapshot({ summary: 'First short' });
+
+      await service.recordRefresh('app_1', prev, next);
+
+      expect(listingTextUpsert).toHaveBeenCalledTimes(1);
+      expect(listingTextUpsert).toHaveBeenCalledWith({
+        where: {
+          appId_field_hash: {
+            appId: 'app_1',
+            field: 'summary',
+            hash: textHash('First short'),
+          },
+        },
+        create: {
+          appId: 'app_1',
+          field: 'summary',
+          text: 'First short',
+          hash: textHash('First short'),
+        },
+        update: {},
+        select: { id: true },
+      });
+      expect(createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            appId: 'app_1',
+            field: 'summary',
+            before: null,
+            after: '11',
+            afterTextId: 'lt_summary_new',
+          },
+        ],
+      });
+    });
+
+    it('reuses an existing text row by hash across refreshes', async () => {
+      const known = new Map<string, string>([
+        [`description:${textHash('Version A')}`, 'lt_a'],
+        [`description:${textHash('Version B')}`, 'lt_b'],
+      ]);
+      listingTextUpsert.mockImplementation(
+        ({
+          where,
+        }: {
+          where: { appId_field_hash: { field: string; hash: string } };
+        }) => {
+          const key = `${where.appId_field_hash.field}:${where.appId_field_hash.hash}`;
+          const id = known.get(key) ?? 'lt_created';
+          known.set(key, id);
+          return Promise.resolve({ id });
+        },
+      );
+
+      await service.recordRefresh(
+        'app_1',
+        makeSnapshot({ description: 'Version A' }),
+        makeSnapshot({ description: 'Version B' }),
+      );
+      await service.recordRefresh(
+        'app_1',
+        makeSnapshot({ description: 'Version B' }),
+        makeSnapshot({ description: 'Version A' }),
+      );
+
+      const calls = createMany.mock.calls as Array<
+        [
+          {
+            data: Array<{
+              field: string;
+              beforeTextId?: string;
+              afterTextId?: string;
+            }>;
+          },
+        ]
+      >;
+      expect(calls[0][0].data[0]).toMatchObject({
+        field: 'description',
+        beforeTextId: 'lt_a',
+        afterTextId: 'lt_b',
+      });
+      expect(calls[1][0].data[0]).toMatchObject({
+        field: 'description',
+        beforeTextId: 'lt_b',
+        afterTextId: 'lt_a',
+      });
+      expect(listingTextUpsert).toHaveBeenCalledTimes(4);
+    });
+
+    it('stores texts and pointers inside the transaction on market refreshes', async () => {
+      listingTextUpsert
+        .mockResolvedValueOnce({ id: 'lt_m_before' })
+        .mockResolvedValueOnce({ id: 'lt_m_after' });
+
+      await service.recordMarketRefresh(
+        'app_1',
+        { home: 'us', market: 'de', localization: 'de' },
+        makeSnapshot({ description: 'Alt' }),
+        makeSnapshot({ description: 'Neu' }),
+      );
+
+      expect(withTransaction).toHaveBeenCalledTimes(1);
+      expect(createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            appId: 'app_1',
+            country: 'de',
+            localization: 'de',
+            field: 'description',
+            before: '3',
+            after: '3',
+            beforeTextId: 'lt_m_before',
+            afterTextId: 'lt_m_after',
+          },
+        ],
+      });
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('writes no pointers and skips text upserts for non-text fields', async () => {
+      await service.recordRefresh(
+        'app_1',
+        makeSnapshot({ title: 'Old', version: '1.0' }),
+        makeSnapshot({ title: 'New', version: '1.1' }),
+      );
+
+      expect(listingTextUpsert).not.toHaveBeenCalled();
+      expect(createMany).toHaveBeenCalledWith({
+        data: [
+          { appId: 'app_1', field: 'title', before: 'Old', after: 'New' },
+          { appId: 'app_1', field: 'version', before: '1.0', after: '1.1' },
+        ],
+      });
+    });
+
+    it('adds storedText on timeline items only when a text field carries pointers', async () => {
+      findFirst.mockResolvedValue({
+        id: 'app_1',
+        country: 'us',
+        store: 'APP_STORE',
+        competitors: [],
+      });
+      findMany.mockResolvedValue([
+        {
+          id: 'ev_both',
+          appId: 'app_1',
+          country: null,
+          localization: null,
+          field: 'description',
+          before: '10',
+          after: '10',
+          beforeTextId: 'lt_1',
+          afterTextId: 'lt_2',
+          detail: null,
+          capturedAt: new Date('2026-07-12T00:00:00Z'),
+          app: {
+            name: 'Mine',
+            iconUrl: null,
+            isCompetitor: false,
+            country: 'us',
+          },
+        },
+        {
+          id: 'ev_after',
+          appId: 'app_1',
+          country: null,
+          localization: null,
+          field: 'summary',
+          before: null,
+          after: '5',
+          beforeTextId: null,
+          afterTextId: 'lt_3',
+          detail: null,
+          capturedAt: new Date('2026-07-11T00:00:00Z'),
+          app: {
+            name: 'Mine',
+            iconUrl: null,
+            isCompetitor: false,
+            country: 'us',
+          },
+        },
+        {
+          id: 'ev_unlinked',
+          appId: 'app_1',
+          country: null,
+          localization: null,
+          field: 'description',
+          before: '5',
+          after: '6',
+          beforeTextId: null,
+          afterTextId: null,
+          detail: null,
+          capturedAt: new Date('2026-07-10T00:00:00Z'),
+          app: {
+            name: 'Mine',
+            iconUrl: null,
+            isCompetitor: false,
+            country: 'us',
+          },
+        },
+        {
+          id: 'ev_non_text',
+          appId: 'app_1',
+          country: null,
+          localization: null,
+          field: 'title',
+          before: 'A',
+          after: 'B',
+          beforeTextId: 'lt_1',
+          afterTextId: 'lt_2',
+          detail: null,
+          capturedAt: new Date('2026-07-09T00:00:00Z'),
+          app: {
+            name: 'Mine',
+            iconUrl: null,
+            isCompetitor: false,
+            country: 'us',
+          },
+        },
+      ]);
+
+      const { events } = await service.timeline('app_1', 90);
+
+      expect(events[0].storedText).toBe('both');
+      expect(events[1].storedText).toBe('after');
+      expect('storedText' in events[2]).toBe(false);
+      expect('storedText' in events[3]).toBe(false);
+    });
+  });
+
+  describe('text', () => {
+    const primary = {
+      id: 'app_1',
+      country: 'us',
+      store: 'APP_STORE',
+      competitors: [{ id: 'comp_1' }],
+    };
+
+    it('loads the stored before and after text for an event of the app or its competitors', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValue({
+        id: 'ev_1',
+        field: 'description',
+        beforeText: { text: 'Old body' },
+        afterText: { text: 'New body' },
+      });
+
+      const result = await service.text('app_1', 'ev_1');
+
+      expect(result).toEqual({
+        eventId: 'ev_1',
+        field: 'description',
+        before: 'Old body',
+        after: 'New body',
+      });
+      expect(changeEventFindFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'ev_1',
+          appId: { in: ['app_1', 'comp_1'] },
+        },
+        select: {
+          id: true,
+          field: true,
+          beforeText: { select: { text: true } },
+          afterText: { select: { text: true } },
+        },
+      });
+    });
+
+    it('returns null before text when only afterText is linked', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValue({
+        id: 'ev_2',
+        field: 'summary',
+        beforeText: null,
+        afterText: { text: 'Short text' },
+      });
+
+      await expect(service.text('app_1', 'ev_2')).resolves.toEqual({
+        eventId: 'ev_2',
+        field: 'summary',
+        before: null,
+        after: 'Short text',
+      });
+    });
+
+    it('throws NotFoundException when the app is unknown', async () => {
+      findFirst.mockResolvedValue(null);
+
+      await expect(service.text('missing', 'ev_1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(changeEventFindFirst).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the event does not belong to the app or its competitors', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValue(null);
+
+      await expect(service.text('app_1', 'ev_other')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('throws NotFoundException for a non-text field or an event without after text', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValueOnce({
+        id: 'ev_title',
+        field: 'title',
+        beforeText: null,
+        afterText: null,
+      });
+      await expect(service.text('app_1', 'ev_title')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+
+      changeEventFindFirst.mockResolvedValueOnce({
+        id: 'ev_unlinked',
+        field: 'description',
+        beforeText: { text: 'Old' },
+        afterText: null,
+      });
+      await expect(service.text('app_1', 'ev_unlinked')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 });

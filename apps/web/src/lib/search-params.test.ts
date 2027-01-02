@@ -80,6 +80,8 @@ import {
   chartViewParser,
   changeDaysParser,
   changeOwnerParser,
+  CHANGE_TEXT_SHEET_KEY,
+  changeTextParser,
   countryParser,
   inspectParsers,
   matrixFilterParsers,
@@ -591,6 +593,29 @@ describe("changeOwner parser", () => {
 
   it("writes a narrowed owner into the url", () => {
     expect(serialize({ changes: "competitors" })).toBe("?changes=competitors");
+  });
+});
+
+describe("changeText parser", () => {
+  const serialize = createSerializer({
+    [CHANGE_TEXT_SHEET_KEY]: changeTextParser,
+  });
+
+  it("defaults to an empty id when absent, empty or whitespace", () => {
+    expect(CHANGE_TEXT_SHEET_KEY).toBe("changeText");
+    expect(changeTextParser.defaultValue).toBe("");
+    expect(changeTextParser.parseServerSide(undefined)).toBe("");
+    expect(changeTextParser.parseServerSide("")).toBe("");
+    expect(changeTextParser.parseServerSide("   ")).toBe("");
+  });
+
+  it("round trips an event id and leaves the default out of the url", () => {
+    expect(changeTextParser.parse("chg-text-1")).toBe("chg-text-1");
+    expect(changeTextParser.parseServerSide("chg-text-1")).toBe("chg-text-1");
+    expect(serialize({ changeText: "chg-text-1" })).toBe(
+      "?changeText=chg-text-1",
+    );
+    expect(serialize({ changeText: "" })).toBe("");
   });
 });
 

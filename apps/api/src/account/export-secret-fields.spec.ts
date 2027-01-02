@@ -9,6 +9,7 @@ const REVIEWED_NOT_SECRET = [
   'AiCall.inputTokens',
   'AiCall.cachedInputTokens',
   'AiCall.outputTokens',
+  'ListingText.hash',
 ];
 
 const exportedModels = exportTables({} as PrismaService).map(

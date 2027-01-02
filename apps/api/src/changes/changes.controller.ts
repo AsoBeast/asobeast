@@ -1,6 +1,10 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ChangeImpactReport, ChangeTimeline } from '@asobeast/shared';
+import {
+  ChangeImpactReport,
+  ChangeTextComparison,
+  ChangeTimeline,
+} from '@asobeast/shared';
 import { ChangeImpactService } from './change-impact.service';
 import { ChangesService } from './changes.service';
 import { ChangeImpactQueryDto } from './dto/change-impact-query.dto';
@@ -37,5 +41,17 @@ export class ChangesController {
     @Query() query: ChangeImpactQueryDto,
   ): Promise<ChangeImpactReport> {
     return this.changeImpact.report(id, query.days, query.country);
+  }
+
+  @Get(':eventId/text')
+  @ApiOperation({
+    summary:
+      'Stored before and after text of a description or short description change',
+  })
+  text(
+    @Param('id') id: string,
+    @Param('eventId') eventId: string,
+  ): Promise<ChangeTextComparison> {
+    return this.changes.text(id, eventId);
   }
 }

@@ -147,7 +147,10 @@ export interface ChangeEventItem {
   detail?: ChangeDetail | null;
   country?: string;
   localization?: string;
+  storedText?: ChangeStoredText;
 }
+
+export type ChangeStoredText = 'after' | 'both';
 
 export interface ChangeTimeline {
   events: ChangeEventItem[];

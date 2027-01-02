@@ -18,6 +18,7 @@ const SCOPE_PATTERN =
 const OWNERS = new Set([
   'account/export-tables.ts',
   'apps/listing.ts',
+  'changes/listing-text-backfill.service.ts',
   'jobs/retention.service.ts',
 ]);
 const OPENERS: Record<string, string> = { '(': ')', '{': '}', '[': ']' };

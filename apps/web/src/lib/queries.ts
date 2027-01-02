@@ -83,6 +83,7 @@ import {
   getCategoryRanks,
   getChangeImpact,
   getChanges,
+  getChangeText,
   getEmailAlerts,
   getComparison,
   getCompetitorAnalysis,
@@ -287,6 +288,8 @@ export const appKeys = {
   annotations: (id: string) => [...appKeys.detail(id), "annotations"] as const,
   changeImpact: (id: string, days: number, country: string) =>
     [...appKeys.detail(id), "changes", "impact", { days, country }] as const,
+  changeText: (id: string, eventId: string) =>
+    [...appKeys.detail(id), "changes", "text", { eventId }] as const,
   reviewsRoot: (id: string) => [...appKeys.detail(id), "reviews"] as const,
   reviewThemesRoot: (id: string) =>
     [...appKeys.detail(id), "review-themes"] as const,
@@ -1256,6 +1259,13 @@ export const changeImpactOptions = (
   queryOptions({
     queryKey: appKeys.changeImpact(id, days, country),
     queryFn: () => getChangeImpact(id, days, country),
+  });
+
+export const changeTextOptions = (id: string, eventId: string) =>
+  queryOptions({
+    queryKey: appKeys.changeText(id, eventId),
+    queryFn: () => getChangeText(id, eventId),
+    staleTime: ONE_DAY_MS,
   });
 
 export const reviewsOptions = (id: string, filters: ReviewFilters) =>

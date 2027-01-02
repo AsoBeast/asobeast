@@ -39,6 +39,7 @@ An app is one row with a home storefront. Keywords are separate rows scoped by t
 | `ReviewReply` | The reply kept for one review: its text, how it was made, the owner's replied mark and, once posted, when, what and by whom it was posted to the store | Keyed on review. Tenant owned, deleted with its review and its app |
 | `ReviewReplyTemplate` | A text a workspace keeps to start replies from, for one store or both | Tenant owned. Unique on workspace and name. Part of the workspace's data export |
 | `ChangeEvent` | A detected metadata change | Covers owned and competitor apps, in the home market or any other market you track |
+| `ListingText` | One stored version of an app's description or short description | Tenant owned. Unique on app, field and SHA-256 hash. Never pruned, deleted with its app |
 | `AuditScore` | A daily audit score snapshot | Keyed on app and date |
 | `ActionItem` | One Action Center recommendation | Unique on workspace and fingerprint |
 | `ActionEvent` | One lifecycle transition of an action | Tenant owned, pruned with its action |
@@ -62,6 +63,7 @@ An app is one row with a home storefront. Keywords are separate rows scoped by t
 erDiagram
   Workspace ||--o{ App : owns
   App ||--o{ AppSnapshot : captures
+  App ||--o{ ListingText : stores
   AppSnapshot ||--o{ SnapshotScreenshot : lists
   App ||--o{ TrackedKeyword : tracks
   App ||--o{ KeywordField : "stores one per localization"

@@ -10,6 +10,11 @@ export const LATER_RELEASES: readonly Release[] = [
     changes: [
       {
         kind: "new",
+        title: "The text behind a description change",
+        text: "A change to a description or short description in the listing changes timeline now has a Compare text button that shows the earlier and the new text together, with removed parts struck through and added parts underlined. Changes recorded before this release are filled in by the nightly maintenance, so the button can appear a day later.",
+      },
+      {
+        kind: "new",
         title: "A table of your product pages",
         text: "The store funnel on the overview now lists each custom product page with its product page views, Get taps and conversion next to the default page, for the last 28 complete days. A figure Apple did not report shows a dash instead of a zero.",
       },

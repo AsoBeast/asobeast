@@ -15,6 +15,7 @@ import {
 import { testDb } from './helpers/test-db';
 import { ownerAgent, useCookies } from './helpers/session';
 import { obliterateQueues, settleBootRegistration } from './obliterate-queues';
+import { ListingTextBackfillService } from '../src/changes/listing-text-backfill.service';
 import { DEFAULT_WORKSPACE_ID } from '../src/common/tenancy/default-workspace';
 import { CrossTenantAccess } from '../src/common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../src/common/tenancy/workspace-context';
@@ -473,6 +474,7 @@ describe('CompetitorsController shelf presence (e2e)', () => {
       config,
       app.get(PrismaService),
       new CrossTenantAccess(new WorkspaceContext()),
+      app.get(ListingTextBackfillService),
     );
     await retention.prune();
 

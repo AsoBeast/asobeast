@@ -7,6 +7,7 @@ const ADDRESS_SHEETS = [
   ["the keyword sheet", "/apps/app-1/keywords?keyword=kw-2"],
   ["the search results sheet", "/apps/app-1/keywords?serp=kw-3"],
   ["the keyword breakdown", "/apps/app-1/competitors?keyword=kw-2"],
+  ["the change text sheet", "/apps/app-1/changes?changeText=app-chg-2"],
   ["the admin workspace sheet", "/admin/workspaces?workspace=ws_ana"],
 ] as const;
 

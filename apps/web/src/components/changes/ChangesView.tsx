@@ -6,6 +6,7 @@ import { ChangeActivity } from "./ChangeActivity";
 import { ChangeFieldBreakdown } from "./ChangeFieldBreakdown";
 import { ChangeImpactCard } from "./ChangeImpactCard";
 import { ChangesHeader } from "./ChangesHeader";
+import { ChangeTextSheetProvider } from "./ChangeTextSheet";
 import { ChangeTimeline } from "./ChangeTimeline";
 import { CHANGES_GRID, CHANGES_MAIN, CHANGES_RAIL } from "./layout-classes";
 import type { ShownChange } from "./timeline-days";
@@ -29,22 +30,24 @@ export function ChangesView({
   };
 
   return (
-    <div className="@container/changes page-wide flex flex-col gap-6">
-      <ChangesHeader id={id} homeCountry={homeCountry} />
-      <ChangeActivity
-        id={id}
-        homeCountry={homeCountry}
-        onShowChange={showChange}
-      />
-      <ChangeImpactCard id={id} store={store} homeCountry={homeCountry} />
-      <div className={CHANGES_GRID}>
-        <div className={CHANGES_MAIN}>
-          <ChangeTimeline id={id} shown={shown} onShown={clearShown} />
-        </div>
-        <div className={CHANGES_RAIL}>
-          <ChangeFieldBreakdown id={id} />
+    <ChangeTextSheetProvider appId={id}>
+      <div className="@container/changes page-wide flex flex-col gap-6">
+        <ChangesHeader id={id} homeCountry={homeCountry} />
+        <ChangeActivity
+          id={id}
+          homeCountry={homeCountry}
+          onShowChange={showChange}
+        />
+        <ChangeImpactCard id={id} store={store} homeCountry={homeCountry} />
+        <div className={CHANGES_GRID}>
+          <div className={CHANGES_MAIN}>
+            <ChangeTimeline id={id} shown={shown} onShown={clearShown} />
+          </div>
+          <div className={CHANGES_RAIL}>
+            <ChangeFieldBreakdown id={id} />
+          </div>
         </div>
       </div>
-    </div>
+    </ChangeTextSheetProvider>
   );
 }

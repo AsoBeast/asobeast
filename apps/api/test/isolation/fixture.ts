@@ -28,7 +28,7 @@ export const SHARED_COMPETITOR_ID = '222222222';
 export const PASSWORD = 'supersecret1';
 
 export const TENANT_TABLES_TRUNCATE =
-  '"App", "AppFolder", "ReviewReplyTemplate", "Keyword", "AlertEvent", "Webhook", "EmailAlert", "AlertDelivery", "ApiToken", "WorkspaceInvite", "User", "ChartFollow"';
+  '"App", "ListingText", "AppFolder", "ReviewReplyTemplate", "Keyword", "AlertEvent", "Webhook", "EmailAlert", "AlertDelivery", "ApiToken", "WorkspaceInvite", "User", "ChartFollow"';
 
 export interface IsolationWorkspace {
   id: string;
@@ -387,6 +387,15 @@ async function seedWorkspace(
     },
   });
 
+  const listingTextContent = `${id} listing description`;
+  await db.listingText.create({
+    data: {
+      appId: apple.id,
+      field: 'description',
+      text: listingTextContent,
+      hash: createHash('sha256').update(listingTextContent).digest('hex'),
+    },
+  });
   const change = await db.changeEvent.create({
     data: {
       appId: apple.id,

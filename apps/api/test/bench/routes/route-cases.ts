@@ -38,6 +38,8 @@ export const EXCLUDED_ROUTES: Record<string, string> = {
   '/health': 'no database read worth a budget',
   '/account/export':
     'streams every row the workspace owns as a download; its time scales with the workspace, not with a plan, and sampling it would buffer hundreds of megabytes per request at M',
+  '/apps/{id}/changes/{eventId}/text':
+    'single primary-key lookup of two linked text rows; the benchmark seed leaves ChangeEvent text pointers null',
 };
 
 const MEASURED_TEMPLATES = [
