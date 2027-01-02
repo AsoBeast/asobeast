@@ -344,13 +344,38 @@ const marketsOf = (context: ActionContext, now: Date): Market[] =>
     })),
   );
 
+interface JudgedMarket {
+  market: Market;
+  detection: DetectedAction | null;
+}
+
+const judgedRuns = new WeakMap<
+  ActionContext,
+  { at: number; markets: readonly JudgedMarket[] }
+>();
+
+function judgedMarkets(
+  context: ActionContext,
+  now: Date,
+): readonly JudgedMarket[] {
+  const at = now.getTime();
+  const judged = judgedRuns.get(context);
+  if (judged?.at === at) return judged.markets;
+  const markets = marketsOf(context, now).map((market) => ({
+    market,
+    detection: detectInCountry(market),
+  }));
+  judgedRuns.set(context, { at, markets });
+  return markets;
+}
+
 export function detectRankInvestigateUnexplainedDrop(
   context: ActionContext,
   now: Date,
 ): DetectedAction[] {
-  return marketsOf(context, now)
-    .map(detectInCountry)
-    .filter((detection): detection is DetectedAction => detection !== null);
+  return judgedMarkets(context, now)
+    .map(({ detection }) => detection)
+    .filter((detection) => detection !== null);
 }
 
 export interface UnexplainedFall {
@@ -359,8 +384,7 @@ export interface UnexplainedFall {
   keywordIds: string[];
 }
 
-function fallenIn(market: Market): string[] {
-  const detection = detectInCountry(market);
+function fallenIn({ market, detection }: JudgedMarket): string[] {
   if (detection === null) return [];
   if (!detection.withheld) return namedIds(detection.evidence);
   const anchor = openAnchor(market);
@@ -380,10 +404,10 @@ export const unexplainedFalls = (
   context: ActionContext,
   now: Date,
 ): UnexplainedFall[] =>
-  marketsOf(context, now).map((market) => ({
-    appId: market.app.id,
-    country: market.country,
-    keywordIds: fallenIn(market),
+  judgedMarkets(context, now).map((judged) => ({
+    appId: judged.market.app.id,
+    country: judged.market.country,
+    keywordIds: fallenIn(judged),
   }));
 
 export const rankInvestigateUnexplainedDropDetector: ActionDetector = {
