@@ -26,5 +26,9 @@ export function funnelPageRows(
 export const isDefaultPageRow = (title: string): boolean =>
   title.trim().toLowerCase() === DEFAULT_PAGE_TITLE;
 
+export const hasPageFigures = (
+  page: Pick<FunnelPageRow, "pageViews" | "gets">,
+): boolean => page.pageViews !== 0 || page.gets !== 0;
+
 export const hasReportedRatio = (rows: readonly FunnelPageRow[]): boolean =>
   rows.some((row) => row.ratioPercent !== null);

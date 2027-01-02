@@ -136,13 +136,22 @@ test("shows a dash with a reason when Apple reports no conversion", async ({
     .locator("section:has(#product-pages) tbody tr")
     .filter({ hasText: "Empty page" });
   await expect(empty).toBeVisible();
-  await expect(empty).toContainText("No product page views");
+  const views = empty.locator("td").nth(1);
+  const taps = empty.locator("td").nth(2);
+  const conversion = empty.locator("td").nth(3);
+  await expect(views).toContainText("Not reported by Apple");
+  await expect(views).toContainText("—");
+  await expect(views).not.toContainText("0");
+  await expect(taps).toContainText("Not reported by Apple");
+  await expect(taps).toContainText("—");
+  await expect(taps).not.toContainText("0");
+  await expect(conversion).toContainText("Not reported by Apple");
+  await expect(conversion).toContainText("—");
+  await expect(conversion).not.toContainText("0");
   await expect(empty).toContainText(
     "No conversion to compare with the default page",
   );
   await expect(empty).not.toContainText("0%");
-  await expect(empty.locator("td").nth(1)).toContainText("0");
-  await expect(empty.locator("td").nth(2)).toContainText("0");
 });
 
 test("says the default page has no conversion when no page has a ratio", async ({

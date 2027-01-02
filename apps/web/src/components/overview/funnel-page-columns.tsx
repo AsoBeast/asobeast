@@ -3,6 +3,7 @@ import type { Store } from "@asobeast/shared";
 import type { DataTableFeatures } from "@/components/data-table/table-features";
 import { FUNNEL_GETS_LABEL, formatConversion, formatCount } from "@/lib/funnel";
 import {
+  hasPageFigures,
   isDefaultPageRow,
   type FunnelPageRow as Row,
 } from "@/lib/funnel-pages";
@@ -10,6 +11,7 @@ import {
 const columnHelper = createColumnHelper<DataTableFeatures, Row>();
 
 const NO_CONVERSION = "No product page views";
+const NOT_REPORTED = "Not reported by Apple";
 const NO_RATIO = "No conversion to compare with the default page";
 const NO_DEFAULT_RATIO = "The default page has no conversion in these days";
 
@@ -37,17 +39,23 @@ export function funnelPageColumns(store: Store) {
       id: "pageViews",
       header: "Product page views",
       meta: { label: "Product page views", numeric: true },
-      cell: ({ row }) => (
-        <span className="numeric">{formatCount(row.original.pageViews)}</span>
-      ),
+      cell: ({ row }) =>
+        hasPageFigures(row.original) ? (
+          <span className="numeric">{formatCount(row.original.pageViews)}</span>
+        ) : (
+          <Dash label={NOT_REPORTED} />
+        ),
     }),
     columnHelper.accessor("gets", {
       id: "gets",
       header: FUNNEL_GETS_LABEL[store],
       meta: { label: FUNNEL_GETS_LABEL[store], numeric: true },
-      cell: ({ row }) => (
-        <span className="numeric">{formatCount(row.original.gets)}</span>
-      ),
+      cell: ({ row }) =>
+        hasPageFigures(row.original) ? (
+          <span className="numeric">{formatCount(row.original.gets)}</span>
+        ) : (
+          <Dash label={NOT_REPORTED} />
+        ),
     }),
     columnHelper.accessor("conversion", {
       id: "conversion",
@@ -55,7 +63,9 @@ export function funnelPageColumns(store: Store) {
       meta: { label: "Conversion", numeric: true },
       cell: ({ row }) =>
         row.original.conversion === null ? (
-          <Dash label={NO_CONVERSION} />
+          <Dash
+            label={hasPageFigures(row.original) ? NO_CONVERSION : NOT_REPORTED}
+          />
         ) : (
           <span className="numeric">
             {formatConversion(row.original.conversion)}
