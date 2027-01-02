@@ -5,12 +5,18 @@ export const LATER_RELEASES: readonly Release[] = [
     version: "2.5.0",
     date: "2027-01-02",
     title: "Each custom product page in the funnel",
-    summary: "The store funnel lists each custom product page next to the default page.",
+    summary:
+      "The store funnel lists each custom product page next to the default page.",
     changes: [
       {
         kind: "new",
         title: "A table of your product pages",
         text: "The store funnel on the overview now lists each custom product page with its product page views, Get taps and conversion next to the default page, for the last 28 complete days. A figure Apple did not report shows a dash instead of a zero.",
+      },
+      {
+        kind: "improved",
+        title: "See whether a keyword is easy or hard",
+        text: "The details of a difficulty now say Easy, Moderate, Hard or Very hard, so a strong grade is no longer mistaken for strong competition. You find the level when you press a difficulty in the keywords table, when you open a keyword and in the keyword inspector.",
       },
     ],
   },

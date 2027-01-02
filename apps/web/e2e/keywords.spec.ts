@@ -586,6 +586,9 @@ test("score details open from the keyboard, stay open and are store specific", a
       hasText: "A brand search: one app dominates this page.",
     }),
   ).toBeVisible();
+  await expect(scoreDetails(page).getByRole("listitem").first()).toHaveText(
+    "Level: Hard",
+  );
   await brandDifficulty.press("Escape");
 
   const invalidTimeScore = page
