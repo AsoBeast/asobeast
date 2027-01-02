@@ -74,6 +74,23 @@ describe('one bad day beside a slip of three keywords', () => {
   );
 });
 
+describe('one bad day inside an open drop of three keywords', () => {
+  it('keeps the action live', () => {
+    const { days } = replay({
+      keywords: MARKET,
+      positionOn: badOn([7], (dropDay, keywordId) =>
+        dropDay >= 1 && indexOf(keywordId) < 3 ? 12 : 3,
+      ),
+      changedOn: [0],
+      runs: daysFrom(4, 10),
+    });
+
+    expect(days.map(([action]) => action.reported)).toEqual(
+      days.map(() => 'live'),
+    );
+  });
+});
+
 describe('two bad days far apart', () => {
   it.each([
     { from: -3, missed: 3, changedOn: [] },
