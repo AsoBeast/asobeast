@@ -18,11 +18,13 @@ import {
 import {
   activeKeywords,
   ChangeMarket,
+  fallStartBefore,
   onsetInput,
   REGRESSION_MEAN_DAYS,
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_VISIBILITY_DROP,
   REGRESSION_RECOVERY_TOLERANCE,
+  upSince,
 } from './change-market';
 import { confirmedRankings } from './confirmed-checks';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
@@ -223,18 +225,25 @@ interface FallReading {
 
 function fallReading(
   market: ChangeMarket,
-  { beforeDates, laterDates, seen }: Comparison,
+  { change, beforeDates, laterDates, seen }: Comparison,
 ): FallReading {
   const input = onsetInput(market, beforeDates, laterDates);
   const readings: FallReading[] = [];
-  if (visibilityFell(seen)) {
+  const earlier = visibilityFell(seen)
+    ? fallStartBefore(market, change.date)
+    : null;
+  if (visibilityFell(seen) && earlier === null) {
     readings.push({
       onset: dropOnset(input)?.day ?? null,
       confirmed: dropConfirmed(input),
     });
   }
-  if (keywordsFell(seen)) {
-    const fallen = { ...input, keywords: seen.dropped };
+  const dropped =
+    earlier === null
+      ? seen.dropped
+      : seen.dropped.filter(upSince(market, earlier, change.date));
+  if (keywordsFell({ ...seen, dropped })) {
+    const fallen = { ...input, keywords: dropped };
     readings.push({
       onset: keywordsOnset(fallen),
       confirmed: keywordsFallConfirmed({ ...fallen, market: input.keywords }),

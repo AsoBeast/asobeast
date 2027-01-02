@@ -6,6 +6,7 @@ import {
 import type { ActionContextApp } from '../action-context';
 import { clampUnit, NO_TERMS } from '../action-impact';
 import type { DetectedAction } from '../action-rule';
+import { fallStartBefore } from './change-market';
 import {
   comparableVisibility,
   VisibilityComparison,
@@ -67,18 +68,22 @@ export function ownChangeDays(
 }
 
 export function explainingChange(
-  changeDays: readonly string[],
+  market: Market,
   onset: Onset | null,
-  now: Date,
 ): string | null {
-  const explaining = changeDays.filter((date) =>
+  const { app, country, now } = market;
+  const near = ownChangeDays(app, country).filter((date) =>
     onset === null
       ? date >= windowStart(now, UNEXPLAINED_WINDOW_DAYS)
       : date >= windowStart(now, REGRESSION_WINDOW_DAYS) &&
         date <= onset.day &&
         daysBetween(date, onset.day) <= REGRESSION_ONSET_MAX_DAYS,
   );
-  return explaining.at(-1) ?? null;
+  if (onset === null) return near.at(-1) ?? null;
+  const explaining = [...new Set(near)]
+    .reverse()
+    .find((date) => fallStartBefore(market, date) === null);
+  return explaining ?? null;
 }
 
 export interface VisibilityShift {
