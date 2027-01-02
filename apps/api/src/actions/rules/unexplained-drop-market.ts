@@ -6,7 +6,7 @@ import {
 import type { ActionContextApp } from '../action-context';
 import { clampUnit, NO_TERMS } from '../action-impact';
 import type { DetectedAction } from '../action-rule';
-import { fallStartBefore } from './change-market';
+import { ChangeMarket, fallStartBefore, onsetInput } from './change-market';
 import {
   comparableVisibility,
   VisibilityComparison,
@@ -125,13 +125,8 @@ export function visibilityShift(
   };
 }
 
-export interface Market {
-  app: ActionContextApp;
-  country: string;
+export interface Market extends ChangeMarket {
   active: TrackedKeywordItem[];
-  rankDropThreshold: number;
-  searchChanges: readonly Date[];
-  now: Date;
 }
 
 export const fallenSince = (
@@ -227,22 +222,11 @@ export function judgedDetection(
   };
 }
 
-const onsetInput = (
-  { app, country, rankDropThreshold }: Market,
-  shift: VisibilityShift,
-): OnsetInput => ({
-  keywords: app.keywordsByCountry.get(country) ?? [],
-  rankingDays: app.rankingDaysByKeyword,
-  beforeDates: shift.baselineDates,
-  laterDates: shift.laterDates,
-  threshold: rankDropThreshold,
-  minKeywords: UNEXPLAINED_MIN_DROPPED_KEYWORDS,
-  minDrop: UNEXPLAINED_MIN_VISIBILITY_DROP,
-  recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
-});
+const shiftInput = (market: Market, shift: VisibilityShift): OnsetInput =>
+  onsetInput(market, shift.baselineDates, shift.laterDates);
 
 export const onsetIn = (market: Market, shift: VisibilityShift): Onset | null =>
-  dropOnset(onsetInput(market, shift));
+  dropOnset(shiftInput(market, shift));
 
 export function fallConfirmed(
   market: Market,
@@ -251,7 +235,7 @@ export function fallConfirmed(
   since: string,
 ): boolean {
   return (
-    dropConfirmed(onsetInput(market, shift)) ||
+    dropConfirmed(shiftInput(market, shift)) ||
     keywordsFallConfirmed({
       keywords: fallen,
       market: market.active,
