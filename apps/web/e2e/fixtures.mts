@@ -2093,6 +2093,55 @@ export const UNCHECKED_COMPARISON: KeywordComparison = {
   ],
 };
 
+export const SCALE_COMPARISON_COOKIE = "e2e_scale_comparison";
+
+export const MATRIX_ROW_COUNT = 1000;
+export const MATRIX_COMPETITOR_COUNT = 10;
+
+const MATRIX_MARKETS = ["us", "de", "jp"] as const;
+
+const MATRIX_LONG_TAILS = [
+  "for remote engineering teams",
+  "with automated time tracking and weekly reports",
+  "for deep focus sessions without distractions",
+  "with calendar sync and team scheduling",
+] as const;
+
+const MATRIX_RIVALS = Array.from(
+  { length: MATRIX_COMPETITOR_COUNT },
+  (_, i) => ({
+    id: `matrix-rival-${i + 1}`,
+    name: `Matrix Rival ${i + 1}`,
+  }),
+);
+
+export const SCALE_COMPARISON: KeywordComparison = {
+  competitors: MATRIX_RIVALS,
+  rows: Array.from({ length: MATRIX_ROW_COUNT }, (_, i) => {
+    const you = i % 9 === 0 ? null : (i % 150) + 1;
+    const positions = Object.fromEntries(
+      MATRIX_RIVALS.map(({ id }, j) => [
+        id,
+        (i + j) % 11 === 0 ? null : ((i * 7 + j * 13) % 200) + 1,
+      ]),
+    );
+    const suffix =
+      i >= 100 && i % 3 === 0
+        ? ` ${MATRIX_LONG_TAILS[i % MATRIX_LONG_TAILS.length]}`
+        : "";
+    return {
+      keywordId: `kw-matrix-${i + 1}`,
+      text: `matrix keyword ${i + 1}${suffix}`,
+      country: MATRIX_MARKETS[i % MATRIX_MARKETS.length],
+      traffic: i % 100,
+      difficulty: i % 10,
+      you,
+      positions,
+      gap: you === null && positions[MATRIX_RIVALS[0].id] !== null,
+    };
+  }),
+};
+
 const e2eScreenshotUrl = (position: number): string =>
   `https://is1-ssl.mzstatic.com/image/thumb/e2e-focus/${position}.jpg/392x696bb.jpg`;
 export const APP_1_PL_CHANGES: ChangeTimeline = {

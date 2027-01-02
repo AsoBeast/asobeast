@@ -2,10 +2,13 @@
 
 import { useRef } from "react";
 import { flexRender, type Table as TableInstance } from "@tanstack/react-table";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import type { TrackedKeywordItem } from "@asobeast/shared";
 import { DataTableFooter } from "@/components/data-table/DataTableFooter";
 import { FilteredEmpty } from "@/components/data-table/FilteredEmpty";
+import {
+  useVirtualRows,
+  VirtualRowSpacer,
+} from "@/components/data-table/useVirtualRows";
 import { keywordTableCaption } from "./keyword-caption";
 import type { KeywordTableFeatures } from "./keyword-table-features";
 import {
@@ -27,10 +30,6 @@ const STICKY_COLUMNS: Record<string, string | undefined> = {
   actions: "md:sticky md:right-0 md:z-10 md:bg-inherit md:pl-0!",
 };
 
-const ROW_HEIGHT = 45;
-const OVERSCAN = 12;
-const VIRTUALIZE_ABOVE = 50;
-
 export function KeywordsDataTable({
   table,
   chartedSet,
@@ -44,25 +43,12 @@ export function KeywordsDataTable({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
-  const virtualize = rows.length > VIRTUALIZE_ABOVE;
-
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: OVERSCAN,
-    enabled: virtualize,
-  });
-
-  const items = virtualizer.getVirtualItems();
-  const before = virtualize && items.length > 0 ? items[0].start : 0;
-  const after =
-    virtualize && items.length > 0
-      ? virtualizer.getTotalSize() - items[items.length - 1].end
-      : 0;
-  const visible = virtualize
-    ? items.map((item) => ({ index: item.index, row: rows[item.index] }))
-    : rows.map((row, index) => ({ index, row }));
+  const { virtualize, visible, before, after, measureElement } = useVirtualRows(
+    {
+      rows,
+      scrollRef,
+    },
+  );
   const columnCount = table.getVisibleFlatColumns().length;
   const playInstalls = table
     .getAllLeafColumns()
@@ -72,7 +58,9 @@ export function KeywordsDataTable({
   return (
     <Table
       containerRef={scrollRef}
-      containerClassName="@container/keywords max-h-[70svh] overflow-y-auto rounded-lg border bg-card"
+      scrollFocus="overflow"
+      scrollLabel="Tracked keywords"
+      containerClassName="@container/keywords max-h-[70svh] overflow-y-auto rounded-lg border bg-card scroll-pt-20 scroll-pb-16"
       className="[&_td]:md:px-3 [&_td]:md:keywords-snug:px-2.5 [&_td]:md:keywords-tight:px-2 [&_td]:md:keywords-cramped:px-1.5 [&_th]:md:px-3 [&_th]:md:keywords-snug:px-2.5 [&_th]:md:keywords-tight:px-2 [&_th]:md:keywords-cramped:px-1.5 keywords-cramped:[&_[data-sort-idle]]:hidden"
       aria-rowcount={rows.length + (rows.length > 0 ? 2 : 1)}
     >
@@ -122,15 +110,11 @@ export function KeywordsDataTable({
             </TableCell>
           </TableRow>
         ) : null}
-        {before > 0 ? (
-          <tr aria-hidden>
-            <td colSpan={columnCount} style={{ height: before }} />
-          </tr>
-        ) : null}
+        <VirtualRowSpacer height={before} columnCount={columnCount} />
         {visible.map(({ index, row }) => (
           <TableRow
             key={row.id}
-            ref={virtualize ? virtualizer.measureElement : undefined}
+            ref={virtualize ? measureElement : undefined}
             data-index={index}
             aria-rowindex={index + 2}
             data-state={row.getIsSelected() ? "selected" : undefined}
@@ -152,11 +136,7 @@ export function KeywordsDataTable({
             ))}
           </TableRow>
         ))}
-        {after > 0 ? (
-          <tr aria-hidden>
-            <td colSpan={columnCount} style={{ height: after }} />
-          </tr>
-        ) : null}
+        <VirtualRowSpacer height={after} columnCount={columnCount} />
       </TableBody>
       {rows.length > 0 ? (
         <DataTableFooter

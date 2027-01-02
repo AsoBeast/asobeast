@@ -97,3 +97,37 @@ test("the table reports its full row count to assistive tech", async ({
     String(BULK_KEYWORD_COUNT + 2),
   );
 });
+
+test("hands focus to the scroll box when a focused row leaves the window", async ({
+  page,
+}) => {
+  await page.goto("/apps/app-bulk/keywords");
+  await page.waitForLoadState("networkidle");
+
+  const scroller = page.locator("[data-slot=table-container]");
+  await scroller.scrollIntoViewIfNeeded();
+  const firstRow = page.locator("tbody tr[data-index]").first();
+  const firstIndex = await firstRow.getAttribute("data-index");
+  if (firstIndex === null) throw new Error("the first row has no index");
+  const checkbox = firstRow.getByRole("checkbox");
+  await checkbox.focus();
+  await expect(checkbox).toBeFocused();
+
+  await scroller.evaluate((node) => {
+    node.scrollTop = 6000;
+  });
+
+  await expect(
+    page.locator(`tbody tr[data-index="${firstIndex}"]`),
+  ).toHaveCount(0);
+  await expect(scroller).toBeFocused();
+
+  const beforeScroll = await scroller.evaluate((node) => node.scrollTop);
+  const beforePageY = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("PageDown");
+
+  await expect
+    .poll(() => scroller.evaluate((node) => node.scrollTop))
+    .toBeGreaterThan(beforeScroll);
+  expect(await page.evaluate(() => window.scrollY)).toBe(beforePageY);
+});

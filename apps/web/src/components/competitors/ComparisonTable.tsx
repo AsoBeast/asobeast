@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import {
   flexRender,
   useTable,
@@ -19,6 +19,10 @@ import {
   dataTableFeatures,
   type DataTableFeatures,
 } from "@/components/data-table/table-features";
+import {
+  useVirtualRows,
+  VirtualRowSpacer,
+} from "@/components/data-table/useVirtualRows";
 import { useStoredColumnVisibility } from "@/components/data-table/useStoredColumnVisibility";
 import { useUrlSorting } from "@/components/data-table/useUrlSorting";
 import {
@@ -53,12 +57,14 @@ const TOTALS_CELL = "h-9 align-middle";
 
 const MARKET_PIN = "w-24 min-w-24 max-w-24 bg-inherit md:sticky md:left-0";
 
+const KEYWORD_PIN = "bg-inherit md:w-77 md:min-w-77 md:max-w-77";
+
 function pinClasses(
   marketShown: boolean,
 ): Record<"head" | "cell", Record<string, string>> {
   const keywordPin = marketShown
-    ? "sticky left-0 bg-inherit md:left-24"
-    : "sticky left-0 bg-inherit";
+    ? `${KEYWORD_PIN} sticky left-0 md:left-24`
+    : `${KEYWORD_PIN} sticky left-0`;
   return {
     head: {
       market: `${MARKET_PIN} md:z-20`,
@@ -77,17 +83,38 @@ function MatrixSheet({
   table,
   pins,
   multiMarket,
+  resetKey,
   onClear,
 }: {
   table: TableInstance<DataTableFeatures, KeywordComparisonRow>;
   pins: ReturnType<typeof pinClasses>;
   multiMarket: boolean;
+  resetKey: string;
   onClear: () => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
+  const { virtualize, visible, before, after, measureElement } = useVirtualRows(
+    {
+      rows,
+      scrollRef,
+      resetKey,
+    },
+  );
+  const columnCount = table.getVisibleLeafColumns().length;
   return (
     <div className={SECTION_SHEET}>
-      <Table aria-rowcount={rows.length + (rows.length > 0 ? 2 : 1)}>
+      <Table
+        aria-rowcount={rows.length + 2}
+        containerRef={scrollRef}
+        scrollFocus="overflow"
+        scrollLabel="Comparison matrix"
+        containerClassName={
+          virtualize
+            ? "max-h-[70svh] overflow-y-auto scroll-pt-20 scroll-pb-16"
+            : undefined
+        }
+      >
         <TableCaption className="sr-only">
           Your keyword positions compared with each tracked competitor. Gap rows
           are keywords a competitor ranks for and you do not.
@@ -95,7 +122,7 @@ function MatrixSheet({
             ? " The market column names the storefront of each row."
             : null}
         </TableCaption>
-        <TableHeader>
+        <TableHeader className={virtualize ? "sticky top-0 z-20" : undefined}>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="bg-card">
               {headerGroup.headers.map((header) => (
@@ -116,8 +143,8 @@ function MatrixSheet({
         </TableHeader>
         <TableBody>
           {rows.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={table.getVisibleLeafColumns().length}>
+            <TableRow aria-rowindex={2}>
+              <TableCell colSpan={columnCount}>
                 <FilteredEmpty
                   title="No keywords match these filters"
                   onClear={onClear}
@@ -125,9 +152,12 @@ function MatrixSheet({
               </TableCell>
             </TableRow>
           ) : null}
-          {rows.map((row, index) => (
+          <VirtualRowSpacer height={before} columnCount={columnCount} />
+          {visible.map(({ index, row }) => (
             <TableRow
               key={row.id}
+              ref={virtualize ? measureElement : undefined}
+              data-index={index}
               aria-rowindex={index + 2}
               data-gap={row.original.gap || undefined}
               className="bg-card"
@@ -143,6 +173,7 @@ function MatrixSheet({
               ))}
             </TableRow>
           ))}
+          <VirtualRowSpacer height={after} columnCount={columnCount} />
         </TableBody>
         {rows.length > 0 ? (
           <DataTableFooter
@@ -231,6 +262,26 @@ export function ComparisonTable({
   });
   const rows = table.getRowModel().rows;
   const pins = pinClasses(table.getColumn("market")?.getIsVisible() ?? false);
+  const resetKey = useMemo(
+    () =>
+      JSON.stringify([
+        filters.q,
+        filters.vs,
+        filters.country,
+        knownSort ? sortParams.sort : null,
+        sortParams.dir,
+        onlyGaps,
+      ]),
+    [
+      filters.q,
+      filters.vs,
+      filters.country,
+      knownSort,
+      sortParams.sort,
+      sortParams.dir,
+      onlyGaps,
+    ],
+  );
 
   return (
     <div className={SECTION_BODY}>
@@ -256,6 +307,7 @@ export function ComparisonTable({
         table={table}
         pins={pins}
         multiMarket={multiMarket}
+        resetKey={resetKey}
         onClear={() => void setFilters(null)}
       />
     </div>

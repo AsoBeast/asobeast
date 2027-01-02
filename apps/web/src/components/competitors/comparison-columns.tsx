@@ -158,8 +158,8 @@ function KeywordCell({
   onOpenBreakdown: (keywordId: string, opener: HTMLElement) => void;
 }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="inline-flex items-center gap-2 font-medium">
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="inline-flex max-w-full min-w-0 items-center gap-2 font-medium">
         <button
           type="button"
           title={row.text}
@@ -168,7 +168,7 @@ function KeywordCell({
           onClick={(event) =>
             onOpenBreakdown(row.keywordId, event.currentTarget)
           }
-          className="max-w-32 truncate rounded-sm text-left font-medium underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:decoration-foreground md:max-w-64"
+          className="min-w-0 max-w-32 truncate rounded-sm text-left font-medium underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:decoration-foreground md:max-w-full"
         >
           {row.text}
         </button>
