@@ -42,6 +42,7 @@ export interface StoreFunnelInput {
   country?: string;
   firstDate: string | null;
   lastDate?: string | null;
+  reportedDates?: string[];
 }
 
 export type StoreFunnelMeasurement = Pick<
@@ -219,15 +220,18 @@ function funnelPoints(
     to = toDateKey(startOfUtcDay(today)),
     store,
     country,
+    reportedDates,
   }: StoreFunnelInput,
   through: string,
 ): StoreFunnelPoint[] {
   const byDate = rowsByDate(rows);
+  const reported = reportedDates && new Set(reportedDates);
   return Array.from({ length: days }, (_, index) => {
     const date = shiftDate(to, index - days + 1);
     return {
       date,
       complete: date <= through,
+      ...(reported ? { reported: reported.has(date) } : {}),
       ...pointCounts(byDate.get(date) ?? [], store, country),
     };
   });

@@ -469,6 +469,19 @@ describe('Store funnel (e2e)', () => {
       pageViews: 200,
       gets: 10,
     });
+    expect(point(de)?.reported).toBe(true);
+
+    await harness.prisma.storeFunnelDay.deleteMany({
+      where: { appId: play.id, territory: { not: 'all' } },
+    });
+    const late = await funnel(`/apps/${play.id}/funnel?days=30&country=de`);
+    expect(point(late)).toMatchObject({
+      complete: true,
+      reported: false,
+      total: { pageViews: 0 },
+    });
+    const whole = await funnel(`/apps/${play.id}/funnel?days=30`);
+    expect(point(whole)).toMatchObject({ complete: true, reported: true });
   });
 
   it('answers the month whose play report named no search terms and leaves it out once terms are named', async () => {

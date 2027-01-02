@@ -20,6 +20,7 @@ import {
   measureStoreFunnel,
   PLAY_ALL_MARKETS,
   type FunnelScope,
+  reportScope,
   type ReportScope,
   shiftDate,
   type FunnelDayRow,
@@ -107,12 +108,18 @@ export class StoreFunnelService {
     };
     if (!app.connected) return empty;
     const range = await this.range(appId);
-    const [rows, pageRows, termsMonth] = await Promise.all([
+    const [rows, reportedDates, pageRows, termsMonth] = await Promise.all([
       this.periodRows(
         app.id,
         period,
         dateOf(windowsFrom(reportedThrough(today, range.lastDate))),
         funnelScope(app.store, country),
+      ),
+      this.reportedDates(
+        app.id,
+        period.from,
+        reportScope(app.store, country),
+        period.to,
       ),
       this.pageRows(appId, today, country),
       this.noSearchTermsMonth(app, now),
@@ -128,6 +135,7 @@ export class StoreFunnelService {
         today,
         store: app.store,
         country,
+        reportedDates,
         ...range,
       }),
       ...(range.firstDate ? { reportedFrom: range.firstDate } : {}),
@@ -235,10 +243,15 @@ export class StoreFunnelService {
     appId: string,
     from: Date,
     scope: ReportScope,
+    to?: Date,
   ): Promise<string[]> {
     const days = await this.prisma.storeFunnelDay.groupBy({
       by: ['date'],
-      where: { appId, date: { gte: from }, ...scope },
+      where: {
+        appId,
+        date: { gte: from, ...(to ? { lte: to } : {}) },
+        ...scope,
+      },
     });
     return days.map((day) => toDateKey(day.date));
   }

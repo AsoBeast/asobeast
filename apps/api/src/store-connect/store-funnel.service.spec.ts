@@ -79,6 +79,13 @@ function build(overrides: Partial<Setup> = {}) {
   return { service, prisma };
 }
 
+type GroupByArgs = { by: string[]; where: { date: unknown } };
+
+const seriesReads = (prisma: ReturnType<typeof build>['prisma']) =>
+  prisma.storeFunnelDay.groupBy.mock.calls
+    .map(([args]: [GroupByArgs]) => args)
+    .filter((args) => args.by.includes('sourceType'));
+
 describe('StoreFunnelService', () => {
   it('answers connected false with empty series for a competitor', async () => {
     const { service, prisma } = build({
@@ -175,11 +182,7 @@ describe('StoreFunnelService', () => {
       NOW,
     );
 
-    expect(
-      prisma.storeFunnelDay.groupBy.mock.calls.map(
-        ([args]: [{ where: { date: unknown } }]) => args.where.date,
-      ),
-    ).toEqual([
+    expect(seriesReads(prisma).map((args) => args.where.date)).toEqual([
       {
         gte: new Date('2026-03-01T00:00:00.000Z'),
         lte: new Date('2026-03-31T00:00:00.000Z'),
@@ -251,7 +254,49 @@ describe('StoreFunnelService', () => {
 
       await service.report('app_1', { from: '2026-08-10', to }, NOW);
 
-      expect(prisma.storeFunnelDay.groupBy).toHaveBeenCalledTimes(queries);
+      expect(seriesReads(prisma)).toHaveLength(queries);
+    },
+  );
+
+  it.each([
+    ['GOOGLE_PLAY', undefined, { territory: 'all' }],
+    ['GOOGLE_PLAY', 'de', { territory: { not: 'all' } }],
+    ['APP_STORE', 'de', {}],
+  ])(
+    'marks the days the %s report of market %s holds no row for',
+    async (store, country, scope) => {
+      const { service, prisma } = build({
+        app: { id: 'app_1', store, isCompetitor: false },
+      });
+
+      const report = await service.report(
+        'app_1',
+        { from: '2026-10-09', to: '2026-10-11', country },
+        NOW,
+      );
+
+      expect(prisma.storeFunnelDay.groupBy).toHaveBeenCalledWith({
+        by: ['date'],
+        where: {
+          appId: 'app_1',
+          date: {
+            gte: new Date('2026-10-09T00:00:00.000Z'),
+            lte: new Date('2026-10-11T00:00:00.000Z'),
+          },
+          ...scope,
+        },
+      });
+      expect(
+        report.points.map(({ date, complete, reported }) => [
+          date,
+          complete,
+          reported,
+        ]),
+      ).toEqual([
+        ['2026-10-09', true, false],
+        ['2026-10-10', true, true],
+        ['2026-10-11', true, false],
+      ]);
     },
   );
 

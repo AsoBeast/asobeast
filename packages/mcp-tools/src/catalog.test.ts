@@ -362,7 +362,11 @@ describe("store_funnel", () => {
     "before reportedFrom or after completeThrough",
     "search is not reported, so read total",
     "never the chosen period",
-    "connected false",
+    "reported false marks a day the console sent no report for",
+    "smaller countries together as Other",
+    "keep filling in for about a week",
+    "10 July 2026",
+    "or the connection is broken",
     "only for the weeks you compare",
   ])("tells the model %s", (phrase) => {
     expect(toolByName("store_funnel")?.description).toContain(phrase);
