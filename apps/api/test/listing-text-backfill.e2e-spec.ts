@@ -218,7 +218,8 @@ describe('ListingTextBackfillService (e2e)', () => {
     ]);
 
     const processed = await backfill.backfill(now);
-    expect(processed).toBeGreaterThan(0);
+    expect(processed.count).toBeGreaterThan(0);
+    expect(processed.complete).toBe(true);
 
     const storedRows = await prisma.listingText.findMany({
       where: { appId: appRow.id },
@@ -255,7 +256,8 @@ describe('ListingTextBackfillService (e2e)', () => {
     const textsBeforeSecondRun = await prisma.listingText.count({
       where: { appId: appRow.id },
     });
-    await backfill.backfill(now);
+    const secondRun = await backfill.backfill(now);
+    expect(secondRun).toEqual({ count: 0, complete: true });
     const textsAfterSecondRun = await prisma.listingText.count({
       where: { appId: appRow.id },
     });
@@ -333,8 +335,8 @@ describe('ListingTextBackfillService (e2e)', () => {
     expect(outsideWindow.beforeTextId).toBeNull();
     expect(outsideWindow.afterTextId).toBeNull();
 
-    const secondRunCount = await backfill.backfill(now);
-    expect(secondRunCount).toBe(0);
+    const secondRun = await backfill.backfill(now);
+    expect(secondRun).toEqual({ count: 0, complete: true });
   });
 
   it('skips an already backfilled app on later runs when no new snapshot or unlinked event arrives', async () => {
@@ -357,7 +359,7 @@ describe('ListingTextBackfillService (e2e)', () => {
     });
 
     const firstRun = await backfill.backfill(now);
-    expect(firstRun).toBe(1);
+    expect(firstRun).toEqual({ count: 1, complete: true });
 
     await prisma.appSnapshot.create({
       data: {
@@ -373,7 +375,7 @@ describe('ListingTextBackfillService (e2e)', () => {
     });
 
     const secondRun = await backfill.backfill(now);
-    expect(secondRun).toBe(0);
+    expect(secondRun).toEqual({ count: 0, complete: true });
 
     const texts = await prisma.listingText.findMany({
       where: { appId: appRow.id },

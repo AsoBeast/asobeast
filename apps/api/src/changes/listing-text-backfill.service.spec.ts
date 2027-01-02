@@ -62,9 +62,9 @@ describe('ListingTextBackfillService', () => {
       .mockResolvedValueOnce([{ id: 'app_empty' }])
       .mockResolvedValueOnce([{ latestSnapshotAt: null }]);
 
-    const count = await service.backfill(NOW);
+    const result = await service.backfill(NOW);
 
-    expect(count).toBe(0);
+    expect(result).toEqual({ count: 0, complete: true });
     expect(prisma.listingText.createMany).not.toHaveBeenCalled();
     expect(prisma.changeEvent.findFirst).not.toHaveBeenCalled();
     expect(prisma.changeEvent.updateMany).not.toHaveBeenCalled();
@@ -78,9 +78,9 @@ describe('ListingTextBackfillService', () => {
       .mockResolvedValueOnce([{ latestTextAt: T2 }]);
     prisma.changeEvent.findFirst.mockResolvedValue(null);
 
-    const count = await service.backfill(NOW);
+    const result = await service.backfill(NOW);
 
-    expect(count).toBe(0);
+    expect(result).toEqual({ count: 0, complete: true });
     expect(prisma.changeEvent.findFirst).toHaveBeenCalledWith({
       where: {
         appId: 'app_done',
@@ -125,9 +125,9 @@ describe('ListingTextBackfillService', () => {
       { id: 'lt_2', hash: afterHash },
     ]);
 
-    const count = await service.backfill(NOW);
+    const result = await service.backfill(NOW);
 
-    expect(count).toBe(1);
+    expect(result).toEqual({ count: 1, complete: true });
     expect(prisma.changeEvent.findFirst).toHaveBeenCalledWith({
       where: {
         appId: 'app_1',
@@ -179,9 +179,9 @@ describe('ListingTextBackfillService', () => {
       { id: 'lt_new', hash: afterHash },
     ]);
 
-    const count = await service.backfill(NOW);
+    const result = await service.backfill(NOW);
 
-    expect(count).toBe(4);
+    expect(result).toEqual({ count: 4, complete: true });
     expect(prisma.listingText.createMany).toHaveBeenCalledWith({
       data: [
         {
@@ -249,9 +249,9 @@ describe('ListingTextBackfillService', () => {
       { id: 'lt_latest', hash: afterHash },
     ]);
 
-    const count = await service.backfill(NOW);
+    const result = await service.backfill(NOW);
 
-    expect(count).toBe(1);
+    expect(result).toEqual({ count: 1, complete: true });
     expect(prisma.changeEvent.updateMany).toHaveBeenCalledTimes(1);
     expect(prisma.changeEvent.updateMany).toHaveBeenCalledWith({
       where: { id: 'ev_after_only', afterTextId: null },
@@ -283,9 +283,9 @@ describe('ListingTextBackfillService', () => {
     prisma.listingText.findMany.mockResolvedValue([]);
     prisma.listingText.upsert.mockResolvedValue({ id: 'lt_fresh' });
 
-    const count = await service.backfill(NOW);
+    const result = await service.backfill(NOW);
 
-    expect(count).toBe(1);
+    expect(result).toEqual({ count: 1, complete: true });
     expect(prisma.listingText.upsert).toHaveBeenCalledWith({
       where: {
         appId_field_hash: {
@@ -327,13 +327,41 @@ describe('ListingTextBackfillService', () => {
         return Promise.resolve([{ latestSnapshotAt: null }]);
       });
 
-    const count = await service.backfill(NOW, { clock });
+    const result = await service.backfill(NOW, { clock });
 
-    expect(count).toBe(0);
+    expect(result).toEqual({ count: 0, complete: false });
     expect(warn).toHaveBeenCalledWith(
       'listing text backfill stopped at its time budget and will continue on the next run',
     );
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
+    warn.mockRestore();
+  });
+
+  it('stops inside snapshot text storage when the time budget elapses', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    const { service, prisma } = buildService();
+    let clockMs = 0;
+    const clock = jest.fn(() => clockMs);
+
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{ id: 'app_1' }, { id: 'app_2' }])
+      .mockResolvedValueOnce([{ latestSnapshotAt: T2 }])
+      .mockResolvedValueOnce([{ latestTextAt: null }])
+      .mockImplementationOnce(() => {
+        clockMs += BACKFILL_BUDGET_MS;
+        return Promise.resolve([
+          { field: 'description', text: 'Body', hash: textHash('Body') },
+        ]);
+      });
+    prisma.listingText.createMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.backfill(NOW, { clock });
+
+    expect(result).toEqual({ count: 1, complete: false });
+    expect(prisma.listingText.createMany).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'listing text backfill stopped at its time budget and will continue on the next run',
+    );
     warn.mockRestore();
   });
 
@@ -380,9 +408,9 @@ describe('ListingTextBackfillService', () => {
       return Promise.resolve({ count: 1 });
     });
 
-    const count = await service.backfill(NOW, { clock });
+    const result = await service.backfill(NOW, { clock });
 
-    expect(count).toBe(1);
+    expect(result).toEqual({ count: 1, complete: false });
     expect(prisma.changeEvent.updateMany).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
       'listing text backfill stopped at its time budget and will continue on the next run',

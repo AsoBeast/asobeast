@@ -82,13 +82,13 @@ const buildPrisma = () => ({
 
 const crossTenant = new CrossTenantAccess(new WorkspaceContext());
 const backfill = {
-  backfill: jest.fn<Promise<number>, [Date?]>(),
+  backfill: jest.fn<Promise<{ count: number; complete: boolean }>, [Date?]>(),
 };
 
 beforeEach(() => {
   rankings.mockReset().mockResolvedValue(1);
   snapshots.mockReset().mockResolvedValue(5);
-  backfill.backfill.mockReset().mockResolvedValue(0);
+  backfill.backfill.mockReset().mockResolvedValue({ count: 0, complete: true });
 });
 
 describe('RetentionService', () => {
@@ -1031,8 +1031,9 @@ describe('RetentionService session pruning', () => {
 
 describe('RetentionService listing text backfill', () => {
   it('runs the listing text backfill before pruning change events and snapshots', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
     const prisma = buildPrisma();
-    backfill.backfill.mockResolvedValue(3);
+    backfill.backfill.mockResolvedValue({ count: 3, complete: true });
     const service = new RetentionService(
       buildConfig({ RETENTION_CHANGE_EVENTS_DAYS: 30 }),
       prisma as unknown as PrismaService,
@@ -1045,16 +1046,48 @@ describe('RetentionService listing text backfill', () => {
     expect(deleted.listingText).toBe(3);
     expect(deleted.changeEvent).toBe(4);
     expect(deleted.appSnapshot).toBe(5);
+    expect(warnSpy).not.toHaveBeenCalled();
     expect(backfill.backfill.mock.invocationCallOrder[0]).toBeLessThan(
       prisma.changeEvent.deleteMany.mock.invocationCallOrder[0],
     );
     expect(backfill.backfill.mock.invocationCallOrder[0]).toBeLessThan(
       snapshots.mock.invocationCallOrder[0],
     );
+    warnSpy.mockRestore();
+  });
+
+  it('skips pruning change events and snapshots when the backfill does not finish while still running other rules', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    const prisma = buildPrisma();
+    backfill.backfill.mockResolvedValue({ count: 2, complete: false });
+    const service = new RetentionService(
+      buildConfig({
+        RETENTION_CHANGE_EVENTS_DAYS: 30,
+        RETENTION_SNAPSHOTS_DAYS: 180,
+      }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+      backfill as unknown as ListingTextBackfillService,
+    );
+
+    const deleted = await service.prune();
+
+    expect(deleted.listingText).toBe(2);
+    expect(deleted.changeEvent).toBeUndefined();
+    expect(deleted.appSnapshot).toBeUndefined();
+    expect(prisma.changeEvent.deleteMany).not.toHaveBeenCalled();
+    expect(snapshots).not.toHaveBeenCalled();
+    expect(deleted.session).toBe(16);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(
+      'retention skipped changeEvent and appSnapshot because the listing text backfill did not finish',
+    );
+    warnSpy.mockRestore();
   });
 
   it('skips pruning change events and snapshots when the backfill throws while still running other rules', async () => {
     const errorSpy = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
     const prisma = buildPrisma();
     const failure = new Error('backfill failed');
     backfill.backfill.mockRejectedValue(failure);
@@ -1080,6 +1113,11 @@ describe('RetentionService listing text backfill', () => {
       'retention listingText failed',
       failure,
     );
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(
+      'retention skipped changeEvent and appSnapshot because the listing text backfill failed',
+    );
     errorSpy.mockRestore();
+    warnSpy.mockRestore();
   });
 });

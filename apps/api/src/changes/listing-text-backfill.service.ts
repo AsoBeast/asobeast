@@ -21,10 +21,17 @@ import {
 import { textHash } from './listing-texts';
 
 export const BACKFILL_BUDGET_MS = 10 * 60 * 1000;
+const BUDGET_WARNING =
+  'listing text backfill stopped at its time budget and will continue on the next run';
 
 export interface BackfillOptions {
   budgetMs?: number;
   clock?: () => number;
+}
+
+export interface BackfillResult {
+  count: number;
+  complete: boolean;
 }
 
 interface BackfillBudget {
@@ -91,7 +98,10 @@ export class ListingTextBackfillService {
     private readonly crossTenant: CrossTenantAccess,
   ) {}
 
-  backfill(now = new Date(), options: BackfillOptions = {}): Promise<number> {
+  backfill(
+    now = new Date(),
+    options: BackfillOptions = {},
+  ): Promise<BackfillResult> {
     return this.crossTenant.becauseThisWorkIsNotOwnedByOneWorkspace(
       'listing text backfill reads every workspace',
       () => this.backfillEveryApp(now, options),
@@ -101,7 +111,7 @@ export class ListingTextBackfillService {
   private async backfillEveryApp(
     now: Date,
     options: BackfillOptions,
-  ): Promise<number> {
+  ): Promise<BackfillResult> {
     const clock = options.clock ?? (() => Date.now());
     const budget: BackfillBudget = {
       startedAt: clock(),
@@ -117,23 +127,22 @@ export class ListingTextBackfillService {
     `;
 
     let total = 0;
+    let complete = true;
     for (const { id } of apps) {
       if (budgetExhausted(budget)) {
-        this.logger.warn(
-          'listing text backfill stopped at its time budget and will continue on the next run',
-        );
+        complete = false;
+        this.logger.warn(BUDGET_WARNING);
         break;
       }
       const result = await this.backfillApp(id, windowStart, budget);
       total += result.count;
       if (result.exhausted) {
-        this.logger.warn(
-          'listing text backfill stopped at its time budget and will continue on the next run',
-        );
+        complete = false;
+        this.logger.warn(BUDGET_WARNING);
         break;
       }
     }
-    return total;
+    return { count: total, complete };
   }
 
   private async backfillApp(

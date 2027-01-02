@@ -17,6 +17,8 @@ const SCREENSHOT_TEXT_DAYS = 90;
 const ABANDONED_RESERVATION_MS = 60 * 60 * 1000;
 const BACKFILL_DEPENDENTS = new Set(['changeEvent', 'appSnapshot']);
 
+type SkipHistoryReason = 'failed' | 'incomplete';
+
 @Injectable()
 export class RetentionService {
   private readonly logger = new Logger(RetentionService.name);
@@ -45,7 +47,13 @@ export class RetentionService {
       ['shelfEntry', () => this.pruneShelfEntries(now)],
       ['categoryRank', () => this.pruneCategoryRanks(now)],
       ['chartCapture', () => this.pruneChartCaptures(now)],
-      ['listingText', () => this.listingTextBackfill.backfill(now)],
+      [
+        'listingText',
+        () =>
+          this.backfillListingText(now, () => {
+            skipHistoryReason = 'incomplete';
+          }),
+      ],
       ['changeEvent', () => this.pruneChangeEvents(now)],
       ['appSnapshot', () => this.pruneSnapshots(now)],
       ['alertDelivery', () => this.pruneDeliveries(now)],
@@ -65,9 +73,14 @@ export class RetentionService {
 
     const deleted: Record<string, number> = {};
     let succeeded = 0;
-    let skipHistoryPrune = false;
+    let skipHistoryReason: SkipHistoryReason | null = null;
+    let warnedSkipHistory = false;
     for (const [table, run] of rules) {
-      if (skipHistoryPrune && BACKFILL_DEPENDENTS.has(table)) {
+      if (skipHistoryReason !== null && BACKFILL_DEPENDENTS.has(table)) {
+        if (!warnedSkipHistory) {
+          warnedSkipHistory = true;
+          this.warnSkippedHistory(skipHistoryReason);
+        }
         continue;
       }
       try {
@@ -75,7 +88,7 @@ export class RetentionService {
         succeeded += 1;
       } catch (error) {
         if (table === 'listingText') {
-          skipHistoryPrune = true;
+          skipHistoryReason = 'failed';
         }
         this.logger.error(`retention ${table} failed`, error);
       }
@@ -87,6 +100,27 @@ export class RetentionService {
 
     this.logger.log(`retention ${JSON.stringify(deleted)}`);
     return deleted;
+  }
+
+  private async backfillListingText(
+    now: Date,
+    onIncomplete: () => void,
+  ): Promise<number> {
+    const { count, complete } = await this.listingTextBackfill.backfill(now);
+    if (!complete) {
+      onIncomplete();
+    }
+    return count;
+  }
+
+  private warnSkippedHistory(reason: SkipHistoryReason): void {
+    const why =
+      reason === 'failed'
+        ? 'the listing text backfill failed'
+        : 'the listing text backfill did not finish';
+    this.logger.warn(
+      `retention skipped changeEvent and appSnapshot because ${why}`,
+    );
   }
 
   private cutoff(days: number, now: Date): Date {
