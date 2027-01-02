@@ -609,9 +609,9 @@ describe('a drop after your change that gets deeper', () => {
   );
 
   it.each([
-    { searchChangedOn: 1, deeperOn: 22, day: 27 },
-    { searchChangedOn: 2, deeperOn: 24, day: 29 },
-    { searchChangedOn: 10, deeperOn: 24, day: 29 },
+    { searchChangedOn: 1, deeperOn: 22, day: 28 },
+    { searchChangedOn: 2, deeperOn: 24, day: 30 },
+    { searchChangedOn: 10, deeperOn: 24, day: 30 },
   ])(
     'opens the fall of day $deeperOn when a search change on day $searchChangedOn keeps the first drop from being judged',
     ({ searchChangedOn, deeperOn, day }) => {

@@ -2,6 +2,7 @@ import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionContextApp } from '../action-context';
 import { checkedThrough, comparableVisibility } from './comparable-visibility';
 import {
+  canConfirm,
   DROP_CONFIRMING_DAYS,
   DROP_CONFIRMING_WINDOW,
 } from './confirmed-checks';
@@ -9,7 +10,7 @@ import { FilledFrom, filledRankings } from './filled-checks';
 import { listedDays } from './listed-days';
 
 type RankingDays = ActionContextApp['rankingDaysByKeyword'];
-type DayState = 'low' | 'between' | 'recovered' | null;
+type DayState = 'low' | 'between' | 'recovered' | 'unclear' | null;
 
 export interface KeywordsOnsetInput {
   keywords: readonly Pick<TrackedKeywordItem, 'keywordId'>[];
@@ -36,7 +37,7 @@ function lastRun(dates: readonly string[], stateOf: RunStateOf): string[] {
   let previous: RunState = null;
   for (const date of [...dates].sort()) {
     const state = stateOf(date);
-    if (state === null) continue;
+    if (state === null || state === 'unclear') continue;
     const confirmed = state === 'seems-recovered' && previous === state;
     if (state === 'recovered' || confirmed) run = [];
     else if (state === 'low') run.push(date);
@@ -45,21 +46,26 @@ function lastRun(dates: readonly string[], stateOf: RunStateOf): string[] {
   return run;
 }
 
-function newestStates(
-  dates: readonly string[],
-  stateOf: StateOf,
-): NonNullable<DayState>[] {
-  const newest: NonNullable<DayState>[] = [];
+interface JudgedDay {
+  date: string;
+  state: NonNullable<DayState>;
+}
+
+function newestJudged(dates: readonly string[], stateOf: StateOf): JudgedDay[] {
+  const window: JudgedDay[] = [];
   for (const date of [...dates].sort().reverse()) {
-    if (newest.length === DROP_CONFIRMING_WINDOW) break;
+    const [newest] = window;
+    if (window.length === DROP_CONFIRMING_WINDOW) break;
+    if (newest && !canConfirm(date, newest.date)) break;
     const state = stateOf(date);
-    if (state !== null) newest.push(state);
+    if (state === null || (!newest && state === 'unclear')) continue;
+    window.push({ date, state });
   }
-  return newest;
+  return window;
 }
 
 function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
-  const newest = newestStates(dates, stateOf);
+  const newest = newestJudged(dates, stateOf).map(({ state }) => state);
   const recovered = newest.indexOf('recovered');
   const sinceRecovery = recovered < 0 ? newest : newest.slice(0, recovered);
   return (
@@ -105,9 +111,8 @@ function visibilityStates({
     if (comparison === null) return null;
     const complete = comparison.keywords >= measured;
     const low = comparison.before - comparison.after >= minDrop;
-    if (!complete) {
-      return low && comparison.keywords >= mostOf(measured) ? 'low' : null;
-    }
+    if (comparison.keywords < mostOf(measured)) return null;
+    if (!complete) return low ? 'low' : 'unclear';
     if (comparison.after >= comparison.before - recoveryTolerance) {
       return 'recovered';
     }
@@ -208,7 +213,7 @@ function keywordStates(input: KeywordsOnsetInput): StateOf {
     const { checked, below } = on(date);
     if (checked < minChecked) return null;
     if (below >= minKeywords) return 'low';
-    return checked < judged ? null : 'recovered';
+    return checked < judged ? 'unclear' : 'recovered';
   };
 }
 
