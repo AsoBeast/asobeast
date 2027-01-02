@@ -137,6 +137,15 @@ describe('judgeField', () => {
     expect(field.segments).toEqual([]);
   });
 
+  it('says a field was not read instead of judging it empty', () => {
+    const surface = { field: 'subtitle' as const, value: '' };
+    const judged = (unread?: boolean) =>
+      judgeField({ ...surface, unread }, 'habit', ['habit'], true);
+
+    expect(judged(true)).toMatchObject({ phrase: false, unread: true });
+    expect(judged()).not.toHaveProperty('unread');
+  });
+
   it('builds no segments when asked not to', () => {
     expect(
       judgeField(

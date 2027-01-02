@@ -76,7 +76,7 @@ Changing your password from the account menu ends every other session, by bumpin
 
 ## How are sign in attempts throttled?
 
-The authentication endpoints are rate limited per [client address](/api-reference/rate-limits#limits-are-per-workspace).
+The authentication endpoints are rate limited per [client address](/api-reference/rate-limits#limits-are-per-workspace), and the ones that need a sign in, such as changing a password, per workspace.
 
 | Endpoints | Attempts allowed |
 | --- | --- |
@@ -191,7 +191,7 @@ Data belongs to the customer; capacity is what the plan pays for. An unentitled 
 
 A workspace that never held a plan is the exception: its owner is sent to the billing wall from every page, because there is nothing to read yet. Every other unentitled workspace keeps its reads as the table says.
 
-Reads stay open only to a browser session. A personal API token keeps the account, plan and upgrade routes, the account export among them, so a script can still take the data out, and is refused everywhere else, because the token surface is part of what the plan sells. Nothing is deleted when entitlement lapses.
+Reads stay open only to a browser session. A personal API token keeps the account and plan routes, the account export among them, so a script can still take the data out, and is refused everywhere else, because the token surface is part of what the plan sells. Nothing is deleted when entitlement lapses.
 
 ## Team members
 

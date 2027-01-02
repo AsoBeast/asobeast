@@ -3,6 +3,96 @@
 All notable changes to asobeast are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [2.4.0](https://github.com/AsoBeast/asobeast/compare/v2.3.0...v2.4.0) (2027-01-02)
+
+
+### Features
+
+* **alerts:** word alert email times in the recipient's time zone ([#1285](https://github.com/AsoBeast/asobeast/issues/1285)) ([6adcb18](https://github.com/AsoBeast/asobeast/commit/6adcb1865073ab847f1d74f3cc22c48112498766))
+* **api:** add admin AI provider settings endpoints and resolver ([#1220](https://github.com/AsoBeast/asobeast/issues/1220)) ([d15d140](https://github.com/AsoBeast/asobeast/commit/d15d140ff63d99a2456cdd8196b7d67f7d9d5819))
+* **web:** add a report page for one app ([#1289](https://github.com/AsoBeast/asobeast/issues/1289)) ([86163a2](https://github.com/AsoBeast/asobeast/commit/86163a21e522cfb067b40776985cc5af0a623245))
+* **web:** add admin AI provider settings page ([#1334](https://github.com/AsoBeast/asobeast/issues/1334)) ([d8829ea](https://github.com/AsoBeast/asobeast/commit/d8829ea4a0a642916f6fba674710631c589d6dab))
+* **web:** finish the app report and link to it ([#1290](https://github.com/AsoBeast/asobeast/issues/1290)) ([cc49c2e](https://github.com/AsoBeast/asobeast/commit/cc49c2e9377451486e6ee243d9e5d223f1381d46))
+
+
+### Bug Fixes
+
+* **actions:** keep an unexplained drop open while its keywords are down ([#1374](https://github.com/AsoBeast/asobeast/issues/1374)) ([8114d7e](https://github.com/AsoBeast/asobeast/commit/8114d7e2006f5743d85201b5d63e6d581f4202be))
+* **actions:** keep one action for one ranking drop ([#1394](https://github.com/AsoBeast/asobeast/issues/1394)) ([0b9cc2f](https://github.com/AsoBeast/asobeast/commit/0b9cc2ffbda5d92139a71a5b3e3d36212e8f1827))
+* **actions:** keep the AI summary of a waiting action from advising it ([#1383](https://github.com/AsoBeast/asobeast/issues/1383)) ([8aacfb6](https://github.com/AsoBeast/asobeast/commit/8aacfb6dc52b6029fdb2024540e70f327dc9b8d4))
+* **actions:** keep the figures of an open rank drop through one bad day ([#1379](https://github.com/AsoBeast/asobeast/issues/1379)) ([7104258](https://github.com/AsoBeast/asobeast/commit/7104258f8410174e07816d5770a4d5bd45718bee))
+* **actions:** keep the trend of a rank drop through one bad day ([#1391](https://github.com/AsoBeast/asobeast/issues/1391)) ([275e374](https://github.com/AsoBeast/asobeast/commit/275e374412809cf25d932f4ed4dd89e8cf8013a9))
+* **actions:** wait for a second day before reporting a rank drop ([#1297](https://github.com/AsoBeast/asobeast/issues/1297)) ([1eddddd](https://github.com/AsoBeast/asobeast/commit/1edddddea99d6d385e7df96e89a99ab29276ead3))
+* **actions:** word advice so it can be followed as written ([#1302](https://github.com/AsoBeast/asobeast/issues/1302)) ([b7a44a3](https://github.com/AsoBeast/asobeast/commit/b7a44a34d6ade06054a13dcfc4813647fd6b61e7))
+* **analytics:** leave false audit moves out of the weekly digest ([#1382](https://github.com/AsoBeast/asobeast/issues/1382)) ([5fce76b](https://github.com/AsoBeast/asobeast/commit/5fce76b95337e6f6cca74830e01cebdb8b014a52))
+* **analytics:** load the dashboard history of very large workspaces ([#1429](https://github.com/AsoBeast/asobeast/issues/1429)) ([cc13780](https://github.com/AsoBeast/asobeast/commit/cc137806232f0e2e27d0eb4d001a60ec427a1c44))
+* **api:** answer the conversion and capacity reports on long histories ([#1282](https://github.com/AsoBeast/asobeast/issues/1282)) ([15973b6](https://github.com/AsoBeast/asobeast/commit/15973b6979c15c58477351b588b5dec475af5e29))
+* **api:** answer the stripe webhook at once while redis is away ([#1419](https://github.com/AsoBeast/asobeast/issues/1419)) ([fbd2dec](https://github.com/AsoBeast/asobeast/commit/fbd2dec5781eb7dfede8921ee8fbfc81b5d693f0))
+* **api:** keep serving requests while redis refuses writes ([#1403](https://github.com/AsoBeast/asobeast/issues/1403)) ([ade1fa7](https://github.com/AsoBeast/asobeast/commit/ade1fa7121a09429dd30e4c59997b927092922d7))
+* **api:** record a downgrade scheduled at stripe when reconciling ([#1422](https://github.com/AsoBeast/asobeast/issues/1422)) ([d0f7b95](https://github.com/AsoBeast/asobeast/commit/d0f7b95a5bebb46d34452165e5fe3abeafb7f40d))
+* **audit:** advise no leftovers of a claim keyword ([#1377](https://github.com/AsoBeast/asobeast/issues/1377)) ([7c7cf74](https://github.com/AsoBeast/asobeast/commit/7c7cf74c980bf8b27c8cc9fc5a229898145d5b07))
+* **audit:** leave an unread subtitle out of the score and the advice ([#1376](https://github.com/AsoBeast/asobeast/issues/1376)) ([16a69cb](https://github.com/AsoBeast/asobeast/commit/16a69cb4b7e51f8cc929bce27a0c5cbf564bff2c))
+* **audit:** stop marking listings down for what is not wrong ([#1299](https://github.com/AsoBeast/asobeast/issues/1299)) ([fecdeb3](https://github.com/AsoBeast/asobeast/commit/fecdeb374296b43b4b3eadca93910ed84c4809b3))
+* **auth:** ask for a signed in session to open billing ([#1408](https://github.com/AsoBeast/asobeast/issues/1408)) ([836540f](https://github.com/AsoBeast/asobeast/commit/836540f954331dbe25e5d3b809b5c1c017a86f1b))
+* **auth:** leave the detected time zone out of the export ([#1404](https://github.com/AsoBeast/asobeast/issues/1404)) ([295cdbb](https://github.com/AsoBeast/asobeast/commit/295cdbb570b7e4f86515e8083b25843717a6127e))
+* **auth:** let a session sign out once the day is spent ([#1390](https://github.com/AsoBeast/asobeast/issues/1390)) ([a7f3879](https://github.com/AsoBeast/asobeast/commit/a7f38791ec8acf9996dde4c337ccac31fc29ae47))
+* **auth:** let a signed in person stop a token that spends every limit ([#1413](https://github.com/AsoBeast/asobeast/issues/1413)) ([0a2001a](https://github.com/AsoBeast/asobeast/commit/0a2001a0c44f3c1b630caed2cd3af4b1a75c5829))
+* **auth:** let an owner out of daily requests open billing ([#1375](https://github.com/AsoBeast/asobeast/issues/1375)) ([fdd3332](https://github.com/AsoBeast/asobeast/commit/fdd3332457b0f24c3202156849b718e01b5cc199))
+* **auth:** let an owner out of daily requests stop an api token ([#1397](https://github.com/AsoBeast/asobeast/issues/1397)) ([875914c](https://github.com/AsoBeast/asobeast/commit/875914cdc9b0feac98d1ee5a96a7b491cb865b58))
+* **auth:** stop early page exits from locking a workspace out ([#1310](https://github.com/AsoBeast/asobeast/issues/1310)) ([95c8315](https://github.com/AsoBeast/asobeast/commit/95c83152d3e0571ecdbcd95f7052de00d8a743ac))
+* **jobs:** finish the daily run when one workspace fails ([#1407](https://github.com/AsoBeast/asobeast/issues/1407)) ([dbbdaa1](https://github.com/AsoBeast/asobeast/commit/dbbdaa1dc60a6004dbddf7475ad2966005628fd3))
+* **jobs:** keep the daily run from getting redis killed ([#1329](https://github.com/AsoBeast/asobeast/issues/1329)) ([66e717b](https://github.com/AsoBeast/asobeast/commit/66e717bcb37f30c7b058c41bfb11cf927a904f15))
+* **jobs:** log a full redis once instead of on every retry ([#1331](https://github.com/AsoBeast/asobeast/issues/1331)) ([5d70cb0](https://github.com/AsoBeast/asobeast/commit/5d70cb054ed24dfeeaeef42195634e352c38c3e6))
+* **keywords:** ask about App Store names a title does not show ([#1307](https://github.com/AsoBeast/asobeast/issues/1307)) ([0aef9fc](https://github.com/AsoBeast/asobeast/commit/0aef9fcc9d50047034d1a55730976986822fe524))
+* **keywords:** ask before suggesting another app's name ([#1298](https://github.com/AsoBeast/asobeast/issues/1298)) ([c5a08df](https://github.com/AsoBeast/asobeast/commit/c5a08dfa44cf8d76e9e171d45ad2ce1e98d58745))
+* **keywords:** keep the keywords page of very large apps from timing out ([#1333](https://github.com/AsoBeast/asobeast/issues/1333)) ([be1f737](https://github.com/AsoBeast/asobeast/commit/be1f737dad151db3c46a2d9b943b2191cf2f0175))
+* **keywords:** tag every selected keyword in one request ([#1323](https://github.com/AsoBeast/asobeast/issues/1323)) ([6ad1e60](https://github.com/AsoBeast/asobeast/commit/6ad1e603fc43ec0e7db6ce7831b11853d70eb596))
+* **metadata:** keep captions when a screenshot read times out ([#1328](https://github.com/AsoBeast/asobeast/issues/1328)) ([dab33be](https://github.com/AsoBeast/asobeast/commit/dab33bee26cea04eb1b78cd03721a69ee3030f71))
+* **metadata:** keep claims to be the best out of app store drafts ([#1355](https://github.com/AsoBeast/asobeast/issues/1355)) ([2d0d325](https://github.com/AsoBeast/asobeast/commit/2d0d3258a82c81b5dbac3ef52fdaed9384ea81f8))
+* **metadata:** keep the captions after an undeliverable screenshot ([#1385](https://github.com/AsoBeast/asobeast/issues/1385)) ([53d1f4c](https://github.com/AsoBeast/asobeast/commit/53d1f4cdc463f66a2c8f34d2c086b9d4d2f1af8d))
+* **metadata:** never suggest a claim the app cannot back ([#1301](https://github.com/AsoBeast/asobeast/issues/1301)) ([d588f9a](https://github.com/AsoBeast/asobeast/commit/d588f9a7cf554cee1e74434d4ebac2b07edbeee4))
+* **metadata:** stop calling tiny words repeats ([#1300](https://github.com/AsoBeast/asobeast/issues/1300)) ([ddebca6](https://github.com/AsoBeast/asobeast/commit/ddebca63d63381ae63cd3b852cdc7ebb0c164862))
+* **metadata:** stop the suggested keyword field from wasting room ([#1309](https://github.com/AsoBeast/asobeast/issues/1309)) ([45b1adf](https://github.com/AsoBeast/asobeast/commit/45b1adf54313eed1b1c2742151ccee4a426b6d77))
+* **providers:** proxy App Store product pages and reject redirects ([#1222](https://github.com/AsoBeast/asobeast/issues/1222)) ([1af24bb](https://github.com/AsoBeast/asobeast/commit/1af24bbda0738c10a05312e924004972e2e822d1))
+* **shared:** raise the indie read budget to 600 a minute ([#1322](https://github.com/AsoBeast/asobeast/issues/1322)) ([82b8870](https://github.com/AsoBeast/asobeast/commit/82b8870d2e69b79ec2266efdd00747fab55193c0))
+* **shared:** recognise more ways to promise no ads ([#1381](https://github.com/AsoBeast/asobeast/issues/1381)) ([7c4d177](https://github.com/AsoBeast/asobeast/commit/7c4d177850c5266dff1b542cabbd68b4275ee4d0))
+* **shared:** split a keyword field at every comma people type ([#1386](https://github.com/AsoBeast/asobeast/issues/1386)) ([c663490](https://github.com/AsoBeast/asobeast/commit/c663490cebb317656ef9c0e180f1d28927680caa))
+* **web:** check the plan with stripe after the billing portal ([#1418](https://github.com/AsoBeast/asobeast/issues/1418)) ([e852417](https://github.com/AsoBeast/asobeast/commit/e852417781c76bbe714ed0524c4e62e56dab9a96))
+* **web:** complete the pages of very large apps by themselves ([#1427](https://github.com/AsoBeast/asobeast/issues/1427)) ([b6027f3](https://github.com/AsoBeast/asobeast/commit/b6027f34215a2b609a051ee8e73dd246b5fa83d8))
+* **web:** follow the first run in an open report ([#1378](https://github.com/AsoBeast/asobeast/issues/1378)) ([d328b38](https://github.com/AsoBeast/asobeast/commit/d328b38d52a1de5876222bb70032ce0b20ebfc84))
+* **web:** keep a reply typed before the page is ready ([#1412](https://github.com/AsoBeast/asobeast/issues/1412)) ([5047917](https://github.com/AsoBeast/asobeast/commit/5047917aa0df2a4eb46b09c398c0060d053e910c))
+* **web:** keep the tag picker on screen with many tags ([#1384](https://github.com/AsoBeast/asobeast/issues/1384)) ([3e30d30](https://github.com/AsoBeast/asobeast/commit/3e30d30140205713c7ddacdb7443ba20293b65f1))
+* **web:** leave for the sign in page when the session already ended ([875914c](https://github.com/AsoBeast/asobeast/commit/875914cdc9b0feac98d1ee5a96a7b491cb865b58))
+* **web:** let pages and keyword edits wait out a busy server ([e7c92cf](https://github.com/AsoBeast/asobeast/commit/e7c92cf17006a5dcbdf238b13d723d35746b0c8e))
+* **web:** let sign in forms wait until the page is ready ([#1430](https://github.com/AsoBeast/asobeast/issues/1430)) ([0fe1b30](https://github.com/AsoBeast/asobeast/commit/0fe1b30308e701c1933b505e9cc098650c58c349))
+* **web:** open a link to a section at that section on every page ([#1346](https://github.com/AsoBeast/asobeast/issues/1346)) ([c8749c5](https://github.com/AsoBeast/asobeast/commit/c8749c5fcad6513f55674a3ab5414c5ed2a04708))
+* **web:** open a settings link at its section ([#1343](https://github.com/AsoBeast/asobeast/issues/1343)) ([3f5fd8a](https://github.com/AsoBeast/asobeast/commit/3f5fd8af548c6b1603841f95c95cb5c6fc5ca2e2))
+* **web:** open links at the right section after an email link ([#1380](https://github.com/AsoBeast/asobeast/issues/1380)) ([1ac8378](https://github.com/AsoBeast/asobeast/commit/1ac837805ad6507fa08bc268bbfe9d0aa49328c4))
+* **web:** open section links and keep the reply caret while a page loads ([#1414](https://github.com/AsoBeast/asobeast/issues/1414)) ([30ec516](https://github.com/AsoBeast/asobeast/commit/30ec51606403ed13143cee3b161c82328f66d644))
+* **web:** say when the workspace deletion status cannot be read ([#1393](https://github.com/AsoBeast/asobeast/issues/1393)) ([eeaa2df](https://github.com/AsoBeast/asobeast/commit/eeaa2df4343a74514dcc18f3f8d137c9ec1b15e8))
+
+
+### Performance
+
+* **actions:** read competitor positions one competitor at a time ([#1406](https://github.com/AsoBeast/asobeast/issues/1406)) ([7bd2fdc](https://github.com/AsoBeast/asobeast/commit/7bd2fdc9a102247aa6b7d1f86088b96683ae0400))
+* **analytics:** load the share of voice of long lists faster ([#1415](https://github.com/AsoBeast/asobeast/issues/1415)) ([c44ab90](https://github.com/AsoBeast/asobeast/commit/c44ab909cbf410bb0ebcd3f97e3c050c7387c93e))
+* **analytics:** read the share of voice by day ([#1353](https://github.com/AsoBeast/asobeast/issues/1353)) ([b205763](https://github.com/AsoBeast/asobeast/commit/b2057632f5cfbe5c88cbac4f2e465cb764b3c0c7))
+* **analytics:** read the share of voice one competitor at a time ([#1352](https://github.com/AsoBeast/asobeast/issues/1352)) ([7286584](https://github.com/AsoBeast/asobeast/commit/72865842961a91c81f52a338a95a0d11371fe8f3))
+* **api:** keep room for other workspaces while small lists load ([#1409](https://github.com/AsoBeast/asobeast/issues/1409)) ([9d450aa](https://github.com/AsoBeast/asobeast/commit/9d450aa60430d0b15827def01dce0c7f8a9ddee2))
+* **api:** let large keyword lists take turns ([#1339](https://github.com/AsoBeast/asobeast/issues/1339)) ([e7c92cf](https://github.com/AsoBeast/asobeast/commit/e7c92cf17006a5dcbdf238b13d723d35746b0c8e))
+* **api:** read only the search results a workspace tracks ([#1284](https://github.com/AsoBeast/asobeast/issues/1284)) ([bbb3365](https://github.com/AsoBeast/asobeast/commit/bbb33651990ad48bce63f896edb8d4d71a458e56))
+* **apps:** read only the newest snapshot of each app ([#1287](https://github.com/AsoBeast/asobeast/issues/1287)) ([17dab34](https://github.com/AsoBeast/asobeast/commit/17dab34e9f219629849e5cd3d87fb4f32f519039))
+* **auth:** share a credential lookup between parallel requests ([#1410](https://github.com/AsoBeast/asobeast/issues/1410)) ([bd86f6c](https://github.com/AsoBeast/asobeast/commit/bd86f6c1848c7df95fe7fd5617cdeb3392d93dcd))
+* **competitors:** load the gap analysis of large apps in seconds ([#1428](https://github.com/AsoBeast/asobeast/issues/1428)) ([b1ad666](https://github.com/AsoBeast/asobeast/commit/b1ad666348678b8cc46d0f8e7b882426928d3854))
+* **competitors:** read an app and its competitors one at a time ([#1351](https://github.com/AsoBeast/asobeast/issues/1351)) ([28d6f22](https://github.com/AsoBeast/asobeast/commit/28d6f22c3955adbf6d4c0ff62feeea8ae0784cca))
+* **db:** analyze growing tables that lost their activity counters ([#1286](https://github.com/AsoBeast/asobeast/issues/1286)) ([a310b8f](https://github.com/AsoBeast/asobeast/commit/a310b8f2c4b2f1d26e8dc53e7e5585841d0e02d0))
+* **keywords:** clean each search result's name once to class a keyword ([#1340](https://github.com/AsoBeast/asobeast/issues/1340)) ([849b92a](https://github.com/AsoBeast/asobeast/commit/849b92ac82bbc63ae38697063a04cc54c9016b2c))
+* **keywords:** look back only at the keywords each app missed ([#1288](https://github.com/AsoBeast/asobeast/issues/1288)) ([e666871](https://github.com/AsoBeast/asobeast/commit/e666871df32b95fcca987073aee77b436c7452b3))
+* **keywords:** match competitor names through an index ([#1405](https://github.com/AsoBeast/asobeast/issues/1405)) ([9ce76fe](https://github.com/AsoBeast/asobeast/commit/9ce76fede3057ef1765fa9a10b5a75b03e703af7))
+* **metadata:** read the tracked keywords once per audit ([#1345](https://github.com/AsoBeast/asobeast/issues/1345)) ([9c1c5b6](https://github.com/AsoBeast/asobeast/commit/9c1c5b64a4a4b0878627c9f8fb0049eed15b0526))
+* **rankings:** read keyword position histories as one row per keyword ([#1341](https://github.com/AsoBeast/asobeast/issues/1341)) ([9d97312](https://github.com/AsoBeast/asobeast/commit/9d97312bf76e813aeb63c1deb68781d31804e610))
+* **web:** keep the competitor matrix out of the server render ([#1402](https://github.com/AsoBeast/asobeast/issues/1402)) ([41b9e49](https://github.com/AsoBeast/asobeast/commit/41b9e49ce89b679646a8b3d004092fad49864672))
+
 ## [2.3.0](https://github.com/AsoBeast/asobeast/compare/v2.2.1...v2.3.0) (2026-12-23)
 
 

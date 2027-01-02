@@ -186,6 +186,7 @@ const contextFor = (
     country: 'us',
     title: '',
     subtitle: null,
+    subtitleUnread: false,
     summary: null,
     description: '',
     keywordField: null,

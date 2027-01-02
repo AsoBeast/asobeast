@@ -7,6 +7,7 @@ const SLOW_NOTE = "Still loading. This is taking longer than usual.";
 
 interface RunningRead {
   attempt: number;
+  refusals: number;
   slowAt: number;
   busy: { until: number; note: string } | null;
 }
@@ -32,10 +33,12 @@ function runningRead(query: Query, now: number): RunningRead {
   const attempt = query.state.errorUpdateCount;
   const started = startedReads.get(query);
   const known = started?.attempt === attempt ? started : undefined;
+  const refusals = query.state.fetchFailureCount;
   const read = {
     attempt,
+    refusals,
     slowAt: known?.slowAt ?? now + SLOW_AFTER_MS,
-    busy: known?.busy ?? busyWaitOf(query, now),
+    busy: known?.refusals === refusals ? known.busy : busyWaitOf(query, now),
   };
   startedReads.set(query, read);
   return read;

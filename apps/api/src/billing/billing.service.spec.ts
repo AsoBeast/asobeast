@@ -930,8 +930,24 @@ describe('BillingService', () => {
     ];
     expect(params).toMatchObject({
       customer: 'cus_existing',
-      return_url: 'https://app.example.com/settings',
+      return_url: 'https://app.example.com/settings?checkout=portal',
     });
+  });
+
+  it('keeps the query and the fragment of a configured return when it marks the way back from the portal', async () => {
+    const { service, createPortalSession } = build('cus_existing', undefined, {
+      STRIPE_PORTAL_RETURN_URL:
+        'https://app.example.com/account?tab=plan#billing',
+    });
+
+    await service.portal(owner('cus_existing'));
+
+    const [params] = createPortalSession.mock.calls[0] as [
+      { return_url: string },
+    ];
+    expect(params.return_url).toBe(
+      'https://app.example.com/account?tab=plan&checkout=portal#billing',
+    );
   });
 
   it('refuses the portal when stripe no longer knows the stored customer', async () => {

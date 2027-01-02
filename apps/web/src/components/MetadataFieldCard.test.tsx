@@ -45,6 +45,22 @@ describe("MetadataFieldCard", () => {
     );
   });
 
+  it("counts no characters of a field that was not read", () => {
+    const markup = renderToStaticMarkup(
+      <MetadataFieldCard
+        field="subtitle"
+        value=""
+        limit={30}
+        indexed
+        unread
+        issues={[]}
+      />,
+    );
+
+    expect(markup).toContain(">Not read<");
+    expect(markup).not.toContain("0/30");
+  });
+
   it("keeps the character count in either case", () => {
     expect(render(true)).toContain("11/30");
     expect(render(false)).toContain("11/30");

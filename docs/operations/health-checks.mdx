@@ -43,7 +43,7 @@ The API status badge in the web header reads `/api/backend/health` and is shown 
 | --- | --- |
 | `status` | `ok` when the database answers. The endpoint returns `503` when it does not |
 | `db` | `up` or `down`, from a real query rather than a connection count |
-| `redis` | `up` or `down`. A Redis ping that exceeds one second reports `down` |
+| `redis` | `up` or `down`. A Redis that does not answer within one second, or that answers but takes no writes, reports `down` |
 | `pipeline` | The object below, or `null` while Redis is unreachable and while the pipeline signals cannot be read, because they come from both Redis and the database |
 | `pipeline.lastDailyRunStartedAt` | When the daily pipeline last started, or `null`. Newer than `lastDailyRunAt` while a run is in progress or when one never finished |
 | `pipeline.lastDailyRunAt` | When the daily pipeline last finished, or `null` |
@@ -86,7 +86,7 @@ curl --fail --silent --show-error https://your-host/api/backend/health
 
 To alert on a stalled pipeline rather than on a dead API, check the `stale` and `failedJobs` fields rather than the status code. A stale pipeline still answers `200`, because the API itself is healthy.
 
-The same is true of Redis. The API keeps answering reads from PostgreSQL while Redis is down, so `status` stays `ok` and the outage shows only in `redis`. Alert on `redis` being `down`. See [When Redis is unreachable](/api-reference/rate-limits#when-redis-is-unreachable) for what the API does meanwhile.
+The same is true of Redis. The API keeps answering reads from PostgreSQL while Redis is down, so `status` stays `ok` and the outage shows only in `redis`. A full or read only Redis reports `down` as well, with `pipeline` still filled. Alert on `redis` being `down`. See [When Redis is unreachable](/api-reference/rate-limits#when-redis-is-unreachable) for what the API does meanwhile.
 
 ## Egress proxy pool
 

@@ -3,85 +3,75 @@ import type { Release } from "./release-notes";
 export const LATER_RELEASES: readonly Release[] = [
   {
     version: "2.4.0",
-    date: "2026-12-30",
+    date: "2027-01-02",
     title: "A report you can hand over",
     summary:
-      "One printable page per app, and Action Center advice you can trust more.",
+      "A printable report for each app, and faster pages for long keyword lists.",
     changes: [
       {
         kind: "new",
         title: "A full report for each app",
-        text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it.",
-      },
-      {
-        kind: "fixed",
-        title: "No more advice to make claims you cannot keep",
-        text: "A paid app is no longer told to write that it is free, and no app is told to call itself the best, the top or the number one app in its title, subtitle or short description, which the stores may reject.",
-      },
-      {
-        kind: "fixed",
-        title: "No advice to promise no ads when the app shows them",
-        text: "An app whose Google Play page says it shows ads is no longer told to write that it has none. The App Store never says, so there an action adds such words to the hidden keyword field only.",
-      },
-      {
-        kind: "fixed",
-        title: "A waiting keyword says so in its title",
-        text: "An action whose keyword has to wait no longer tells you to add it. Its title now says to leave your listing as it is, and its steps say why.",
-      },
-      {
-        kind: "fixed",
-        title: "One bad day no longer opens a drop action",
-        text: "The Action Center now waits until a second day shows the same fall before it reports a drop in your rankings, so a single failed check of the store no longer alarms you.",
-      },
-      {
-        kind: "fixed",
-        title: "Tiny words no longer count as repeats",
-        text: "Single letters, as in AT&T, and small words such as and or in are no longer reported as repeated, in every language AsoBeast knows. A repeated word is now called a text problem, because it wastes room but breaks no store rule.",
-      },
-      {
-        kind: "fixed",
-        title: "Fairer audit scores outside English",
-        text: "The checks for a call to action and social proof only read English, so a description in another language is no longer marked down for them. Its audit score can change once, and the chart marks that day.",
-      },
-      {
-        kind: "fixed",
-        title: "No iPad advice where it may not apply",
-        text: "An app that shows no iPad screenshots is no longer told to add them, because it may only support iPhone.",
-      },
-      {
-        kind: "fixed",
-        title: "Review themes that name a problem",
-        text: "Your app's own name, words such as game and small words in many other languages are no longer reported as what reviewers complain about.",
-      },
-      {
-        kind: "fixed",
-        title: "Fairer checks of your description and release notes",
-        text: "A short opening that says what the app does, a web address in the first line and an award you name now count. Short release notes are called short, not empty.",
+        text: "Open an app and select Full report to see its score, keywords, competitors, listing and reviews on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it. You can open it right after an import, and it fills in as the first results arrive.",
       },
       {
         kind: "improved",
-        title: "Clearer words to add",
-        text: "When the words to add do not read well on their own, as with to do list, the advice now asks you to work them into a phrase that makes sense.",
+        title: "Faster pages for long keyword lists",
+        text: "The Overview, the Keywords page, the Competitors page and the share of voice chart open sooner when you track many keywords and competitors. The bigger the app, the more you notice it: with thousands of keywords, the keyword gaps load several times faster.",
       },
       {
         kind: "improved",
-        title: "More competitor names spotted",
-        text: "A keyword that holds the name of another app, such as whatsapp alternative, is now questioned before it is suggested for your listing.",
+        title: "Large apps finish loading on their own",
+        text: "When a page of a large app needs a moment, it tells you and fills in the rest by itself. You should rarely have to press Try again.",
+      },
+      {
+        kind: "improved",
+        title: "More room to browse on the Indie plan",
+        text: "On the Indie plan and during a trial you can open twice as many pages a minute before you are asked to slow down.",
       },
       {
         kind: "improved",
         title: "Alert emails in your time zone",
-        text: "An email about a single alert, sent to the address you sign in with, now shows its time in the time zone and on the clock you chose in Settings, with the difference from UTC beside it. Chose nothing? It follows the time zone your browser last reported, on a 24 hour clock. Teammates each read their own time. Any other address still reads UTC, and days in reports stay UTC days.",
+        text: "Emails about a single alert and the weekly digest now use the time zone and clock you chose in Settings. If you chose none, they follow the time zone of your browser. Teammates each get their own time. Days in reports are still UTC days, and so are the times in emails to an address nobody signs in with.",
       },
       {
         kind: "improved",
-        title: "Share of voice loads faster",
-        text: "The chart that compares your app with its competitors now opens much sooner when you track many keywords and competitors.",
+        title: "Fairer audit scores",
+        text: "Descriptions in other languages no longer lose points to checks that only read English, and a subtitle AsoBeast could not read no longer counts as missing. Your score can change once after this update, and the chart marks that day.",
       },
       {
-        kind: "new",
-        title: "AI settings in Admin",
-        text: "If you run your own instance, a new AI tab in Admin lets the instance operator save an encrypted API key, optional base URL and model without restarting the server. A Test connection button checks the saved settings without spending any workspace allowance, and setting the provider key, base URL or model in the server environment keeps all three fields locked.",
+        kind: "fixed",
+        title: "Your new plan shows when you come back from billing",
+        text: "Change your plan in the billing portal, follow its link back, and Settings shows the new plan at once. If you move to a smaller plan at the end of the period, you see which one and from what day.",
+      },
+      {
+        kind: "fixed",
+        title: "What you type early is kept",
+        text: "On a slow connection, a review reply you start while the page loads now stays in the field. So do your email and password on the sign in page.",
+      },
+      {
+        kind: "fixed",
+        title: "Tag every selected keyword at once",
+        text: "Adding or removing a tag now works for a long selection in one step. If you have many tags, scroll the list or type to narrow it.",
+      },
+      {
+        kind: "fixed",
+        title: "Billing stays open when you reach your request limit",
+        text: "If scripts or teammates use up the requests of the day, the owner can still manage billing and upgrade without waiting for the next day.",
+      },
+      {
+        kind: "fixed",
+        title: "Review themes that name a problem",
+        text: "Your app's own name and small words in many languages no longer show up as something reviewers complain about.",
+      },
+      {
+        kind: "fixed",
+        title: "Links open at the right section",
+        text: "A link to one part of a page, such as Alert settings, now opens at that part. Links in emails do too while you are signed in.",
+      },
+      {
+        kind: "fixed",
+        title: "Chinese, Japanese and Arabic commas in keyword fields",
+        text: "A keyword field typed with these commas is now saved as separate keywords. If yours was saved as one long phrase, type it again. A field imported from App Store Connect corrects itself with the next daily sync, as long as your plan has room for the extra keywords.",
       },
       {
         kind: "improved",

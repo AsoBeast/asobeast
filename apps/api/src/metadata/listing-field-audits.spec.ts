@@ -47,6 +47,16 @@ describe('listingFieldAudits on the App Store', () => {
     });
   });
 
+  it('marks the subtitle that was not read, and only that field', () => {
+    const unreadOf = (subtitleUnread: boolean) =>
+      auditOf(Store.APP_STORE, { subtitle: null, subtitleUnread })
+        .filter((field) => field.unread !== undefined)
+        .map(({ field, unread }) => [field, unread]);
+
+    expect(unreadOf(true)).toEqual([['subtitle', true]]);
+    expect(unreadOf(false)).toEqual([]);
+  });
+
   it('adds the keyword field only when it holds text', () => {
     expect(
       auditOf(Store.APP_STORE).some((field) => field.field === 'keywordField'),

@@ -83,6 +83,8 @@ import {
   FIRST_RUN_HISTORY_DAYS,
   FIRST_RUN_STAGES,
   APP_RUN_STAGES,
+  KEYWORD_TAG_MAX_LENGTH,
+  KEYWORD_TAGS_MAX,
   OVERALL_GENRE,
   PLAN_LIMITS,
   RANK_DEPTH,
@@ -2554,6 +2556,8 @@ export const RANKINGS_FAIL_COOKIE = "e2e-fail-rankings";
 export const BUSY_SUMMARY_COOKIE = "e2e-busy-summary";
 export const BUSY_ACTIONS_COOKIE = "e2e-busy-actions";
 export const BUSY_ONCE_COOKIE = "e2e-busy-once";
+export const MISSED_TURNS_COOKIE = "e2e-missed-turns";
+export const DAY_BUDGET_SPENT_COOKIE = "e2e-day-budget-spent";
 export const SLOW_PORTFOLIO_COOKIE = "e2e-slow-portfolio";
 
 export const APP_GP_CHANGE_IMPACT: ChangeImpactReport = {
@@ -4569,6 +4573,38 @@ DATASETS[APP_BULK_FOCUS_ID] = {
   keywords: structuredClone(DATASETS[APP_TAGS_ID].keywords),
 };
 
+export const APP_MANY_TAGS_ID = "app-many-tags";
+
+const EIGHTY_TAGS = [
+  ...Array.from(
+    { length: 77 },
+    (_, index) => `theme ${String(index + 1).padStart(2, "0")}`,
+  ),
+  "cafe",
+  "café",
+  "漢".repeat(KEYWORD_TAG_MAX_LENGTH),
+];
+
+DATASETS[APP_MANY_TAGS_ID] = {
+  ...DATASETS[APP_TAGS_ID],
+  detail: { ...APP_1_DETAIL, id: APP_MANY_TAGS_ID, name: "Many Tags Lab" },
+  keywords: [
+    ...DATASETS[APP_TAGS_ID].keywords.slice(0, 2),
+    ...Array.from(
+      { length: EIGHTY_TAGS.length / KEYWORD_TAGS_MAX },
+      (_, index) => ({
+        ...DATASETS[APP_TAGS_ID].keywords[2],
+        keywordId: `kw-many-tags-${index + 1}`,
+        text: `tagged keyword ${index + 1}`,
+        tags: EIGHTY_TAGS.slice(
+          index * KEYWORD_TAGS_MAX,
+          (index + 1) * KEYWORD_TAGS_MAX,
+        ),
+      }),
+    ),
+  ],
+};
+
 export const APP_REPLIES_ID = "app-replies";
 
 DATASETS[APP_REPLIES_ID] = {
@@ -4675,19 +4711,24 @@ DATASETS[APP_GP_POSTING_ID] = {
   detail: { ...APP_GP_DETAIL, id: APP_GP_POSTING_ID, name: "Posting Lab" },
 };
 
-export const APP_TYPING_ID = "app-typing";
-
-DATASETS[APP_TYPING_ID] = {
-  ...DATASETS[APP_POSTING_ID],
-  detail: { ...APP_1_DETAIL, id: APP_TYPING_ID, name: "Typing Lab" },
+export const TYPING_APPS = {
+  chromium: { appStore: "app-typing", googlePlay: "app-gp-typing" },
+  webkit: {
+    appStore: "app-typing-webkit",
+    googlePlay: "app-gp-typing-webkit",
+  },
 };
 
-export const APP_GP_TYPING_ID = "app-gp-typing";
-
-DATASETS[APP_GP_TYPING_ID] = {
-  ...DATASETS[APP_GP_POSTING_ID],
-  detail: { ...APP_GP_DETAIL, id: APP_GP_TYPING_ID, name: "Typing Lab" },
-};
+for (const { appStore, googlePlay } of Object.values(TYPING_APPS)) {
+  DATASETS[appStore] = {
+    ...DATASETS[APP_POSTING_ID],
+    detail: { ...APP_1_DETAIL, id: appStore, name: "Typing Lab" },
+  };
+  DATASETS[googlePlay] = {
+    ...DATASETS[APP_GP_POSTING_ID],
+    detail: { ...APP_GP_DETAIL, id: googlePlay, name: "Typing Lab" },
+  };
+}
 
 export const APP_GP_NO_TERMS_ID = "app-gp-no-terms";
 
@@ -5327,6 +5368,28 @@ export function rateLimitedEnvelope(path: string): ApiErrorEnvelope {
       upgradeTo: "indie",
     },
     retryAfterSeconds: RATE_LIMIT_RESET_SECONDS,
+  };
+}
+
+const DAY_RESET_SECONDS = 9 * 60 * 60;
+
+export function dayBudgetEnvelope(path: string): ApiErrorEnvelope {
+  const limit = PLAN_LIMITS.indie.apiRequestsPerDay as number;
+  return {
+    statusCode: 429,
+    error: "Too Many Requests",
+    message: `Rate limit reached: the indie plan allows ${limit} requests per day. Wait 9 hours before the next one, because retrying before then will fail.`,
+    path,
+    timestamp: new Date().toISOString(),
+    rateLimit: {
+      window: "day",
+      rateClass: "read",
+      plan: "indie",
+      limit,
+      resetSeconds: DAY_RESET_SECONDS,
+      upgradeTo: "ultimate",
+    },
+    retryAfterSeconds: DAY_RESET_SECONDS,
   };
 }
 

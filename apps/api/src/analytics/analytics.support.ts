@@ -295,7 +295,6 @@ export async function trackedRows(
   { appId, country }: TrackedScope,
   windowStart: Date | null,
   window: Date | null,
-  metricRows?: number,
 ): Promise<TrackedRow[]> {
   const tracked = await prisma.trackedKeyword.findMany({
     where: { appId, active: true, ...inMarket(country) },
@@ -311,7 +310,6 @@ export async function trackedRows(
           metrics: {
             where: window ? { date: { lte: window } } : undefined,
             orderBy: { date: 'desc' },
-            take: metricRows,
             select: {
               traffic: true,
               difficulty: true,
@@ -356,12 +354,11 @@ export async function keywordWindow(
   prisma: PrismaService,
   scope: TrackedScope,
   days: number,
-  metricRows?: number,
 ): Promise<KeywordWindow> {
   const reference = await referenceDate(prisma, scope);
   const windowStart = reference ? addDays(reference, -days) : null;
   return {
-    rows: await trackedRows(prisma, scope, windowStart, reference, metricRows),
+    rows: await trackedRows(prisma, scope, windowStart, reference),
     referenceDate: reference,
   };
 }

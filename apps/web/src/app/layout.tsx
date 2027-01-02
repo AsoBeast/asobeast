@@ -11,6 +11,7 @@ import { SectionArrival } from "@/components/layout/SectionArrival";
 import { ViewerZoneCookie } from "@/components/layout/ViewerZoneCookie";
 import { MessageErrorReporter } from "@/components/i18n/MessageErrorReporter";
 import { EARLY_SCROLL_RECORD } from "@/lib/early-scroll";
+import { EARLY_TEXT_RECORD } from "@/lib/early-text";
 import { STREAMING_SEGMENT_GUARD } from "@/lib/streaming-segment-guard";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { MAIN_CONTENT_ID } from "@/lib/main-content";
@@ -62,6 +63,7 @@ export default async function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: STREAMING_SEGMENT_GUARD }} />
         <script dangerouslySetInnerHTML={{ __html: EARLY_SCROLL_RECORD }} />
+        <script dangerouslySetInnerHTML={{ __html: EARLY_TEXT_RECORD }} />
       </head>
       <body className="min-h-full font-sans">
         <a

@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { Store } from '@prisma/client';
+import { Prisma, PrismaClient, Store } from '@prisma/client';
 import { App } from 'supertest/types';
 import { addDays, toDateKey, utcToday } from '../src/analytics/days';
 import { AppModule } from '../src/app.module';
@@ -158,6 +158,50 @@ describe('Checks of named days (e2e)', () => {
       expect(checks).toHaveLength(
         new Set(rows.map((row) => `${row.appId} ${row.day}`)).size,
       );
+    });
+  });
+
+  const sortMemory = async (
+    client: Pick<PrismaClient, '$queryRaw'>,
+  ): Promise<string> => {
+    const [{ setting }] = await client.$queryRaw<{ setting: string }[]>`
+      SELECT current_setting('work_mem') AS setting`;
+    return setting;
+  };
+
+  const sortMemoryWhileReading = async (
+    configured: string,
+  ): Promise<string> => {
+    const service = app.get(PrismaService);
+    let whileReading = '';
+    const watched = {
+      withTransaction: <T>(
+        run: (tx: Prisma.TransactionClient) => Promise<T>,
+      ): Promise<T> =>
+        service.withTransaction(async (tx) => {
+          await tx.$executeRaw`SELECT set_config('work_mem', ${configured}, true)`;
+          const answer = await run(tx);
+          whileReading = await sortMemory(tx);
+          return answer;
+        }),
+    } as PrismaService;
+    await dayChecks(watched, {
+      appIds: [appId],
+      keywordIds: KEYWORDS,
+      days: daysAgo([0]),
+    });
+    return whileReading;
+  };
+
+  it.each([
+    ['raises a small sort memory', '4MB', '32MB'],
+    ['keeps a larger sort memory', '64MB', '64MB'],
+  ])('%s while it reads', async (_, configured, whileReading) => {
+    await inWorkspace(async () => {
+      const before = await sortMemory(app.get(PrismaService));
+
+      expect(await sortMemoryWhileReading(configured)).toBe(whileReading);
+      expect(await sortMemory(app.get(PrismaService))).toBe(before);
     });
   });
 

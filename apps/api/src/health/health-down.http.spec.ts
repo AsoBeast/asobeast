@@ -25,6 +25,7 @@ async function healthApp({ redisUp }: Options): Promise<INestApplication<App>> {
     ping: jest.fn(() =>
       redisUp ? Promise.resolve('PONG') : Promise.reject(new Error('down')),
     ),
+    set: jest.fn().mockResolvedValue('OK'),
     get: jest.fn().mockResolvedValue(null),
   };
   const prisma = {

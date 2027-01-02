@@ -17,6 +17,7 @@ import { PaymentReminders } from './payment-reminders.service';
 import { TrialNotifier } from './trial-notifier.service';
 import { BillingWorker } from './billing.worker';
 import { PriceCatalog } from './price-catalog';
+import { ScheduledPlans } from './scheduled-plan';
 import { STRIPE_CLIENT, createStripeClient } from './stripe.client';
 import { StripeService } from './stripe.service';
 import { FirstPayment } from './first-payment';
@@ -46,6 +47,7 @@ import { UnpaidRecovery } from './unpaid-recovery';
     TrialStarts,
     FirstPayment,
     UnpaidRecovery,
+    ScheduledPlans,
     AccountNotifier,
     TrialNotifier,
     PaymentReminders,

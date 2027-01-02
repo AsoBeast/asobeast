@@ -12,7 +12,7 @@ import { SystemBanner } from "@/components/layout/SystemBanner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ALERTS_SEEN_COOKIE_NAME, parseSeen } from "@/lib/alerts-seen";
 import { entryDestination, REQUESTED_PATH_HEADER } from "@/lib/auth-routes";
-import { checkoutReturned, searchOf } from "@/lib/checkout-return";
+import { returnedFromBilling, searchOf } from "@/lib/checkout-return";
 import { getQueryClient } from "@/lib/get-query-client";
 import {
   runStatusOptions,
@@ -41,7 +41,7 @@ export default async function AppLayout({
   );
   const requested = (await headers()).get(REQUESTED_PATH_HEADER);
   const user = await viewerWhenAnswered();
-  if (user?.entryStep && !checkoutReturned(searchOf(requested))) {
+  if (user?.entryStep && !returnedFromBilling(searchOf(requested))) {
     redirect(entryDestination(user, null));
   }
   const shellClient = getQueryClient();

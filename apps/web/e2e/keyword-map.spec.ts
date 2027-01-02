@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { keepRunClock } from "./clocked.mts";
 import { contrastViolations, THEMES } from "./contrast-check.mts";
 import { holdRequest } from "./held-request.mts";
 import { hydrated } from "./hydrated.mts";
@@ -336,6 +337,7 @@ test.describe("the opportunity map", () => {
       mapCard(page).getByText(title, { exact: true }).locator("..");
 
     await page.goto("/apps/app-tags/keywords?view=map");
+    await expect(notice("Too few scored keywords")).toBeVisible();
     await expect(notice("Too few scored keywords")).toContainText("3 of 4");
     expect(await boxHeight(notice("Too few scored keywords"))).toBe(
       CHART_HEIGHT_PX,
@@ -737,6 +739,7 @@ test.describe("zones and thresholds", () => {
     expect(page.url()).not.toMatch(/popularity|difficulty|threshold/i);
 
     const fresh = await browser.newContext();
+    await keepRunClock(fresh);
     await fresh.addCookies(await page.context().cookies());
     const other = await fresh.newPage();
     await other.goto(page.url());

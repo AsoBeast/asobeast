@@ -18,6 +18,7 @@ export interface MetadataFieldAudit {
   limit: number;
   indexed: boolean;
   issues: LintIssue[];
+  unread?: boolean;
 }
 
 export interface CoverageFieldStatus {

@@ -12,6 +12,7 @@ import { useStoredColumnVisibility } from "@/components/data-table/useStoredColu
 import { dataTableFeatures } from "@/components/data-table/table-features";
 import { useUrlSorting } from "@/components/data-table/useUrlSorting";
 import { CollapsibleCard } from "@/components/layout/CollapsibleCard";
+import { SectionBoundary } from "@/components/layout/SectionBoundary";
 import {
   Table,
   TableBody,
@@ -207,9 +208,16 @@ export function DiscoveryPanel({ id }: { id: string }) {
         </>
       }
     >
-      <Suspense fallback={<DiscoveryPanelSkeleton />}>
-        <DiscoveryTable id={id} days={days} storeName={storeName} />
-      </Suspense>
+      <SectionBoundary
+        title="These apps could not be loaded"
+        subject={String(days)}
+        layout="embedded"
+        className={SECTION_EMPTY}
+      >
+        <Suspense fallback={<DiscoveryPanelSkeleton />}>
+          <DiscoveryTable id={id} days={days} storeName={storeName} />
+        </Suspense>
+      </SectionBoundary>
     </CollapsibleCard>
   );
 }

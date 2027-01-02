@@ -35,6 +35,7 @@ export interface KeywordBreakdownField {
   phrase: boolean;
   words: KeywordBreakdownWord[];
   segments: KeywordBreakdownSegment[] | null;
+  unread?: boolean;
 }
 
 export interface KeywordBreakdownListing {

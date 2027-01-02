@@ -5,12 +5,14 @@ import { Reflector } from '@nestjs/core';
 import { PLAN_LIMITS } from '@asobeast/shared';
 import type { Env } from '../../config/env';
 import { AbuseMonitor } from '../abuse/abuse-monitor.service';
-import type { AccountUser } from '../auth.types';
+import type { AccountUser, AuthCredential } from '../auth.types';
+import { SkipWorkspaceBudget } from './rate-class';
 import { RateLimitExceededError } from './rate-limit.errors';
 import { RateLimitGuard } from './rate-limit.guard';
 import { RequestRateLimiter } from './request-rate.limiter';
 
 const USER = {
+  id: 'user_ada',
   workspaceId: 'ws_acme',
   workspace: { plan: 'indie', trialEndsAt: null, planExpiresAt: null },
 } as unknown as AccountUser;
@@ -43,15 +45,32 @@ class FakeResponse extends EventEmitter {
   }
 }
 
-function contextFor(res: FakeResponse): ExecutionContext {
+@SkipWorkspaceBudget()
+class Routes {
+  @SkipWorkspaceBudget()
+  billing(this: void): void {}
+
+  plain(this: void): void {}
+}
+
+function contextFor(
+  res: FakeResponse,
+  handler: () => void = Routes.prototype.plain,
+  credential: AuthCredential = 'session',
+): ExecutionContext {
   return {
     getType: () => 'http',
     switchToHttp: () => ({
-      getRequest: () => ({ user: USER, method: 'POST', path: '/apps' }),
+      getRequest: () => ({
+        user: USER,
+        credential,
+        method: 'POST',
+        path: '/apps',
+      }),
       getResponse: () => res,
     }),
-    getHandler: () => () => undefined,
-    getClass: () => class Controller {},
+    getHandler: () => handler,
+    getClass: () => Routes,
   } as unknown as ExecutionContext;
 }
 
@@ -78,6 +97,43 @@ describe('RateLimitGuard', () => {
       guard.canActivate(contextFor(new FakeResponse())),
     ).resolves.toBe(true);
   });
+
+  it('counts a session on a marked route per person and leaves the day out', async () => {
+    await guard.canActivate(
+      contextFor(new FakeResponse(), Routes.prototype.billing),
+    );
+
+    const scope = {
+      workspaceId: 'ws_acme',
+      personId: 'user_ada',
+      plan: 'indie',
+      limits: { ...PLAN_LIMITS.indie, apiRequestsPerDay: null },
+    };
+    expect(consume).toHaveBeenCalledWith(scope, 'write');
+    expect(acquire).toHaveBeenCalledWith(scope, expect.any(AbortSignal));
+  });
+
+  it.each([
+    ['a token on a marked route', Routes.prototype.billing, 'token'],
+    ['a session on any other route', Routes.prototype.plain, 'session'],
+  ] as const)(
+    'counts %s for the workspace',
+    async (_case, handler, credential) => {
+      await guard.canActivate(
+        contextFor(new FakeResponse(), handler, credential),
+      );
+
+      const scope = {
+        workspaceId: 'ws_acme',
+        plan: 'indie',
+        limits: PLAN_LIMITS.indie,
+      };
+      expect(consume.mock.calls).toStrictEqual([[scope, 'write']]);
+      expect(acquire.mock.calls).toStrictEqual([
+        [scope, expect.any(AbortSignal)],
+      ]);
+    },
+  );
 
   it('releases the parallel slot once the response settles', async () => {
     const release = jest.fn().mockResolvedValue(undefined);
@@ -115,11 +171,14 @@ describe('RateLimitGuard', () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
-  it('records the refusal for abuse review', async () => {
+  it.each([
+    ['the workspace', Routes.prototype.plain],
+    ['a person', Routes.prototype.billing],
+  ])('records the refusal of %s for abuse review', async (_case, handler) => {
     consume.mockRejectedValue(REFUSAL);
 
     await expect(
-      guard.canActivate(contextFor(new FakeResponse())),
+      guard.canActivate(contextFor(new FakeResponse(), handler)),
     ).rejects.toBe(REFUSAL);
     expect(recordRefusal).toHaveBeenCalledWith({
       workspaceId: 'ws_acme',
