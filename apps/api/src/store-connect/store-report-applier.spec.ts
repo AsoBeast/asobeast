@@ -5,7 +5,7 @@ import type { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AscAnalyticsApi, AscSegment } from './asc-analytics-api';
 import { StoreReportApplier } from './store-report-applier';
-import { FUNNEL_UPSERT_BATCH, repivotCandidates } from './store-funnel-rows';
+import { FUNNEL_UPSERT_BATCH, repivotDays } from './store-funnel-rows';
 
 const HEADER =
   'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tCounts\tUnique Counts\n';
@@ -449,19 +449,20 @@ describe('StoreReportApplier', () => {
   });
 });
 
-describe('repivotCandidates', () => {
-  it('selects daily candidates joined to unsplit page rows on processingDate with a limit and no raw or workspaceId', () => {
-    const query = repivotCandidates(100);
+describe('repivotDays', () => {
+  it('selects app days whose unsplit page rows have a stored daily instance, with a limit and no raw or workspaceId', () => {
+    const query = repivotDays(100);
 
     expect(query.sql).toContain('"StoreReportInstance"');
     expect(query.sql).toContain('"StoreFunnelPageDay"');
+    expect(query.sql).toContain('EXISTS');
     expect(query.sql).toMatch(
-      /JOIN\s+"StoreFunnelPageDay"[\s\S]*"processingDate"\s*=\s*i\."processingDate"/,
+      /i\."appId"\s*=\s*p\."appId"[\s\S]*i\."processingDate"\s*=\s*p\."processingDate"/,
     );
     expect(query.sql).toContain("'DAILY'");
     expect(query.sql).toContain("'all'");
     expect(query.sql).toContain('GROUP BY');
-    expect(query.sql).toContain('ORDER BY i."processingDate" DESC, i."id"');
+    expect(query.sql).toContain('ORDER BY p."processingDate" DESC, p."appId"');
     expect(query.sql).toContain('LIMIT');
     expect(query.sql).not.toContain('"workspaceId"');
     expect(query.sql).not.toContain('raw');

@@ -23,7 +23,7 @@ import {
   StoreReportApplier,
   type PendingInstance,
 } from './store-report-applier';
-import { repivotCandidates, type RepivotCandidate } from './store-funnel-rows';
+import { repivotDays, type RepivotDay } from './store-funnel-rows';
 import {
   type RequestOutcome,
   StoreReportRequester,
@@ -38,7 +38,7 @@ import {
 const STORE = 'APP_STORE';
 
 export const MAX_INSTANCES_PER_RUN = 200;
-export const REPIVOT_INSTANCES_PER_RUN = 100;
+export const REPIVOT_DAYS_PER_RUN = 100;
 export const PARTIAL_SYNC =
   'Apple answered an error for some apps or reports, or sent a report AsoBeast could not read. They are tried again on the next sync.';
 export const ADMIN_KEY_NEEDED =
@@ -90,7 +90,7 @@ type RequestRow = Pick<
 export class AscReportSync {
   private readonly logger = new Logger(AscReportSync.name);
   maxInstancesPerRun = MAX_INSTANCES_PER_RUN;
-  repivotInstancesPerRun = REPIVOT_INSTANCES_PER_RUN;
+  repivotDaysPerRun = REPIVOT_DAYS_PER_RUN;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -151,10 +151,10 @@ export class AscReportSync {
   }
 
   private async repivotStored(): Promise<void> {
-    let candidates: RepivotCandidate[];
+    let days: RepivotDay[];
     try {
-      candidates = await this.prisma.$queryRaw<RepivotCandidate[]>(
-        repivotCandidates(this.repivotInstancesPerRun),
+      days = await this.prisma.$queryRaw<RepivotDay[]>(
+        repivotDays(this.repivotDaysPerRun),
       );
     } catch (error) {
       this.logger.warn(
@@ -164,29 +164,38 @@ export class AscReportSync {
       return;
     }
     let repivoted = 0;
-    for (const { id, appId, processingDate } of candidates) {
+    for (const { appId, processingDate } of days) {
       try {
-        const stored = await this.prisma.storeReportInstance.findUnique({
-          where: { id },
-          select: { raw: true },
+        const stored = await this.prisma.storeReportInstance.findMany({
+          where: {
+            appId,
+            processingDate: new Date(`${processingDate}T00:00:00.000Z`),
+            granularity: 'DAILY',
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true, raw: true },
         });
-        if (!stored) continue;
-        const applied = await this.applier.repivot({
-          appId,
-          processingDate,
-          raw: Buffer.from(stored.raw),
-        });
-        if (applied.rows > 0) repivoted += 1;
+        for (const instance of stored) {
+          const applied = await this.applier.repivot({
+            appId,
+            processingDate,
+            raw: Buffer.from(instance.raw),
+          });
+          if (applied.rows > 0) {
+            repivoted += 1;
+            break;
+          }
+        }
       } catch (error) {
         this.logger.warn(
-          `report instance ${id} waits for the next sync`,
+          `report day ${appId} ${processingDate} waits for the next sync`,
           error,
         );
       }
     }
     if (repivoted > 0) {
       this.logger.log(
-        `re-pivoted ${repivoted} stored detailed report instance${repivoted > 1 ? 's' : ''}`,
+        `re-pivoted ${repivoted} stored report day${repivoted > 1 ? 's' : ''}`,
       );
     }
   }

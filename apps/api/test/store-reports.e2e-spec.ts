@@ -20,7 +20,9 @@ import { funnelUpserts } from '../src/store-connect/store-funnel-rows';
 import {
   ADMIN_KEY_NEEDED,
   PARTIAL_SYNC,
+  REPIVOT_DAYS_PER_RUN,
   REPORTS_ROLE_NEEDED,
+  AscReportSync,
 } from '../src/store-connect/asc-report-sync.service';
 import { importedMonths } from '../src/store-connect/play/play-report-sync.service';
 import { StoreReportSyncService } from '../src/store-connect/store-report-sync.service';
@@ -1744,6 +1746,116 @@ describe('Store report sync (e2e)', () => {
         where: { id: stored.id },
       });
     expect(instanceAfterSecond.appliedAt).toEqual(originalAppliedAt);
+  });
+
+  it('re-pivots a day whose standard instance is stored beside the detailed one', async () => {
+    scriptApple();
+    harness.asc
+      .on(
+        'GET',
+        /\/analyticsReportRequests\?/,
+        answer({
+          data: [
+            {
+              type: 'analyticsReportRequests',
+              id: 'ongoing',
+              attributes: {
+                accessType: 'ONGOING',
+                stoppedDueToInactivity: false,
+              },
+            },
+          ],
+        }),
+      )
+      .on(
+        'GET',
+        /\/analyticsReports\/snapshot-standard\/instances/,
+        answer(instances()),
+      );
+    const connection = await harness.prisma.storeConnection.findFirstOrThrow();
+    const request = await harness.prisma.storeReportRequest.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        connectionId: connection.id,
+        appId,
+        accessType: 'ONGOING',
+        state: 'requested',
+        remoteId: 'ongoing',
+        reportId: 'ongoing-standard',
+        lastProcessingDate: new Date('2026-09-12T00:00:00.000Z'),
+        detailedReportId: 'ongoing-detailed',
+        detailedLastProcessingDate: new Date('2026-09-12T00:00:00.000Z'),
+      },
+    });
+    const detailed = gzipSync(
+      readFileSync(
+        join(
+          __dirname,
+          '..',
+          'src',
+          'store-connect',
+          'fixtures',
+          'asc',
+          'discovery-detailed.tsv',
+        ),
+      ),
+    );
+    for (const part of [
+      { id: 'aaa-standard', remoteId: 'r-standard', raw: gz },
+      { id: 'zzz-detailed', remoteId: 'r-detailed', raw: detailed },
+    ]) {
+      await harness.prisma.storeReportInstance.create({
+        data: {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          requestId: request.id,
+          appId,
+          id: part.id,
+          remoteId: part.remoteId,
+          granularity: 'DAILY',
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+          raw: part.raw,
+          sizeInBytes: part.raw.length,
+          segments: 1,
+        },
+      });
+    }
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 312,
+          uniquePageViews: 261,
+          gets: 40,
+          uniqueGets: 38,
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+        },
+      ],
+    });
+    const sync = harness.app.get(AscReportSync);
+    sync.repivotDaysPerRun = 1;
+    harness.asc.requests.length = 0;
+
+    const summary = await run();
+
+    expect(summary).toMatchObject({ instances: 0 });
+    const pages = await harness.prisma.storeFunnelPageDay.findMany({
+      where: { appId },
+      orderBy: [{ pageTitle: 'asc' }, { sourceType: 'asc' }],
+    });
+    expect(
+      pages.map((page) => [page.pageTitle, page.sourceType, page.pageViews]),
+    ).toEqual([
+      ['Default product page', 'referrer', 12],
+      ['Default product page', 'search', 300],
+      ['Summer sale', 'search', 100],
+    ]);
+    sync.repivotDaysPerRun = REPIVOT_DAYS_PER_RUN;
   });
 
   it('imports the monthly play files into funnel rows and search terms, once per generation', async () => {

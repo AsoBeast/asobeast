@@ -92,7 +92,7 @@ function build(status: OpenedConnection['status'] = 'active') {
   const prisma = {
     $queryRaw: jest.fn().mockResolvedValue([]),
     storeReportInstance: {
-      findUnique: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     storeReportRequest: {
       findMany: jest.fn().mockResolvedValue([
@@ -815,28 +815,23 @@ describe('AscReportSync', () => {
     ).toEqual(['o1', 'o1', 'o2', 'o2']);
   });
 
-  it('repivots every stored candidate before ensuring requests and logs the repivoted count once', async () => {
+  it('repivots every stored day from its stored instances before ensuring requests and logs the day count once', async () => {
     const { service, prisma, applier, requester } = build();
-    const raw1 = Buffer.from('gz-1');
-    const raw2 = Buffer.from('gz-2');
+    const standardRaw = Buffer.from('standard-gzip');
+    const detailedRaw = Buffer.from('detailed-gzip');
+    const otherRaw = Buffer.from('other-gzip');
     prisma.$queryRaw.mockResolvedValue([
-      {
-        id: 'inst_1',
-        requestId: 'req_ongoing',
-        appId: 'app_1',
-        processingDate: '2026-09-10',
-      },
-      {
-        id: 'inst_2',
-        requestId: 'req_ongoing',
-        appId: 'app_1',
-        processingDate: '2026-09-11',
-      },
+      { appId: 'app_1', processingDate: '2026-09-10' },
+      { appId: 'app_1', processingDate: '2026-09-11' },
     ]);
-    prisma.storeReportInstance.findUnique
-      .mockResolvedValueOnce({ raw: raw1 })
-      .mockResolvedValueOnce({ raw: raw2 });
+    prisma.storeReportInstance.findMany
+      .mockResolvedValueOnce([
+        { id: 'inst_standard', raw: standardRaw },
+        { id: 'inst_detailed', raw: detailedRaw },
+      ])
+      .mockResolvedValueOnce([{ id: 'inst_other', raw: otherRaw }]);
     applier.repivot
+      .mockResolvedValueOnce({ rows: 0, unresolved: [] })
       .mockResolvedValueOnce({ rows: 2, unresolved: [] })
       .mockResolvedValueOnce({ rows: 1, unresolved: [] });
     const info = jest
@@ -845,25 +840,32 @@ describe('AscReportSync', () => {
 
     await service.run();
 
-    expect(prisma.storeReportInstance.findUnique).toHaveBeenNthCalledWith(1, {
-      where: { id: 'inst_1' },
-      select: { raw: true },
-    });
-    expect(prisma.storeReportInstance.findUnique).toHaveBeenNthCalledWith(2, {
-      where: { id: 'inst_2' },
-      select: { raw: true },
+    expect(prisma.storeReportInstance.findMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        appId: 'app_1',
+        processingDate: new Date('2026-09-10T00:00:00.000Z'),
+        granularity: 'DAILY',
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true, raw: true },
     });
     expect(applier.repivot).toHaveBeenNthCalledWith(1, {
       appId: 'app_1',
       processingDate: '2026-09-10',
-      raw: raw1,
+      raw: standardRaw,
     });
     expect(applier.repivot).toHaveBeenNthCalledWith(2, {
       appId: 'app_1',
-      processingDate: '2026-09-11',
-      raw: raw2,
+      processingDate: '2026-09-10',
+      raw: detailedRaw,
     });
-    expect(applier.repivot.mock.invocationCallOrder[1]).toBeLessThan(
+    expect(applier.repivot).toHaveBeenNthCalledWith(3, {
+      appId: 'app_1',
+      processingDate: '2026-09-11',
+      raw: otherRaw,
+    });
+    expect(applier.repivot).toHaveBeenCalledTimes(3);
+    expect(applier.repivot.mock.invocationCallOrder[2]).toBeLessThan(
       requester.ensure.mock.invocationCallOrder[0],
     );
     expect(info).toHaveBeenCalledTimes(1);
@@ -880,35 +882,25 @@ describe('AscReportSync', () => {
     await service.run();
 
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
-    expect(prisma.storeReportInstance.findUnique).not.toHaveBeenCalled();
+    expect(prisma.storeReportInstance.findMany).not.toHaveBeenCalled();
     expect(applier.repivot).not.toHaveBeenCalled();
     expect(info).not.toHaveBeenCalled();
     expect(requester.ensure).toHaveBeenCalledTimes(1);
     info.mockRestore();
   });
 
-  it('warns and continues to the next candidate and download when repivot fails for one instance', async () => {
+  it('warns and continues to the next day and download when repivot fails for one day', async () => {
     const { service, prisma, applier } = build();
     const failure = new Error('corrupt gzip');
-    const raw1 = Buffer.from('bad');
-    const raw2 = Buffer.from('good');
+    const badRaw = Buffer.from('bad');
+    const goodRaw = Buffer.from('good');
     prisma.$queryRaw.mockResolvedValue([
-      {
-        id: 'inst_bad',
-        requestId: 'req_ongoing',
-        appId: 'app_1',
-        processingDate: '2026-09-10',
-      },
-      {
-        id: 'inst_good',
-        requestId: 'req_ongoing',
-        appId: 'app_1',
-        processingDate: '2026-09-11',
-      },
+      { appId: 'app_1', processingDate: '2026-09-10' },
+      { appId: 'app_1', processingDate: '2026-09-11' },
     ]);
-    prisma.storeReportInstance.findUnique
-      .mockResolvedValueOnce({ raw: raw1 })
-      .mockResolvedValueOnce({ raw: raw2 });
+    prisma.storeReportInstance.findMany
+      .mockResolvedValueOnce([{ id: 'inst_bad', raw: badRaw }])
+      .mockResolvedValueOnce([{ id: 'inst_good', raw: goodRaw }]);
     applier.repivot
       .mockRejectedValueOnce(failure)
       .mockResolvedValueOnce({ rows: 3, unresolved: [] });
@@ -926,11 +918,11 @@ describe('AscReportSync', () => {
     expect(applier.repivot).toHaveBeenNthCalledWith(2, {
       appId: 'app_1',
       processingDate: '2026-09-11',
-      raw: raw2,
+      raw: goodRaw,
     });
     expect(applier.apply).toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('inst_bad'),
+      expect.stringContaining('2026-09-10'),
       failure,
     );
     expect(warn.mock.calls[0][0]).toContain('waits for the next sync');
@@ -951,7 +943,7 @@ describe('AscReportSync', () => {
     const summary = await service.run();
 
     expect(summary).toMatchObject({ instances: 3 });
-    expect(prisma.storeReportInstance.findUnique).not.toHaveBeenCalled();
+    expect(prisma.storeReportInstance.findMany).not.toHaveBeenCalled();
     expect(applier.repivot).not.toHaveBeenCalled();
     expect(requester.ensure).toHaveBeenCalledTimes(1);
     expect(applier.apply).toHaveBeenCalled();
@@ -959,27 +951,23 @@ describe('AscReportSync', () => {
     warn.mockRestore();
   });
 
-  it('skips a pruned candidate whose stored row is gone without calling repivot', async () => {
+  it('skips a day without stored instances and tries the instances of the next one in stored order', async () => {
     const { service, prisma, applier } = build();
-    const raw2 = Buffer.from('still-here');
+    const firstRaw = Buffer.from('first');
+    const secondRaw = Buffer.from('second');
     prisma.$queryRaw.mockResolvedValue([
-      {
-        id: 'inst_pruned',
-        requestId: 'req_ongoing',
-        appId: 'app_1',
-        processingDate: '2026-09-10',
-      },
-      {
-        id: 'inst_kept',
-        requestId: 'req_ongoing',
-        appId: 'app_1',
-        processingDate: '2026-09-11',
-      },
+      { appId: 'app_1', processingDate: '2026-09-10' },
+      { appId: 'app_1', processingDate: '2026-09-11' },
     ]);
-    prisma.storeReportInstance.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ raw: raw2 });
-    applier.repivot.mockResolvedValueOnce({ rows: 2, unresolved: [] });
+    prisma.storeReportInstance.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: 'inst_a', raw: firstRaw },
+        { id: 'inst_b', raw: secondRaw },
+      ]);
+    applier.repivot
+      .mockResolvedValueOnce({ rows: 0, unresolved: [] })
+      .mockResolvedValueOnce({ rows: 2, unresolved: [] });
     const warn = jest
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
@@ -989,14 +977,20 @@ describe('AscReportSync', () => {
 
     await service.run();
 
-    expect(applier.repivot).toHaveBeenCalledTimes(1);
-    expect(applier.repivot).toHaveBeenCalledWith({
+    expect(applier.repivot).toHaveBeenCalledTimes(2);
+    expect(applier.repivot).toHaveBeenNthCalledWith(1, {
       appId: 'app_1',
       processingDate: '2026-09-11',
-      raw: raw2,
+      raw: firstRaw,
+    });
+    expect(applier.repivot).toHaveBeenNthCalledWith(2, {
+      appId: 'app_1',
+      processingDate: '2026-09-11',
+      raw: secondRaw,
     });
     expect(warn).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0][0]).toContain('1');
     warn.mockRestore();
     info.mockRestore();
   });
