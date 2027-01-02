@@ -150,9 +150,12 @@ test("shows a dash with a reason when Apple reports no conversion", async ({
   await expect(conversion).toContainText("Not reported by Apple");
   await expect(conversion).toContainText("—");
   await expect(conversion).not.toContainText("0");
-  await expect(empty).toContainText(
+  await expect(empty.locator(".sr-only")).toHaveText([
+    "Not reported by Apple",
+    "Not reported by Apple",
+    "Not reported by Apple",
     "No conversion to compare with the default page",
-  );
+  ]);
   await expect(empty).not.toContainText("0%");
 });
 
@@ -178,6 +181,13 @@ test("says the default page has no conversion when no page has a ratio", async (
   await expect(defaultRow).toContainText("—");
   await expect(defaultRow).not.toContainText("100%");
   await expect(defaultRow.locator(".sr-only")).toHaveText(
+    "The default page has no conversion in these days",
+  );
+  const welcomeRow = section.locator("tbody tr").filter({
+    has: page.getByRole("cell", { name: "Welcome", exact: true }),
+  });
+  await expect(welcomeRow).toBeVisible();
+  await expect(welcomeRow.locator(".sr-only")).toHaveText(
     "The default page has no conversion in these days",
   );
 });

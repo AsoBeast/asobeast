@@ -9,7 +9,8 @@ export interface FunnelPageRow {
 }
 
 const PERCENT = 100;
-const DEFAULT_PAGE_TITLE = "default product page";
+const NO_RATIO = "No conversion to compare with the default page";
+const NO_DEFAULT_RATIO = "The default page has no conversion in these days";
 
 export function funnelPageRows(
   pages: readonly StoreFunnelPage[] | undefined,
@@ -23,12 +24,12 @@ export function funnelPageRows(
   }));
 }
 
-export const isDefaultPageRow = (title: string): boolean =>
-  title.trim().toLowerCase() === DEFAULT_PAGE_TITLE;
-
 export const hasPageFigures = (
   page: Pick<FunnelPageRow, "pageViews" | "gets">,
 ): boolean => page.pageViews !== 0 || page.gets !== 0;
+
+export const missingRatioReason = (conversion: number | null): string =>
+  conversion === null ? NO_RATIO : NO_DEFAULT_RATIO;
 
 export const hasReportedRatio = (rows: readonly FunnelPageRow[]): boolean =>
   rows.some((row) => row.ratioPercent !== null);

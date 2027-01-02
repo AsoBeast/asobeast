@@ -4,6 +4,7 @@ import {
   funnelPageRows,
   hasPageFigures,
   hasReportedRatio,
+  missingRatioReason,
 } from "./funnel-pages";
 
 const page = (
@@ -114,5 +115,25 @@ describe("hasPageFigures", () => {
 
   it("is true when a page has views without taps", () => {
     expect(hasPageFigures({ pageViews: 500, gets: 0 })).toBe(true);
+  });
+});
+
+describe("missingRatioReason", () => {
+  it("says there is no conversion to compare with when the page has none", () => {
+    expect(missingRatioReason(null)).toBe(
+      "No conversion to compare with the default page",
+    );
+  });
+
+  it("says the default page has no conversion when the page has zero", () => {
+    expect(missingRatioReason(0)).toBe(
+      "The default page has no conversion in these days",
+    );
+  });
+
+  it("says the default page has no conversion when the page has a conversion rate", () => {
+    expect(missingRatioReason(0.04)).toBe(
+      "The default page has no conversion in these days",
+    );
   });
 });
