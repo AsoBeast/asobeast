@@ -33,22 +33,24 @@ const pageRow = (
 });
 
 const DEFAULT_PAGES: StoreFunnelPage[] = [
-  pageRow("Default Page", 0.08, 1),
+  pageRow("Default product page", 0.08, 1),
   pageRow("Summer sale", 0.0437, 0.546),
   pageRow("Onboarding tour", 0.12, 1.5),
 ];
 
 const LOST_PAGES: StoreFunnelPage[] = [
-  pageRow("Default Page", 0.08, 1),
+  pageRow("Default product page", 0.08, 1),
   pageRow("Empty page", null, null, 0, 0),
 ];
 
 const SILENT_DEFAULT_PAGES: StoreFunnelPage[] = [
-  pageRow("Default Page", 0, null, 500, 0),
+  pageRow("Default product page", 0, null, 500, 0),
   pageRow("Welcome", 0.04, null),
 ];
 
-const PL_PAGES: StoreFunnelPage[] = [pageRow("Default Page", 0.02, 1, 180, 4)];
+const PL_PAGES: StoreFunnelPage[] = [
+  pageRow("Default product page", 0.02, 1, 180, 4),
+];
 
 const withPages = (
   page: Page,
@@ -103,7 +105,7 @@ test("lists each product page in the order the API answers", async ({
   const section = pagesSection(page);
   await expect(page.locator("#product-pages")).toBeVisible();
   expect(await cellTexts(page)).toEqual([
-    ["Default Page", "500", "40", "8.0%", "100%"],
+    ["Default product page", "500", "40", "8.0%", "100%"],
     ["Summer sale", "500", "40", "4.4%", "55%"],
     ["Onboarding tour", "500", "40", "12.0%", "150%"],
   ]);
@@ -169,12 +171,15 @@ test("says the default page has no conversion when no page has a ratio", async (
   await expect(noteOf(page, "which shows 100%")).toHaveCount(0);
   await expect(noteOf(page, "has no conversion to compare with")).toBeVisible();
   const defaultRow = section.locator("tbody tr").filter({
-    has: page.getByRole("cell", { name: "Default Page", exact: true }),
+    has: page.getByRole("cell", { name: "Default product page", exact: true }),
   });
   await expect(defaultRow).toBeVisible();
   await expect(defaultRow).toContainText("0.0%");
   await expect(defaultRow).toContainText("—");
   await expect(defaultRow).not.toContainText("100%");
+  await expect(defaultRow.locator(".sr-only")).toHaveText(
+    "The default page has no conversion in these days",
+  );
 });
 
 test("shows no product pages table without pages in the answer", async ({
@@ -231,7 +236,9 @@ test("the table follows the market switch", async ({ page, context }) => {
   );
   const table = pagesSection(page).locator("tbody");
   await expect(table.locator("tr")).toHaveCount(1);
-  await expect(table.locator("tr").first()).toContainText("Default Page");
+  await expect(table.locator("tr").first()).toContainText(
+    "Default product page",
+  );
   await expect(table.locator("tr").first()).toContainText("180");
   await expect(table.locator("tr").first()).toContainText("2.0%");
 });

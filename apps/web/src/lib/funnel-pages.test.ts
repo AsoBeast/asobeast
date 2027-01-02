@@ -36,13 +36,13 @@ describe("funnelPageRows", () => {
 
   it("keeps the order the API answers", () => {
     const rows = funnelPageRows([
-      page("Default Page", 0.08, 1),
+      page("Default product page", 0.08, 1),
       page("Onboarding tour", 0.12, 1.5),
       page("Welcome", 0.0437, 0.546),
     ]);
 
     expect(titles(rows)).toEqual([
-      "Default Page",
+      "Default product page",
       "Onboarding tour",
       "Welcome",
     ]);
@@ -50,7 +50,7 @@ describe("funnelPageRows", () => {
 
   it("turns a ratio into whole percent of the default conversion", () => {
     const rows = funnelPageRows([
-      page("Default Page", 0.08, 1),
+      page("Default product page", 0.08, 1),
       page("Welcome", 0.0437, 0.546),
       page("Onboarding tour", 0.12, 1.5),
     ]);
@@ -82,7 +82,7 @@ describe("funnelPageRows", () => {
 describe("hasReportedRatio", () => {
   it("holds when a row has a ratio beside rows without one", () => {
     const rows = funnelPageRows([
-      page("Default Page", 0.08, 1),
+      page("Default product page", 0.08, 1),
       page("Welcome", null, null, 0, 0),
     ]);
 
@@ -91,7 +91,7 @@ describe("hasReportedRatio", () => {
 
   it("fails when no row has a ratio", () => {
     const rows = funnelPageRows([
-      page("Default Page", 0, null, 500, 0),
+      page("Default product page", 0, null, 500, 0),
       page("Welcome", 0.04, null),
     ]);
 
