@@ -286,15 +286,14 @@ export interface KeywordsFallInput extends KeywordsOnsetInput {
 function sameKeywordsFell(input: KeywordsOnsetInput): SameFall {
   const { belowOn } = checkedKeywords(input);
   return (date, other) => {
-    const below = belowOn(date);
     const belowOther = belowOn(other);
-    const pairs = [...below].flatMap(([keywordId, fell]) => {
-      const fellOther = belowOther.get(keywordId);
-      return fellOther === undefined ? [] : [{ fell, fellOther }];
-    });
-    const onEither = pairs.filter(({ fell, fellOther }) => fell || fellOther);
-    const onBoth = onEither.filter(({ fell, fellOther }) => fell && fellOther);
-    return 2 * onBoth.length >= onEither.length;
+    const checkedOnBoth = [...belowOn(date)].filter(([keywordId]) =>
+      belowOther.has(keywordId),
+    );
+    const downOnOne = checkedOnBoth.filter(
+      ([keywordId, fell]) => fell !== belowOther.get(keywordId),
+    );
+    return 2 * downOnOne.length <= checkedOnBoth.length;
   };
 }
 

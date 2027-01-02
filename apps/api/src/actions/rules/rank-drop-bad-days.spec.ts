@@ -74,6 +74,26 @@ describe('one bad day beside a slip of three keywords', () => {
   );
 });
 
+describe('a lasting fall of three keywords while others slip for a day', () => {
+  it('opens on its second day', () => {
+    const market = Array.from({ length: 30 }, (_, index) => `kw_${index + 1}`);
+    const slipsOn = (dropDay: number, index: number): boolean =>
+      dropDay >= -6 && (dropDay + 13 * 2 - index) % 13 === 0;
+
+    expect(
+      replay({
+        keywords: market,
+        positionOn: (dropDay, keywordId) => {
+          const index = market.indexOf(keywordId);
+          if (index < 3) return dropDay >= 1 ? 40 : 3;
+          return slipsOn(dropDay, index) ? 9 : 3;
+        },
+        runs: daysFrom(0, 10),
+      }).opened,
+    ).toEqual([{ rule: UNEXPLAINED, day: 2 }]);
+  });
+});
+
 describe('one bad day inside an open drop of three keywords', () => {
   it('keeps the action live', () => {
     const { days } = replay({
