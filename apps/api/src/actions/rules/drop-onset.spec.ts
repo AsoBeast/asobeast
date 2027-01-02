@@ -280,6 +280,28 @@ describe('dropConfirmed', () => {
     expect(confirmed(LOW, NEAR, NEAR, LOW)).toBe(false);
   });
 
+  it('passes over days that checked only half of the keywords', () => {
+    const thinDays = [DAYS - 3, DAYS - 2];
+    const fallen = row(fromIndex(DAYS - 4));
+    const missed = fallen.map((position, index) =>
+      thinDays.includes(index) ? undefined : position,
+    );
+
+    expect(
+      dropConfirmed(
+        inputOf(
+          Object.fromEntries(
+            Array.from({ length: 8 }, (_, index) => [
+              `kw_${index + 1}`,
+              index < 4 ? fallen : missed,
+            ]),
+          ),
+          5,
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it('needs the newest day to be low, with no recovery between', () => {
     expect(confirmed(LOW, LOW, NEAR)).toBe(false);
     expect(confirmed(LOW, HIGH, LOW)).toBe(false);
@@ -373,6 +395,7 @@ describe('keywordsFallConfirmed', () => {
     const confirmedOver = (resultCount: number | null): boolean =>
       keywordsFallConfirmed({
         keywords: series.trackedKeywords,
+        market: series.trackedKeywords,
         rankingDays: new Map(
           [...series.rankingDaysByKeyword].map(([keywordId, days]) => [
             keywordId,
@@ -396,6 +419,7 @@ describe('keywordsFallConfirmed', () => {
       const series = rankedSeries('us', missedOnNewestDay(checked), FROM);
       return keywordsFallConfirmed({
         keywords: series.trackedKeywords,
+        market: series.trackedKeywords,
         rankingDays: series.rankingDaysByKeyword,
         beforeDates: BEFORE,
         laterDates: LATER,
@@ -407,6 +431,33 @@ describe('keywordsFallConfirmed', () => {
     expect(confirmedWith(3)).toBe(false);
     expect(confirmedWith(4)).toBe(false);
     expect(confirmedWith(5)).toBe(true);
+  });
+
+  it('refuses two days when most keywords are down on only one of them', () => {
+    const confirmedWhenLastDayShows = (fallen: number): boolean => {
+      const series = rankedSeries(
+        'us',
+        Object.fromEntries(
+          Array.from({ length: fallen }, (_, index) => [
+            `kw_${index + 1}`,
+            row(index < 3 ? [DAYS - 2, DAYS - 1] : [DAYS - 1]),
+          ]),
+        ),
+        FROM,
+      );
+      return keywordsFallConfirmed({
+        keywords: series.trackedKeywords,
+        market: series.trackedKeywords,
+        rankingDays: series.rankingDaysByKeyword,
+        beforeDates: BEFORE,
+        laterDates: LATER,
+        threshold: 5,
+        minKeywords: 3,
+      });
+    };
+
+    expect(confirmedWhenLastDayShows(6)).toBe(true);
+    expect(confirmedWhenLastDayShows(7)).toBe(false);
   });
 
   it('reads a day between as a recovery only when it checked every fallen keyword', () => {
@@ -426,6 +477,7 @@ describe('keywordsFallConfirmed', () => {
       );
       return keywordsFallConfirmed({
         keywords: series.trackedKeywords,
+        market: series.trackedKeywords,
         rankingDays: series.rankingDaysByKeyword,
         beforeDates: BEFORE,
         laterDates: LATER,

@@ -249,6 +249,7 @@ export function fallConfirmed(
     dropConfirmed(onsetInput(market, shift)) ||
     keywordsFallConfirmed({
       keywords: fallen,
+      market: market.active,
       rankingDays: market.app.rankingDaysByKeyword,
       beforeDates: [since],
       laterDates: shift.laterDates.filter((date) => date > since),

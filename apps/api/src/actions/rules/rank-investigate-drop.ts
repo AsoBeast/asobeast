@@ -227,6 +227,13 @@ interface FallReading {
   confirmed: boolean;
 }
 
+function firstDayOf(readings: readonly FallReading[]): string | null {
+  const daysOf = (chosen: readonly FallReading[]): string[] =>
+    chosen.flatMap(({ onset }) => (onset === null ? [] : [onset])).sort();
+  const [confirmedDay] = daysOf(readings.filter(({ confirmed }) => confirmed));
+  return confirmedDay ?? daysOf(readings)[0] ?? null;
+}
+
 function fallReading(
   { app, country, rankDropThreshold }: ChangeMarket,
   { beforeDates, laterDates, seen }: Comparison,
@@ -255,14 +262,14 @@ function fallReading(
     const input = { ...shared, keywords: seen.dropped };
     readings.push({
       onset: keywordsOnset(input),
-      confirmed: keywordsFallConfirmed(input),
+      confirmed: keywordsFallConfirmed({
+        ...input,
+        market: activeKeywords(app, country),
+      }),
     });
   }
-  const onsets = readings.flatMap(({ onset }) =>
-    onset === null ? [] : [onset],
-  );
   return {
-    onset: onsets.sort()[0] ?? null,
+    onset: firstDayOf(readings),
     confirmed: readings.some(({ confirmed }) => confirmed),
   };
 }
