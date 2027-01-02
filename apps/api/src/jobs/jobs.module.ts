@@ -15,6 +15,7 @@ import { AppsModule } from '../apps/apps.module';
 import { AuditModule } from '../audit/audit.module';
 import { ADMIN_QUEUES_ROUTE, requireAdminAccess } from '../auth/admin-access';
 import { CategoryRanksModule } from '../category-ranks/category-ranks.module';
+import { ChangesModule } from '../changes/changes.module';
 import { ChartsModule } from '../charts/charts.module';
 import { Env } from '../config/env';
 import { redisConnection } from '../redis/redis-connection';
@@ -122,6 +123,7 @@ const bullBoardModules: DynamicModule[] =
     AppsModule,
     RankingsModule,
     CategoryRanksModule,
+    ChangesModule,
     ChartsModule,
     KeywordsModule,
     KeywordDiscoveryModule,

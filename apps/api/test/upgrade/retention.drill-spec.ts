@@ -1,5 +1,6 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ListingTextBackfillService } from '../../src/changes/listing-text-backfill.service';
 import { DEFAULT_WORKSPACE_ID } from '../../src/common/tenancy/default-workspace';
 import { validateEnv } from '../../src/config/env';
 import { RetentionService } from '../../src/jobs/retention.service';
@@ -41,7 +42,7 @@ const retentionModule = () =>
       }),
       PrismaModule,
     ],
-    providers: [RetentionService],
+    providers: [ListingTextBackfillService, RetentionService],
   }).compile();
 
 const withWindows = async <T>(

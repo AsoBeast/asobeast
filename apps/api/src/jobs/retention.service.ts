@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { aiCallCutoff } from '../ai/ai-period';
+import { ListingTextBackfillService } from '../changes/listing-text-backfill.service';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { Env } from '../config/env';
 import { weekStartOf } from '../keyword-discovery/discovery-schedule';
@@ -14,6 +15,7 @@ const SUGGEST_PROBE_DAYS = 7;
 const KEYWORD_DISCOVERY_DAYS = 60;
 const SCREENSHOT_TEXT_DAYS = 90;
 const ABANDONED_RESERVATION_MS = 60 * 60 * 1000;
+const BACKFILL_DEPENDENTS = new Set(['changeEvent', 'appSnapshot']);
 
 @Injectable()
 export class RetentionService {
@@ -23,6 +25,7 @@ export class RetentionService {
     private readonly config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
     private readonly crossTenant: CrossTenantAccess,
+    private readonly listingTextBackfill: ListingTextBackfillService,
   ) {}
 
   prune(): Promise<Record<string, number>> {
@@ -42,6 +45,7 @@ export class RetentionService {
       ['shelfEntry', () => this.pruneShelfEntries(now)],
       ['categoryRank', () => this.pruneCategoryRanks(now)],
       ['chartCapture', () => this.pruneChartCaptures(now)],
+      ['listingText', () => this.listingTextBackfill.backfill(now)],
       ['changeEvent', () => this.pruneChangeEvents(now)],
       ['appSnapshot', () => this.pruneSnapshots(now)],
       ['alertDelivery', () => this.pruneDeliveries(now)],
@@ -60,17 +64,24 @@ export class RetentionService {
     ];
 
     const deleted: Record<string, number> = {};
-    let failures = 0;
+    let succeeded = 0;
+    let skipHistoryPrune = false;
     for (const [table, run] of rules) {
+      if (skipHistoryPrune && BACKFILL_DEPENDENTS.has(table)) {
+        continue;
+      }
       try {
         deleted[table] = await run();
+        succeeded += 1;
       } catch (error) {
-        failures += 1;
+        if (table === 'listingText') {
+          skipHistoryPrune = true;
+        }
         this.logger.error(`retention ${table} failed`, error);
       }
     }
 
-    if (failures === rules.length) {
+    if (succeeded === 0) {
       throw new Error('data retention failed for every table');
     }
 

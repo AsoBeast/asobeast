@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SERP_DEPTH } from '@asobeast/shared';
+import { ListingTextBackfillService } from '../changes/listing-text-backfill.service';
 import { Env } from '../config/env';
 import { CrossTenantAccess } from '../common/tenancy/cross-tenant-access';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
@@ -80,10 +81,14 @@ const buildPrisma = () => ({
 });
 
 const crossTenant = new CrossTenantAccess(new WorkspaceContext());
+const backfill = {
+  backfill: jest.fn<Promise<number>, [Date?]>(),
+};
 
 beforeEach(() => {
   rankings.mockReset().mockResolvedValue(1);
   snapshots.mockReset().mockResolvedValue(5);
+  backfill.backfill.mockReset().mockResolvedValue(0);
 });
 
 describe('RetentionService', () => {
@@ -93,6 +98,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_RANKINGS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -108,6 +114,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     await service.prune();
@@ -126,6 +133,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -147,6 +155,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     await service.prune();
@@ -163,6 +172,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_RANKINGS_DAYS: 10 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     await service.prune();
@@ -181,6 +191,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_RANKINGS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -196,6 +207,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_SERP_DAYS: 90 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -213,6 +225,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_SERP_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -229,6 +242,7 @@ describe('RetentionService', () => {
         buildConfig({ RETENTION_SNAPSHOTS_DAYS: days }),
         prisma as unknown as PrismaService,
         crossTenant,
+        backfill as unknown as ListingTextBackfillService,
       );
 
     expect((await serviceWith(0).prune()).appSnapshot).toBe(0);
@@ -249,6 +263,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_STORE_REPORTS_DAYS: 35 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -266,6 +281,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_STORE_REPORTS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -281,6 +297,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_DELIVERIES_DAYS: 30 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -299,6 +316,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_DELIVERIES_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -314,6 +332,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_ALERT_EVENTS_DAYS: 30 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -334,6 +353,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_SHELF_DAYS: 365 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -363,6 +383,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_SHELF_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -379,6 +400,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_AUDIT_SCORES_DAYS: 365 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -397,6 +419,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_AUDIT_SCORES_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -412,6 +435,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_BILLING_EVENTS_DAYS: 90 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -430,6 +454,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_BILLING_EVENTS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -445,6 +470,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_KEYWORD_INSPECTIONS_DAYS: 180 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -463,6 +489,7 @@ describe('RetentionService', () => {
       buildConfig({ RETENTION_KEYWORD_INSPECTIONS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -483,6 +510,7 @@ describe('RetentionService', () => {
       buildConfig({}),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const pruning = service.prune();
@@ -507,6 +535,7 @@ describe('RetentionService', () => {
       buildConfig({}),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -534,6 +563,7 @@ describe('RetentionService', () => {
         buildConfig(days),
         prisma as unknown as PrismaService,
         crossTenant,
+        backfill as unknown as ListingTextBackfillService,
       );
       const deleted = await service.prune();
       const calls = prisma.$executeRaw.mock.calls as [
@@ -591,6 +621,7 @@ describe('RetentionService', () => {
     const prisma = buildPrisma();
     const boom = () => Promise.reject(new Error('boom'));
     rankings.mockImplementation(boom);
+    backfill.backfill.mockImplementation(boom);
     prisma.dailyRun.deleteMany.mockImplementation(boom);
     prisma.$queryRaw.mockImplementation(boom);
     prisma.playShortDescription.deleteMany.mockImplementation(boom);
@@ -620,6 +651,7 @@ describe('RetentionService', () => {
       }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
@@ -642,6 +674,7 @@ describe('RetentionService action pruning', () => {
       buildConfig({ RETENTION_ACTIONS_DAYS: 180 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -672,6 +705,7 @@ describe('RetentionService action pruning', () => {
       buildConfig({ RETENTION_ACTIONS_DAYS: 1 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     await service.prune();
@@ -689,6 +723,7 @@ describe('RetentionService action pruning', () => {
       buildConfig({ RETENTION_ACTIONS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -720,11 +755,13 @@ describe('RetentionService action pruning', () => {
       }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
 
     const {
+      listingText,
       suggestProbe,
       keywordDiscovery,
       aiCallReservation,
@@ -735,6 +772,8 @@ describe('RetentionService action pruning', () => {
     expect(Object.values(configurable).every((count) => count === 0)).toBe(
       true,
     );
+    expect(listingText).toBeGreaterThanOrEqual(0);
+    expect(backfill.backfill).toHaveBeenCalledTimes(1);
     expect(suggestProbe).toBeGreaterThanOrEqual(0);
     expect(keywordDiscovery).toBeGreaterThanOrEqual(0);
     expect(aiCallReservation).toBeGreaterThanOrEqual(0);
@@ -771,6 +810,7 @@ describe('RetentionService keyword discoveries', () => {
       buildConfig({}),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -795,6 +835,7 @@ describe('RetentionService keyword discoveries', () => {
       buildConfig({}),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -812,6 +853,7 @@ describe('RetentionService screenshot text cache', () => {
       buildConfig({}),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -830,6 +872,7 @@ describe('RetentionService screenshot text cache', () => {
       buildConfig({ RETENTION_SNAPSHOTS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     await service.prune();
@@ -844,6 +887,7 @@ describe('RetentionService screenshot text cache', () => {
       buildConfig({}),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -863,6 +907,7 @@ describe('RetentionService ai call ledger', () => {
       buildConfig({ RETENTION_AI_CALLS_DAYS: days }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
     const deleted = await service.prune();
     jest.useRealTimers();
@@ -921,6 +966,7 @@ describe('RetentionService top charts', () => {
       buildConfig({ RETENTION_CHARTS_DAYS: 30 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -937,6 +983,7 @@ describe('RetentionService top charts', () => {
       buildConfig({ RETENTION_CHARTS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const deleted = await service.prune();
@@ -953,6 +1000,7 @@ describe('RetentionService session pruning', () => {
       buildConfig({}),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     const before = Date.now();
@@ -972,10 +1020,66 @@ describe('RetentionService session pruning', () => {
       buildConfig({ RETENTION_RANKINGS_DAYS: 0 }),
       prisma as unknown as PrismaService,
       crossTenant,
+      backfill as unknown as ListingTextBackfillService,
     );
 
     await service.prune();
 
     expect(prisma.session.deleteMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RetentionService listing text backfill', () => {
+  it('runs the listing text backfill before pruning change events and snapshots', async () => {
+    const prisma = buildPrisma();
+    backfill.backfill.mockResolvedValue(3);
+    const service = new RetentionService(
+      buildConfig({ RETENTION_CHANGE_EVENTS_DAYS: 30 }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+      backfill as unknown as ListingTextBackfillService,
+    );
+
+    const deleted = await service.prune();
+
+    expect(deleted.listingText).toBe(3);
+    expect(deleted.changeEvent).toBe(4);
+    expect(deleted.appSnapshot).toBe(5);
+    expect(backfill.backfill.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.changeEvent.deleteMany.mock.invocationCallOrder[0],
+    );
+    expect(backfill.backfill.mock.invocationCallOrder[0]).toBeLessThan(
+      snapshots.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('skips pruning change events and snapshots when the backfill throws while still running other rules', async () => {
+    const errorSpy = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const prisma = buildPrisma();
+    const failure = new Error('backfill failed');
+    backfill.backfill.mockRejectedValue(failure);
+    const service = new RetentionService(
+      buildConfig({
+        RETENTION_CHANGE_EVENTS_DAYS: 30,
+        RETENTION_SNAPSHOTS_DAYS: 180,
+      }),
+      prisma as unknown as PrismaService,
+      crossTenant,
+      backfill as unknown as ListingTextBackfillService,
+    );
+
+    const deleted = await service.prune();
+
+    expect(deleted.listingText).toBeUndefined();
+    expect(deleted.changeEvent).toBeUndefined();
+    expect(deleted.appSnapshot).toBeUndefined();
+    expect(prisma.changeEvent.deleteMany).not.toHaveBeenCalled();
+    expect(snapshots).not.toHaveBeenCalled();
+    expect(deleted.session).toBe(16);
+    expect(errorSpy).toHaveBeenCalledWith(
+      'retention listingText failed',
+      failure,
+    );
+    errorSpy.mockRestore();
   });
 });
