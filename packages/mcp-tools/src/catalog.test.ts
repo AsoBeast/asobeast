@@ -301,6 +301,7 @@ const MARKET_TOOLS = [
   "rank_distribution_history",
   "compare_rankings",
   "funnel_spikes",
+  "store_funnel",
 ];
 
 describe("the market argument", () => {
@@ -335,6 +336,37 @@ describe("the market argument", () => {
       );
     },
   );
+});
+
+describe("store_funnel", () => {
+  it("reads a past period of one app in one market", () => {
+    const request = toolByName("store_funnel")?.request({
+      appId: "app 1",
+      country: "de",
+      from: "2026-03-01",
+      to: "2026-04-30",
+    });
+
+    expect(request).toEqual({
+      path: "/apps/app%201/funnel",
+      params: {
+        country: "de",
+        days: undefined,
+        from: "2026-03-01",
+        to: "2026-04-30",
+      },
+    });
+  });
+
+  it.each([
+    "before reportedFrom or after completeThrough",
+    "search is not reported, so read total",
+    "never the chosen period",
+    "connected false",
+    "only for the weeks you compare",
+  ])("tells the model %s", (phrase) => {
+    expect(toolByName("store_funnel")?.description).toContain(phrase);
+  });
 });
 
 describe("funnel_spikes", () => {

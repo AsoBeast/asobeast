@@ -2725,7 +2725,7 @@
     },
     "/apps/{id}/funnel": {
       "get": {
-        "description": "Reads the rows the connected store console reported: a zero filled daily series of the requested days with the total and the search share, and the 7, 14 and 28 day windows of complete days against the period before. A day is complete once it is three days old and the store has delivered it. Answers connected false and empty series for a competitor, a store without an active connection, or an app the connected key does not report.",
+        "description": "Reads the rows the connected store console reported: a zero filled daily series of the requested days with the total and the search share, and the 7, 14 and 28 day windows of complete days against the period before. The series covers the days between from and to, both included, or the given number of days ending on to, which is today by default; the windows and the pages always describe the newest complete days, whatever the period. reportedFrom is the first day the console reported for the app and is absent before the first report. A day is complete once it is three days old and the store has delivered it. Answers connected false and empty series for a competitor, a store without an active connection, or an app the connected key does not report. 400 when to is after today, from is after to, from comes with days or the period exceeds 365 days.",
         "operationId": "StoreFunnelController_report",
         "parameters": [
           {
@@ -2751,12 +2751,33 @@
             "name": "days",
             "required": false,
             "in": "query",
-            "description": "Days the answer covers, ending today",
+            "description": "Days the series covers, ending on to. Defaults to 90 without from, and cannot be combined with it",
             "schema": {
               "minimum": 7,
               "maximum": 365,
-              "default": 90,
               "type": "integer"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day of the series, an inclusive UTC date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-03-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day of the series, an inclusive UTC date. Defaults to today and cannot be later",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-04-30",
+              "type": "string"
             }
           }
         ],

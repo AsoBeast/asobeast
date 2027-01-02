@@ -78,6 +78,7 @@ describe.each([
   "competitors_since_yesterday",
   "compare_rankings",
   "funnel_spikes",
+  "store_funnel",
 ])("%s", (name) => {
   const tool = catalogTool(name);
 

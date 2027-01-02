@@ -84,6 +84,7 @@ export interface StoreFunnelReport {
   source: StoreFunnelSourceKind | null;
   days: number;
   completeThrough: string | null;
+  reportedFrom?: string;
   points: StoreFunnelPoint[];
   windows: StoreFunnelWindow[];
   pages?: StoreFunnelPage[];

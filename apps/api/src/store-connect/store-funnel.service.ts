@@ -1,17 +1,19 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Store } from '@prisma/client';
 import type { StoreFunnelReport } from '@asobeast/shared';
-import {
-  addDays,
-  startOfUtcDay,
-  toDateKey,
-} from '../analytics/analytics.support';
+import { startOfUtcDay, toDateKey } from '../analytics/analytics.support';
 import type { SecretBox } from '../common/crypto/secret-box';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  funnelPeriod,
+  type FunnelPeriod,
+  type FunnelPeriodQuery,
+} from './funnel-period';
 import { SECRET_BOX } from './secret-box.provider';
 import {
   completeThrough,
-  FUNNEL_LOOKBACK_DAYS,
+  reportedThrough,
+  windowsFrom,
   FUNNEL_PAGES_DAYS,
   funnelPages,
   funnelScope,
@@ -31,6 +33,10 @@ const monthKeyOf = (date: Date): string => `${toDateKey(date).slice(0, 7)}-01`;
 export interface StoreFunnelQuery {
   country?: string;
   days: number;
+}
+
+export interface StoreFunnelReportQuery extends FunnelPeriodQuery {
+  country?: string;
 }
 
 export interface ReportedApp {
@@ -82,9 +88,11 @@ export class StoreFunnelService {
 
   async report(
     appId: string,
-    { country, days }: StoreFunnelQuery,
+    { country, ...periodQuery }: StoreFunnelReportQuery,
     now = new Date(),
   ): Promise<StoreFunnelReport> {
+    const today = startOfUtcDay(now);
+    const period = funnelPeriod(periodQuery, today);
     const app = await this.reportedApp(appId);
     const empty: StoreFunnelReport = {
       appId,
@@ -92,17 +100,20 @@ export class StoreFunnelService {
       country: country ?? null,
       connected: false,
       source: null,
-      days,
+      days: period.days,
       completeThrough: null,
       points: [],
       windows: [],
     };
     if (!app.connected) return empty;
-    const today = startOfUtcDay(now);
-    const from = addDays(today, 1 - Math.max(days, FUNNEL_LOOKBACK_DAYS));
-    const [rows, range, pageRows, termsMonth] = await Promise.all([
-      this.rows(app.id, from, funnelScope(app.store, country)),
-      this.range(appId),
+    const range = await this.range(appId);
+    const [rows, pageRows, termsMonth] = await Promise.all([
+      this.periodRows(
+        app.id,
+        period,
+        dateOf(windowsFrom(reportedThrough(today, range.lastDate))),
+        funnelScope(app.store, country),
+      ),
       this.pageRows(appId, today, country),
       this.noSearchTermsMonth(app, now),
     ]);
@@ -112,12 +123,14 @@ export class StoreFunnelService {
       source: app.store === 'APP_STORE' ? 'appStoreConnect' : 'playConsole',
       ...measureStoreFunnel({
         rows,
-        days,
+        days: period.days,
+        to: toDateKey(period.to),
         today,
         store: app.store,
         country,
         ...range,
       }),
+      ...(range.firstDate ? { reportedFrom: range.firstDate } : {}),
       ...(pageRows.length > 0 ? { pages: funnelPages(pageRows) } : {}),
       ...(termsMonth ? { noSearchTermsMonth: termsMonth } : {}),
     };
@@ -173,14 +186,35 @@ export class StoreFunnelService {
     return earlier._max.date ? monthKeyOf(earlier._max.date) : latestMonth;
   }
 
+  private async periodRows(
+    appId: string,
+    { from, to }: FunnelPeriod,
+    windowStart: Date,
+    scope: FunnelScope,
+  ): Promise<FunnelDayRow[]> {
+    if (to >= windowStart) {
+      return this.rows(appId, from < windowStart ? from : windowStart, scope);
+    }
+    const [period, windows] = await Promise.all([
+      this.rows(appId, from, scope, to),
+      this.rows(appId, windowStart, scope),
+    ]);
+    return [...period, ...windows];
+  }
+
   async rows(
     appId: string,
     from: Date,
     scope: FunnelScope,
+    to?: Date,
   ): Promise<FunnelDayRow[]> {
     const rows = await this.prisma.storeFunnelDay.groupBy({
       by: ['date', 'sourceType', 'pageType'],
-      where: { appId, date: { gte: from }, ...scope },
+      where: {
+        appId,
+        date: { gte: from, ...(to ? { lte: to } : {}) },
+        ...scope,
+      },
       _sum: COUNTERS,
     });
     return rows.map((row): FunnelDayRow => ({

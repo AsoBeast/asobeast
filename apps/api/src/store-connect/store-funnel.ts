@@ -36,6 +36,7 @@ export interface FunnelDayRow {
 export interface StoreFunnelInput {
   rows: FunnelDayRow[];
   days: number;
+  to?: string;
   today: Date;
   store: Store;
   country?: string;
@@ -50,8 +51,8 @@ export type StoreFunnelMeasurement = Pick<
 
 const LONGEST_WINDOW = Math.max(...STORE_FUNNEL_WINDOWS);
 
-export const FUNNEL_LOOKBACK_DAYS =
-  2 * LONGEST_WINDOW + STORE_FUNNEL_COMPLETE_AFTER_DAYS;
+export const windowsFrom = (through: string): string =>
+  shiftDate(through, 1 - 2 * LONGEST_WINDOW);
 
 export const PLAY_ALL_MARKETS = 'all';
 
@@ -211,13 +212,19 @@ export function pointCounts(
 }
 
 function funnelPoints(
-  { rows, days, today, store, country }: StoreFunnelInput,
+  {
+    rows,
+    days,
+    today,
+    to = toDateKey(startOfUtcDay(today)),
+    store,
+    country,
+  }: StoreFunnelInput,
   through: string,
 ): StoreFunnelPoint[] {
-  const last = toDateKey(startOfUtcDay(today));
   const byDate = rowsByDate(rows);
   return Array.from({ length: days }, (_, index) => {
-    const date = shiftDate(last, index - days + 1);
+    const date = shiftDate(to, index - days + 1);
     return {
       date,
       complete: date <= through,
