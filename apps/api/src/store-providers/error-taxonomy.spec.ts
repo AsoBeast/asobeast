@@ -445,6 +445,27 @@ describe('store failure reasons', () => {
       'The App Store turned the request away for now. Try again in a few minutes.',
     ],
     [
+      'names a store that answered 500 as turned away',
+      Store.APP_STORE,
+      'Request failed with status 500',
+      'refused',
+      'The App Store turned the request away for now. Try again in a few minutes.',
+    ],
+    [
+      'names a store behind a bad gateway as turned away',
+      Store.GOOGLE_PLAY,
+      'HttpError: Request to https://play.google.com/store/apps/details?id=com.example failed with status 502',
+      'refused',
+      TURNED_AWAY,
+    ],
+    [
+      'names a store that answered 504 as turned away',
+      Store.GOOGLE_PLAY,
+      'HttpError: Request to https://play.google.com/store/apps/details?id=com.example failed with status 504',
+      'refused',
+      TURNED_AWAY,
+    ],
+    [
       'names a connection failure as unreachable',
       Store.GOOGLE_PLAY,
       'RequestError: fetch failed',
@@ -533,7 +554,7 @@ describe('store failure reasons', () => {
     const error = new StoreRequestError(
       Store.GOOGLE_PLAY,
       'search',
-      'HttpError: Request to https://play.google.com/store/search?q=timeout+network&c=apps failed with status 500',
+      'HttpError: Request to https://play.google.com/store/search?q=timeout+network&c=apps failed with status 400',
     );
 
     expect(error.reason).toBe('unreadable');

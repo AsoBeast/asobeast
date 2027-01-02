@@ -36,10 +36,6 @@ export const TRANSPORT_MESSAGES = [
   'rate limited',
 ] as const;
 
-export const TRANSPORT_STATUSES = [429, 503] as const;
-
-const STATUSES = TRANSPORT_STATUSES.join('|');
-
 function mentionsTransport(text: string): boolean {
   const lowered = text.toLowerCase();
   return TRANSPORT_MESSAGES.some((marker) =>
@@ -47,10 +43,7 @@ function mentionsTransport(text: string): boolean {
   );
 }
 
-const TRANSPORT_STATUS = new RegExp(
-  `(?:status|http)\\s+(?:${STATUSES})(?!\\d)`,
-  'i',
-);
+const TRANSPORT_STATUS = /(?:status|http)\s+(?:429|5\d\d)(?!\d)/i;
 
 export type StoreFailureReason =
   'deadline' | 'slow' | 'refused' | 'unreachable' | 'unreadable';

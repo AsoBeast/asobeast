@@ -394,15 +394,17 @@ describe('AllExceptionsFilter', () => {
     warn.mockRestore();
   });
 
-  it('keeps a store that did not answer out of error tracking', () => {
+  it.each([
+    [
+      'did not answer',
+      'TimeoutError: The operation was aborted due to timeout',
+    ],
+    ['answered 500', 'Request failed with status 500'],
+  ])('keeps a store that %s out of error tracking', (_, cause) => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
     const { status, tracked } = capture(
-      new StoreRequestError(
-        Store.GOOGLE_PLAY,
-        'getApp',
-        'TimeoutError: The operation was aborted due to timeout',
-      ),
+      new StoreRequestError(Store.APP_STORE, 'getApp', cause),
     );
 
     expect(status).toBe(HttpStatus.BAD_GATEWAY);

@@ -84,10 +84,21 @@ describe('outcomeOfError', () => {
   });
 
   it.each([
+    'Request failed with status 400',
+    'Request failed with status 404',
+    'Request failed with status 5000',
+  ])('calls %s broken', (cause) => {
+    expect(outcomeOfError(requestError(cause))).toBe('broken');
+  });
+
+  it.each([
     'Request failed with status 429',
     'Rate limited by Google Play (429)',
     'Request to https://play.google.com/store/apps/details?id=a failed with status 503',
     'HTTP 503',
+    'Request failed with status 500',
+    'Request failed with status 502',
+    'Request failed with status 504',
   ])('calls the status in %s unreachable', (cause) => {
     expect(outcomeOfError(requestError(cause))).toBe('unreachable');
   });

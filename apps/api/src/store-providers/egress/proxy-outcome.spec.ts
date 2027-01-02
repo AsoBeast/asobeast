@@ -42,6 +42,15 @@ describe('proxy failure classification', () => {
     }
   });
 
+  it.each([500, 502, 503, 504])(
+    'blames no proxy for a store that answered %i',
+    (status) => {
+      expect(
+        classifyFailure(`Request failed with status ${status}`),
+      ).toBeNull();
+    },
+  );
+
   it('leaves an unrecognised failure unattributed', () => {
     expect(classifyFailure('unexpected end of JSON input')).toBeNull();
   });
