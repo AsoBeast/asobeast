@@ -58,6 +58,7 @@ export function KeywordsDataTable({
   return (
     <Table
       containerRef={scrollRef}
+      scrollFocus="overflow"
       scrollLabel="Tracked keywords"
       containerClassName="@container/keywords max-h-[70svh] overflow-y-auto rounded-lg border bg-card"
       className="[&_td]:md:px-3 [&_td]:md:keywords-snug:px-2.5 [&_td]:md:keywords-tight:px-2 [&_td]:md:keywords-cramped:px-1.5 [&_th]:md:px-3 [&_th]:md:keywords-snug:px-2.5 [&_th]:md:keywords-tight:px-2 [&_th]:md:keywords-cramped:px-1.5 keywords-cramped:[&_[data-sort-idle]]:hidden"

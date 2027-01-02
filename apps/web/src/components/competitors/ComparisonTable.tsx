@@ -105,6 +105,7 @@ function MatrixSheet({
       <Table
         aria-rowcount={rows.length + 2}
         containerRef={scrollRef}
+        scrollFocus="overflow"
         scrollLabel="Comparison matrix"
         containerClassName={
           virtualize ? "max-h-[70svh] overflow-y-auto" : undefined

@@ -106,16 +106,31 @@ const SCROLLING_TABLES: Array<{
   path: string;
   table: string;
   region: string;
+  scrollsNarrow: boolean;
 }> = [
   {
     path: "/apps/app-1/audit",
     table: "How your listing compares with 3 competitors",
     region: "Competitor comparison",
+    scrollsNarrow: true,
   },
   {
     path: "/apps/app-1/metadata",
     table: "Which of your markets read each localization",
     region: "Localization matrix",
+    scrollsNarrow: true,
+  },
+  {
+    path: "/apps/app-1/keywords",
+    table: "Tracked keywords with source",
+    region: "Tracked keywords",
+    scrollsNarrow: true,
+  },
+  {
+    path: "/apps/app-1/competitors",
+    table: "Your keyword positions compared with each tracked competitor",
+    region: "Comparison matrix",
+    scrollsNarrow: false,
   },
 ];
 
@@ -124,28 +139,30 @@ const containerOf = (page: Page, table: string) =>
     .locator('[data-slot="table-container"]')
     .filter({ has: page.getByRole("table", { name: table }) });
 
-for (const { path, table, region } of SCROLLING_TABLES) {
-  test(`${path} lets a keyboard scroll its table at 375px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(path);
-    const container = containerOf(page, table);
-    await expect(container).toBeVisible();
-    expect(
-      await container.evaluate((node) => node.scrollWidth > node.clientWidth),
-    ).toBe(true);
+for (const { path, table, region, scrollsNarrow } of SCROLLING_TABLES) {
+  if (scrollsNarrow) {
+    test(`${path} lets a keyboard scroll its table at 375px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.goto(path);
+      const container = containerOf(page, table);
+      await expect(container).toBeVisible();
+      expect(
+        await container.evaluate((node) => node.scrollWidth > node.clientWidth),
+      ).toBe(true);
 
-    await expect.poll(() => scrollViolations(page)).toEqual([]);
+      await expect.poll(() => scrollViolations(page)).toEqual([]);
 
-    const scroller = page.getByRole("region", { name: region });
-    await scroller.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(scroller).toBeFocused();
-    await expect
-      .poll(() => scroller.evaluate((node) => node.scrollLeft))
-      .toBeGreaterThan(0);
-  });
+      const scroller = page.getByRole("region", { name: region });
+      await scroller.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(scroller).toBeFocused();
+      await expect
+        .poll(() => scroller.evaluate((node) => node.scrollLeft))
+        .toBeGreaterThan(0);
+    });
+  }
 
   test(`${path} adds no tab stop while its table fits at 1440px`, async ({
     page,
