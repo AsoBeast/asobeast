@@ -6,11 +6,13 @@ import {
   completeThrough,
   finalThrough,
   funnelPages,
+  funnelPagesRange,
   funnelScope,
   importedThrough,
   marketFunnelScope,
   measureStoreFunnel,
   reportScope,
+  shiftDate,
   type FunnelDayRow,
   type PageDayRow,
 } from './store-funnel';
@@ -833,5 +835,44 @@ describe('funnelPages', () => {
         ratio: null,
       },
     ]);
+  });
+});
+
+describe('funnelPagesRange', () => {
+  const page = (date: string): PageDayRow => ({
+    date,
+    pageTitle: 'Summer sale',
+    sourceType: 'search',
+    impressions: 0,
+    uniqueImpressions: 0,
+    pageViews: 100,
+    uniquePageViews: 100,
+    gets: 4,
+    uniqueGets: 4,
+  });
+
+  it('answers the earliest and latest day of the rows, unordered included', () => {
+    expect(
+      funnelPagesRange([
+        page('2026-10-08'),
+        page('2026-09-16'),
+        page('2026-09-20'),
+      ]),
+    ).toEqual({ from: '2026-09-16', to: '2026-10-08' });
+  });
+
+  it('answers the 28 days from 27 before the last one to itself', () => {
+    const rows = Array.from({ length: 28 }, (_, index) =>
+      page(shiftDate('2026-10-13', index - 27)),
+    );
+
+    expect(funnelPagesRange(rows)).toEqual({
+      from: '2026-09-16',
+      to: '2026-10-13',
+    });
+  });
+
+  it('answers null without rows', () => {
+    expect(funnelPagesRange([])).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import {
   type StoreFunnelChange,
   type StoreFunnelCounts,
   type StoreFunnelPage,
+  type StoreFunnelPageRange,
   type StoreFunnelPageSource,
   type StoreFunnelPoint,
   type StoreFunnelReport,
@@ -380,4 +381,15 @@ export function funnelPages(rows: PageDayRow[]): StoreFunnelPage[] {
         ? { bySource: withDefaultComparisons(entries, defaultBySource) }
         : {}),
     }));
+}
+
+export function funnelPagesRange(
+  rows: PageDayRow[],
+): StoreFunnelPageRange | null {
+  if (rows.length === 0) return null;
+  const dates = rows.map((row) => row.date);
+  return {
+    from: dates.reduce((earliest, date) => (date < earliest ? date : earliest)),
+    to: dates.reduce((latest, date) => (date > latest ? date : latest)),
+  };
 }

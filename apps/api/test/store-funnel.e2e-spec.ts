@@ -473,6 +473,38 @@ describe('Store funnel (e2e)', () => {
     const report = await funnel(`/apps/${appId}/funnel`);
 
     expect(report).not.toHaveProperty('pages');
+    expect(report).not.toHaveProperty('pagesRange');
+  });
+
+  it('names the days the page figures cover when the detailed report lags behind', async () => {
+    const connection = await connect();
+    await reportOn(connection.id, appId);
+    const rows = [];
+    for (let daysAgo = 5; daysAgo <= 30; daysAgo += 1) {
+      rows.push({
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        appId,
+        date: utcDay(daysAgo),
+        territory: 'United States',
+        country: 'us',
+        pageTitle: 'Summer sale',
+        pageViews: 100,
+        uniquePageViews: 100,
+        gets: 4,
+        uniqueGets: 4,
+        processingDate: utcDay(daysAgo),
+      });
+    }
+    await harness.prisma.storeFunnelPageDay.createMany({ data: rows });
+
+    const report = await funnel(`/apps/${appId}/funnel`);
+
+    expect(report.completeThrough).toBe(dateKey(utcDay(3)));
+    expect(report.pagesRange).toEqual({
+      from: dateKey(utcDay(30)),
+      to: dateKey(utcDay(5)),
+    });
+    expect(report.pagesRange?.to).not.toBe(report.completeThrough);
   });
 
   it('answers a play app from its country rows for a market and its traffic rows for all markets', async () => {
