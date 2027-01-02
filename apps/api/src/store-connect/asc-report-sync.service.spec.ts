@@ -994,4 +994,156 @@ describe('AscReportSync', () => {
     warn.mockRestore();
     info.mockRestore();
   });
+
+  describe('repivot cursor', () => {
+    type RawQuery = { sql: string; values: unknown[] };
+    const rawQueries = (prisma: { $queryRaw: jest.Mock }): RawQuery[] =>
+      prisma.$queryRaw.mock.calls.map(([query]) => query as RawQuery);
+
+    it('asks from the beginning on the first run with one query', async () => {
+      const { service, prisma } = build();
+      service.repivotDaysPerRun = 2;
+      prisma.$queryRaw.mockResolvedValueOnce([
+        { appId: 'app_1', processingDate: '2026-09-12' },
+      ]);
+
+      await service.run();
+
+      const queries = rawQueries(prisma);
+      expect(queries).toHaveLength(1);
+      expect(queries[0].sql).not.toContain('p."processingDate" <');
+      expect(queries[0].values).toEqual([2]);
+    });
+
+    it('moves the cursor after a full page and queries strictly after it on the next run', async () => {
+      const { service, prisma, applier } = build();
+      service.repivotDaysPerRun = 2;
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { appId: 'app_1', processingDate: '2026-09-12' },
+          { appId: 'app_2', processingDate: '2026-09-11' },
+        ])
+        .mockResolvedValueOnce([]);
+      prisma.storeReportInstance.findMany.mockResolvedValue([]);
+      applier.repivot.mockResolvedValue({ rows: 0, unresolved: [] });
+
+      await service.run();
+      await service.run();
+
+      const queries = rawQueries(prisma);
+      expect(queries).toHaveLength(2);
+      expect(queries[0].values).toEqual([2]);
+      expect(queries[1].sql).toMatch(
+        /AND \(p\."processingDate" < \?::date\s+OR \(p\."processingDate" = \?::date AND p\."appId" > \?\)\)/,
+      );
+      expect(queries[1].values).toEqual([
+        new Date('2026-09-11T00:00:00.000Z'),
+        new Date('2026-09-11T00:00:00.000Z'),
+        'app_2',
+        2,
+      ]);
+    });
+
+    it('resets the cursor after a short page without running a second query in the same run', async () => {
+      const { service, prisma } = build();
+      service.repivotDaysPerRun = 2;
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { appId: 'app_1', processingDate: '2026-09-12' },
+          { appId: 'app_2', processingDate: '2026-09-11' },
+        ])
+        .mockResolvedValueOnce([
+          { appId: 'app_3', processingDate: '2026-09-10' },
+        ])
+        .mockResolvedValueOnce([]);
+
+      await service.run();
+      await service.run();
+      await service.run();
+
+      const queries = rawQueries(prisma);
+      expect(queries).toHaveLength(3);
+      expect(queries[1].values).toEqual([
+        new Date('2026-09-11T00:00:00.000Z'),
+        new Date('2026-09-11T00:00:00.000Z'),
+        'app_2',
+        2,
+      ]);
+      expect(queries[2].sql).not.toContain('p."processingDate" <');
+      expect(queries[2].values).toEqual([2]);
+    });
+
+    it('makes exactly one repivot query per run regardless of page length', async () => {
+      const { service, prisma } = build();
+      service.repivotDaysPerRun = 2;
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { appId: 'app_1', processingDate: '2026-09-12' },
+          { appId: 'app_2', processingDate: '2026-09-11' },
+        ])
+        .mockResolvedValueOnce([
+          { appId: 'app_3', processingDate: '2026-09-10' },
+        ])
+        .mockResolvedValueOnce([]);
+
+      await service.run();
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+
+      await service.run();
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+
+      await service.run();
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(3);
+    });
+
+    it('leaves the cursor unchanged when the repivot query throws', async () => {
+      const { service, prisma } = build();
+      service.repivotDaysPerRun = 1;
+      const failure = new Error('db unavailable');
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { appId: 'app_1', processingDate: '2026-09-12' },
+        ])
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValueOnce([]);
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+
+      await service.run();
+      const summary = await service.run();
+      await service.run();
+
+      expect(summary).toMatchObject({ instances: 3 });
+      expect(warn).toHaveBeenCalledWith(expect.any(String), failure);
+      const queries = rawQueries(prisma);
+      expect(queries).toHaveLength(3);
+      expect(queries[1].values).toEqual([
+        new Date('2026-09-12T00:00:00.000Z'),
+        new Date('2026-09-12T00:00:00.000Z'),
+        'app_1',
+        1,
+      ]);
+      expect(queries[2].values).toEqual([
+        new Date('2026-09-12T00:00:00.000Z'),
+        new Date('2026-09-12T00:00:00.000Z'),
+        'app_1',
+        1,
+      ]);
+      warn.mockRestore();
+    });
+
+    it('skips the repivot query when repivotDaysPerRun is zero', async () => {
+      const { service, prisma, applier, requester } = build();
+      service.repivotDaysPerRun = 0;
+
+      const summary = await service.run();
+
+      expect(summary).toMatchObject({ instances: 3 });
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
+      expect(prisma.storeReportInstance.findMany).not.toHaveBeenCalled();
+      expect(applier.repivot).not.toHaveBeenCalled();
+      expect(requester.ensure).toHaveBeenCalledTimes(1);
+    });
+  });
 });

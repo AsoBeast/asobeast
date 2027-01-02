@@ -183,7 +183,15 @@ export interface RepivotDay {
   processingDate: string;
 }
 
-export function repivotDays(limit: number): Prisma.Sql {
+export function repivotDays(
+  limit: number,
+  after: RepivotDay | null,
+): Prisma.Sql {
+  const cursor = after
+    ? Prisma.sql`
+      AND (p."processingDate" < ${dateValue(after.processingDate)}::date
+           OR (p."processingDate" = ${dateValue(after.processingDate)}::date AND p."appId" > ${after.appId}))`
+    : Prisma.empty;
   return Prisma.sql`
     SELECT p."appId", p."processingDate"::text AS "processingDate"
     FROM "StoreFunnelPageDay" p
@@ -191,7 +199,7 @@ export function repivotDays(limit: number): Prisma.Sql {
       SELECT 1 FROM "StoreReportInstance" i
       WHERE i."appId" = p."appId"
         AND i."processingDate" = p."processingDate"
-        AND i."granularity" = 'DAILY')
+        AND i."granularity" = 'DAILY')${cursor}
     GROUP BY p."appId", p."processingDate"
     ORDER BY p."processingDate" DESC, p."appId"
     LIMIT ${limit}`;

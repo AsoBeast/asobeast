@@ -89,6 +89,7 @@ type RequestRow = Pick<
 @Injectable()
 export class AscReportSync {
   private readonly logger = new Logger(AscReportSync.name);
+  private repivotAfter: RepivotDay | null = null;
   maxInstancesPerRun = MAX_INSTANCES_PER_RUN;
   repivotDaysPerRun = REPIVOT_DAYS_PER_RUN;
 
@@ -151,10 +152,12 @@ export class AscReportSync {
   }
 
   private async repivotStored(): Promise<void> {
+    const limit = this.repivotDaysPerRun;
+    if (limit <= 0) return;
     let days: RepivotDay[];
     try {
       days = await this.prisma.$queryRaw<RepivotDay[]>(
-        repivotDays(this.repivotDaysPerRun),
+        repivotDays(limit, this.repivotAfter),
       );
     } catch (error) {
       this.logger.warn(
@@ -163,6 +166,8 @@ export class AscReportSync {
       );
       return;
     }
+    this.repivotAfter =
+      days.length === limit ? (days[days.length - 1] ?? null) : null;
     let repivoted = 0;
     for (const { appId, processingDate } of days) {
       try {

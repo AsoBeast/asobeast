@@ -453,7 +453,7 @@ describe('StoreReportApplier', () => {
 
 describe('repivotDays', () => {
   it('selects app days whose unsplit page rows have a stored daily instance, with a limit and no raw or workspaceId', () => {
-    const query = repivotDays(100);
+    const query = repivotDays(100, null);
 
     expect(query.sql).toContain('"StoreReportInstance"');
     expect(query.sql).toContain('"StoreFunnelPageDay"');
@@ -466,8 +466,28 @@ describe('repivotDays', () => {
     expect(query.sql).toContain('GROUP BY');
     expect(query.sql).toContain('ORDER BY p."processingDate" DESC, p."appId"');
     expect(query.sql).toContain('LIMIT');
+    expect(query.sql).not.toContain('p."processingDate" <');
+    expect(query.sql).not.toContain('p."appId" >');
     expect(query.sql).not.toContain('"workspaceId"');
     expect(query.sql).not.toContain('raw');
     expect(query.values).toEqual([100]);
+  });
+
+  it('adds the descending date and ascending appId keyset predicate when given a cursor', () => {
+    const query = repivotDays(25, {
+      appId: 'app_2',
+      processingDate: '2026-09-10',
+    });
+
+    expect(query.sql).toMatch(
+      /AND \(p\."processingDate" < \?::date\s+OR \(p\."processingDate" = \?::date AND p\."appId" > \?\)\)/,
+    );
+    expect(query.sql).toContain('ORDER BY p."processingDate" DESC, p."appId"');
+    expect(query.values).toEqual([
+      new Date('2026-09-10T00:00:00.000Z'),
+      new Date('2026-09-10T00:00:00.000Z'),
+      'app_2',
+      25,
+    ]);
   });
 });
