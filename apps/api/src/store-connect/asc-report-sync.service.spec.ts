@@ -844,7 +844,6 @@ describe('AscReportSync', () => {
       ])
       .mockResolvedValueOnce([{ id: 'inst_other', raw: otherRaw }]);
     applier.repivot
-      .mockResolvedValueOnce({ rows: 0, unresolved: [] })
       .mockResolvedValueOnce({ rows: 2, unresolved: [] })
       .mockResolvedValueOnce({ rows: 1, unresolved: [] });
     const info = jest
@@ -865,20 +864,15 @@ describe('AscReportSync', () => {
     expect(applier.repivot).toHaveBeenNthCalledWith(1, {
       appId: 'app_1',
       processingDate: '2026-09-10',
-      raw: standardRaw,
+      raws: [standardRaw, detailedRaw],
     });
     expect(applier.repivot).toHaveBeenNthCalledWith(2, {
       appId: 'app_1',
-      processingDate: '2026-09-10',
-      raw: detailedRaw,
-    });
-    expect(applier.repivot).toHaveBeenNthCalledWith(3, {
-      appId: 'app_1',
       processingDate: '2026-09-11',
-      raw: otherRaw,
+      raws: [otherRaw],
     });
-    expect(applier.repivot).toHaveBeenCalledTimes(3);
-    expect(applier.repivot.mock.invocationCallOrder[2]).toBeLessThan(
+    expect(applier.repivot).toHaveBeenCalledTimes(2);
+    expect(applier.repivot.mock.invocationCallOrder[1]).toBeLessThan(
       requester.ensure.mock.invocationCallOrder[0],
     );
     expect(info).toHaveBeenCalledTimes(1);
@@ -931,7 +925,7 @@ describe('AscReportSync', () => {
     expect(applier.repivot).toHaveBeenNthCalledWith(2, {
       appId: 'app_1',
       processingDate: '2026-09-11',
-      raw: goodRaw,
+      raws: [goodRaw],
     });
     expect(applier.apply).toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
@@ -993,13 +987,13 @@ describe('AscReportSync', () => {
     expect(applier.repivot).toHaveBeenCalledTimes(2);
     expect(applier.repivot).toHaveBeenNthCalledWith(1, {
       appId: 'app_1',
-      processingDate: '2026-09-11',
-      raw: firstRaw,
+      processingDate: '2026-09-10',
+      raws: [],
     });
     expect(applier.repivot).toHaveBeenNthCalledWith(2, {
       appId: 'app_1',
       processingDate: '2026-09-11',
-      raw: secondRaw,
+      raws: [firstRaw, secondRaw],
     });
     expect(warn).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledTimes(1);
@@ -1008,49 +1002,75 @@ describe('AscReportSync', () => {
     info.mockRestore();
   });
 
-  it('repivots every stored instance of a day even after the first yields rows and counts the day once', async () => {
+  it('hands every stored instance of a day to one write in the order they were fetched', async () => {
     const { service, prisma, applier } = build();
-    const ongoingRaw = Buffer.from('ongoing');
-    const snapshotRaw = Buffer.from('snapshot');
+    const olderRaw = Buffer.from('older');
+    const newerRaw = Buffer.from('newer');
+    type StoredRow = { id: string; raw: Buffer; fetchedAt: Date };
+    const stored: StoredRow[] = [
+      {
+        id: 'inst_a_newer',
+        raw: newerRaw,
+        fetchedAt: new Date('2026-09-12T09:00:00.000Z'),
+      },
+      {
+        id: 'inst_z_older',
+        raw: olderRaw,
+        fetchedAt: new Date('2026-09-12T08:00:00.000Z'),
+      },
+    ];
     prisma.$queryRaw.mockResolvedValue([
       { appId: 'app_1', processingDate: '2026-09-12' },
     ]);
-    prisma.storeReportInstance.findMany.mockResolvedValueOnce([
-      { id: 'inst_ongoing', raw: ongoingRaw },
-      { id: 'inst_snapshot', raw: snapshotRaw },
-    ]);
-    applier.repivot
-      .mockResolvedValueOnce({ rows: 2, unresolved: [] })
-      .mockResolvedValueOnce({ rows: 1, unresolved: [] });
+    prisma.storeReportInstance.findMany.mockImplementationOnce(
+      ({ orderBy }: { orderBy?: Array<Record<string, 'asc' | 'desc'>> }) =>
+        Promise.resolve(
+          [...stored].sort((left, right) => {
+            for (const clause of orderBy ?? []) {
+              const [[field, direction]] = Object.entries(clause);
+              const diff =
+                field === 'fetchedAt'
+                  ? left.fetchedAt.getTime() - right.fetchedAt.getTime()
+                  : field === 'id'
+                    ? left.id.localeCompare(right.id)
+                    : 0;
+              if (diff !== 0) return direction === 'asc' ? diff : -diff;
+            }
+            return 0;
+          }),
+        ),
+    );
+    applier.repivot.mockResolvedValue({ rows: 3, unresolved: [] });
     const info = jest
       .spyOn(Logger.prototype, 'log')
       .mockImplementation(() => undefined);
 
-    await service.run();
+    try {
+      await service.run();
 
-    expect(applier.repivot).toHaveBeenCalledTimes(2);
-    expect(applier.repivot).toHaveBeenNthCalledWith(1, {
-      appId: 'app_1',
-      processingDate: '2026-09-12',
-      raw: ongoingRaw,
-    });
-    expect(applier.repivot).toHaveBeenNthCalledWith(2, {
-      appId: 'app_1',
-      processingDate: '2026-09-12',
-      raw: snapshotRaw,
-    });
-    expect(prisma.storeReportInstance.findMany).toHaveBeenCalledWith({
-      where: {
-        appId: 'app_1',
-        processingDate: new Date('2026-09-12T00:00:00.000Z'),
-        granularity: 'DAILY',
-      },
-      orderBy: [{ fetchedAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, raw: true },
-    });
-    expect(info).toHaveBeenCalledTimes(1);
-    expect(info).toHaveBeenCalledWith('re-pivoted 1 stored report day');
-    info.mockRestore();
+      expect(prisma.storeReportInstance.findMany).toHaveBeenCalledWith({
+        where: {
+          appId: 'app_1',
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+          granularity: 'DAILY',
+        },
+        orderBy: [{ fetchedAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, raw: true },
+      });
+      expect(applier.repivot.mock.calls).toEqual([
+        [
+          {
+            appId: 'app_1',
+            processingDate: '2026-09-12',
+            raws: [olderRaw, newerRaw],
+          },
+        ],
+      ]);
+      expect(info).toHaveBeenCalledTimes(1);
+      expect(info).toHaveBeenCalledWith('re-pivoted 1 stored report day');
+    } finally {
+      info.mockRestore();
+    }
   });
 
   describe('repivot cursor', () => {

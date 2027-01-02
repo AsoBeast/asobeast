@@ -5,7 +5,11 @@ import type { WorkspaceContext } from '../common/tenancy/workspace-context';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AscAnalyticsApi, AscSegment } from './asc-analytics-api';
 import { StoreReportApplier } from './store-report-applier';
-import { FUNNEL_UPSERT_BATCH, repivotDays } from './store-funnel-rows';
+import {
+  FUNNEL_UPSERT_BATCH,
+  reportTransaction,
+  repivotDays,
+} from './store-funnel-rows';
 
 const HEADER =
   'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tCounts\tUnique Counts\n';
@@ -391,7 +395,24 @@ describe('StoreReportApplier', () => {
     const applied = await applier.repivot({
       appId: 'app_1',
       processingDate: '2026-09-12',
-      raw: Buffer.concat([first, second]),
+      raws: [Buffer.concat([first, second])],
+    });
+
+    expect(applied).toEqual({ rows: 0, unresolved: [] });
+    expect(prisma.withTransaction).not.toHaveBeenCalled();
+    expect(tx.storeReportInstance.upsert).not.toHaveBeenCalled();
+    expect(tx.storeReportInstance.update).not.toHaveBeenCalled();
+    expect(tx.storeReportRequest.updateMany).not.toHaveBeenCalled();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('skips any transaction when none of the stored reports of a day has the page title column', async () => {
+    const { applier, prisma, tx } = build([md5(first), md5(second)]);
+
+    const applied = await applier.repivot({
+      appId: 'app_1',
+      processingDate: '2026-09-12',
+      raws: [Buffer.concat([first, second]), first],
     });
 
     expect(applied).toEqual({ rows: 0, unresolved: [] });
@@ -415,7 +436,7 @@ describe('StoreReportApplier', () => {
     const applied = await applier.repivot({
       appId: 'app_1',
       processingDate: '2026-09-12',
-      raw: detailed,
+      raws: [detailed],
     });
 
     expect(applied).toEqual({ rows: 2, unresolved: [] });
@@ -448,6 +469,86 @@ describe('StoreReportApplier', () => {
     expect(tx.storeReportInstance.upsert).not.toHaveBeenCalled();
     expect(tx.storeReportInstance.update).not.toHaveBeenCalled();
     expect(tx.storeReportRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('repivots every detailed report of a day in one transaction, in the given order', async () => {
+    const standard = Buffer.concat([first, second]);
+    const detailedA = gzipSync(
+      Buffer.from(
+        `${DETAILED_HEADER}` +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tUnited States\tDefault product page\t300\t250\n' +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tAtlantis\tDefault product page\t5\t4\n',
+      ),
+    );
+    const detailedB = gzipSync(
+      Buffer.from(
+        `${DETAILED_HEADER}` +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store browse\t\tUnited States\tSummer sale\t100\t90\n' +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tAtlantis\tSummer sale\t3\t2\n' +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tLemuria\tSummer sale\t2\t1\n',
+      ),
+    );
+    const { applier, prisma, tx } = build([md5(first), md5(second)]);
+
+    const applied = await applier.repivot({
+      appId: 'app_1',
+      processingDate: '2026-09-12',
+      raws: [standard, detailedA, standard, detailedB],
+    });
+
+    expect(applied).toEqual({
+      rows: 5,
+      unresolved: ['Atlantis', 'Lemuria'],
+    });
+    expect(prisma.withTransaction).toHaveBeenCalledTimes(1);
+    const calls = rawStatements(tx);
+    expect(calls).toHaveLength(4);
+    expect(calls[0].sql).toContain('DELETE FROM "StoreFunnelPageDay"');
+    expect(calls[0].values).toContain('Default product page');
+    expect(calls[0].values).not.toContain('Summer sale');
+    expect(calls[1].sql).toContain('INSERT INTO "StoreFunnelPageDay"');
+    expect(calls[1].values).toContain('Default product page');
+    expect(calls[1].values).not.toContain('Summer sale');
+    expect(calls[2].sql).toContain('DELETE FROM "StoreFunnelPageDay"');
+    expect(calls[2].values).toContain('Summer sale');
+    expect(calls[2].values).not.toContain('Default product page');
+    expect(calls[3].sql).toContain('INSERT INTO "StoreFunnelPageDay"');
+    expect(calls[3].values).toContain('Summer sale');
+    expect(calls[3].values).not.toContain('Default product page');
+    const [, options] = prisma.withTransaction.mock.calls[0] as unknown as [
+      unknown,
+      { timeout?: number } | undefined,
+    ];
+    expect(options).toEqual({
+      timeout: reportTransaction(2).timeout + reportTransaction(3).timeout,
+    });
+  });
+
+  it('writes nothing of a day when a later report cannot be read', async () => {
+    const detailedA = gzipSync(
+      Buffer.from(
+        `${DETAILED_HEADER}` +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tUnited States\tDefault product page\t300\t250\n',
+      ),
+    );
+    const detailedB = gzipSync(
+      Buffer.from(
+        `${DETAILED_HEADER}` +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tUnited States\tDefault product page\t310\t260\n',
+      ),
+    );
+    const truncated = detailedB.subarray(0, 30);
+    const { applier, prisma, tx } = build([md5(first), md5(second)]);
+
+    await expect(
+      applier.repivot({
+        appId: 'app_1',
+        processingDate: '2026-09-12',
+        raws: [detailedA, truncated],
+      }),
+    ).rejects.toThrow();
+    expect(prisma.withTransaction).not.toHaveBeenCalled();
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
   });
 });
 

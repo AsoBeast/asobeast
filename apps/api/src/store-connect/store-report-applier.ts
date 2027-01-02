@@ -151,21 +151,36 @@ export class StoreReportApplier {
   async repivot({
     appId,
     processingDate,
-    raw,
+    raws,
   }: {
     appId: string;
     processingDate: string;
-    raw: Buffer;
+    raws: Buffer[];
   }): Promise<AppliedInstance> {
-    if (!(await hasPageTitleColumn(raw))) {
+    const pivots: Pivoted[] = [];
+    for (const raw of raws) {
+      if (!(await hasPageTitleColumn(raw))) continue;
+      pivots.push(await pivoted('detailed', raw, processingDate, appId));
+    }
+    if (pivots.length === 0) {
       return { rows: 0, unresolved: [] };
     }
-    const pivot = await pivoted('detailed', raw, processingDate, appId);
     const workspaceId = this.workspace.require('a report instance');
-    await this.prisma.withTransaction(
-      (tx) => writePivot(tx, workspaceId, pivot),
-      reportTransaction(pivot.rows),
+    const timeout = pivots.reduce(
+      (total, pivot) => total + reportTransaction(pivot.rows).timeout,
+      0,
     );
-    return { rows: pivot.rows, unresolved: pivot.unresolved };
+    await this.prisma.withTransaction(
+      async (tx) => {
+        for (const pivot of pivots) {
+          await writePivot(tx, workspaceId, pivot);
+        }
+      },
+      { timeout },
+    );
+    return {
+      rows: pivots.reduce((total, pivot) => total + pivot.rows, 0),
+      unresolved: [...new Set(pivots.flatMap((pivot) => pivot.unresolved))],
+    };
   }
 }
