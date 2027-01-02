@@ -8,6 +8,10 @@ REPO_DIR="$(cd "${API_DIR}/../.." && pwd)"
 DRILL_TOKEN="asob_0123456789abcdef0123456789abcdef0123456789abcdef"
 BASE_URL="http://127.0.0.1:${UPGRADE_BOOT_PORT:-4310}"
 
+export REDIS_HOST="${REDIS_HOST:-localhost}"
+export REDIS_PORT="${REDIS_PORT:-6380}"
+export REDIS_DB="${UPGRADE_REDIS_DB:-6}"
+
 if [ -z "${DATABASE_URL:-}" ]; then
   echo "DATABASE_URL is required." >&2
   exit 1
@@ -70,14 +74,14 @@ echo "==> Building the api"
 (cd "${REPO_DIR}" && pnpm run build:packages >/dev/null)
 (cd "${API_DIR}" && pnpm run build >/dev/null)
 
+echo "==> Pausing the queues so no worker checks the stores or changes the fixture"
+node "${DRILL_DIR}/pause-queues.mjs"
+
 echo "==> Starting the api against the upgraded database"
 (
   cd "${API_DIR}" &&
     exec env PORT="${UPGRADE_BOOT_PORT:-4310}" \
       DATABASE_URL="${DATABASE_URL}" \
-      REDIS_HOST="${REDIS_HOST:-localhost}" \
-      REDIS_PORT="${REDIS_PORT:-6380}" \
-      REDIS_DB="${UPGRADE_REDIS_DB:-6}" \
       AUTH_SECRET="${AUTH_SECRET:-upgrade-drill-secret-upgrade-drill-secret}" \
       BULL_BOARD_ENABLED=false \
       LOG_LEVEL=warn \
