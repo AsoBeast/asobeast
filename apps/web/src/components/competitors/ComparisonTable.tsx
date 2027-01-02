@@ -108,7 +108,9 @@ function MatrixSheet({
         scrollFocus="overflow"
         scrollLabel="Comparison matrix"
         containerClassName={
-          virtualize ? "max-h-[70svh] overflow-y-auto" : undefined
+          virtualize
+            ? "max-h-[70svh] overflow-y-auto scroll-pt-20 scroll-pb-16"
+            : undefined
         }
       >
         <TableCaption className="sr-only">

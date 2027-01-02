@@ -214,3 +214,82 @@ test("hands focus to the scroll box when a focused row leaves the window", async
     .toBeGreaterThan(beforeScroll);
   expect(await page.evaluate(() => window.scrollY)).toBe(beforePageY);
 });
+
+test("keeps tabbed rows clear of the sticky header and totals", async ({
+  page,
+}) => {
+  await openMatrix(page);
+
+  const box = scroller(page);
+  await box.evaluate((node) => {
+    node.scrollIntoView({ block: "center" });
+  });
+  await matrix(page)
+    .locator("tbody tr[data-index]")
+    .first()
+    .locator("[data-breakdown-keyword]")
+    .focus();
+
+  const assertFocusedClear = async (step: string) => {
+    const result = await matrix(page).evaluate((table) => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement)) {
+        return { ok: false, detail: "no focused element" };
+      }
+      const container = table.closest<HTMLElement>(
+        "[data-slot=table-container]",
+      );
+      const head = table.querySelector("thead");
+      const foot = table.querySelector("tfoot");
+      if (!container || !head || !foot) {
+        return { ok: false, detail: "missing table frame" };
+      }
+      const activeRect = active.getBoundingClientRect();
+      const boxRect = container.getBoundingClientRect();
+      const headRect = head.getBoundingClientRect();
+      const footRect = foot.getBoundingClientRect();
+      const clearTop = activeRect.top >= headRect.bottom - 1;
+      const clearBottom = activeRect.bottom <= footRect.top + 1;
+      const inBox =
+        activeRect.left >= boxRect.left - 1 &&
+        activeRect.right <= boxRect.right + 1 &&
+        activeRect.top >= boxRect.top - 1 &&
+        activeRect.bottom <= boxRect.bottom + 1;
+      return {
+        ok: clearTop && clearBottom && inBox,
+        detail: `active=${Math.round(activeRect.top)}..${Math.round(activeRect.bottom)} headBottom=${Math.round(headRect.bottom)} footTop=${Math.round(footRect.top)} boxTop=${Math.round(boxRect.top)}..${Math.round(boxRect.bottom)} boxLeft=${Math.round(boxRect.left)}..${Math.round(boxRect.right)} activeLeft=${Math.round(activeRect.left)}..${Math.round(activeRect.right)}`,
+      };
+    });
+    expect(result.ok, `${step}: ${result.detail}`).toBe(true);
+  };
+
+  for (let i = 0; i < 20; i += 1) {
+    await page.keyboard.press("Tab");
+    await assertFocusedClear(`tab down ${i + 1}`);
+  }
+  expect(await box.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+
+  await box.evaluate((node) => {
+    node.scrollTop = 6000;
+  });
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[0]?.dataset.index ?? -1);
+      }),
+    )
+    .toBeGreaterThan(80);
+
+  await matrix(page)
+    .locator("tbody tr[data-index]")
+    .nth(18)
+    .locator("[data-breakdown-keyword]")
+    .focus();
+  const beforeUp = await box.evaluate((node) => node.scrollTop);
+  for (let i = 0; i < 14; i += 1) {
+    await page.keyboard.press("Shift+Tab");
+    await assertFocusedClear(`shift+tab up ${i + 1}`);
+  }
+  expect(await box.evaluate((node) => node.scrollTop)).toBeLessThan(beforeUp);
+});
