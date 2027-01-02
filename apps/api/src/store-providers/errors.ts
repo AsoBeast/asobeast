@@ -1,10 +1,6 @@
 import { type ProxyOutcome, Store } from '@prisma/client';
 import { classifyFailure, CUT_CONNECTION } from './egress/proxy-outcome';
 import { withoutAddresses } from './failure-text';
-import {
-  ON_DEMAND_STORE_DEADLINE_MS,
-  storeDeadlinePassed,
-} from './store-deadline';
 
 const STORE_NAMES: Record<Store, string> = {
   APP_STORE: 'The App Store',
@@ -47,15 +43,12 @@ function mentionsTransport(text: string): boolean {
 const TRANSPORT_STATUS = /(?:status|http)\s+(?:429|5\d\d)(?!\d)/i;
 
 export type StoreFailureReason =
-  'deadline' | 'slow' | 'refused' | 'unreachable' | 'unreadable';
+  'slow' | 'refused' | 'unreachable' | 'unreadable';
 
-const DEADLINE_SECONDS = ON_DEMAND_STORE_DEADLINE_MS / 1000;
 const ABORTED = /TimeoutError|AbortError|operation was aborted/i;
 
 const FAILURE_SENTENCES: Record<StoreFailureReason, (store: string) => string> =
   {
-    deadline: (store) =>
-      `${store} took longer than ${DEADLINE_SECONDS} seconds to answer. Try again in a few minutes.`,
     slow: (store) =>
       `${store} took too long to answer. Try again in a few minutes.`,
     refused: (store) =>
@@ -72,8 +65,8 @@ const OUTCOME_REASONS: Partial<Record<ProxyOutcome, StoreFailureReason>> = {
   TRANSPORT: 'unreachable',
 };
 
-function reasonOf(text: string, deadlinePassed: boolean): StoreFailureReason {
-  if (ABORTED.test(text)) return deadlinePassed ? 'deadline' : 'slow';
+function reasonOf(text: string): StoreFailureReason {
+  if (ABORTED.test(text)) return 'slow';
   const outcome = classifyFailure(text);
   const classified = outcome && OUTCOME_REASONS[outcome];
   if (classified) return classified;
@@ -82,7 +75,6 @@ function reasonOf(text: string, deadlinePassed: boolean): StoreFailureReason {
 }
 
 export class StoreRequestError extends Error {
-  private readonly deadlinePassed = storeDeadlinePassed();
   private readonly failureText: string;
 
   constructor(
@@ -97,7 +89,7 @@ export class StoreRequestError extends Error {
   }
 
   get reason(): StoreFailureReason {
-    return reasonOf(this.failureText, this.deadlinePassed);
+    return reasonOf(this.failureText);
   }
 
   get userMessage(): string {
