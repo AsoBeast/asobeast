@@ -100,6 +100,35 @@ describe('Competitor capacity (e2e)', () => {
     expect(calls).toBe(0);
   });
 
+  it('spends nothing on a competitor already tracked as an app', async () => {
+    await owner.post('/apps').send({ url: RIVAL_URL }).expect(201);
+    const [, calls] = await allowanceSpendsDuring(harness, () =>
+      addCompetitor().expect(409),
+    );
+
+    expect(calls).toBe(0);
+  });
+
+  it('spends nothing on a competitor of another app', async () => {
+    const other = await harness.prisma.app.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.APP_STORE,
+        storeAppId: '555000222',
+        country: 'us',
+      },
+    });
+    await owner
+      .post(`/apps/${other.id}/competitors`)
+      .send({ url: RIVAL_URL })
+      .expect(201);
+    const [, calls] = await allowanceSpendsDuring(harness, () =>
+      addCompetitor().expect(409),
+    );
+
+    expect(calls).toBe(0);
+  });
+
   it('spends nothing on a competitor the plan has no room for', async () => {
     await harness.prisma.app.createMany({
       data: Array.from({ length: ROOM }, (_, index) => ({

@@ -23,6 +23,7 @@ const IDENTITY_LOCK = 6_120_477;
 export interface CaptureOptions {
   primaryAppId?: string;
   admit?: QuotaAdmission;
+  spend?: () => Promise<void>;
 }
 
 @Injectable()
@@ -44,10 +45,11 @@ export class AppCaptureService {
     country: string,
     options: CaptureOptions = {},
   ): Promise<{ app: App; snapshot: AppSnapshot }> {
-    const { primaryAppId, admit } = options;
+    const { primaryAppId, admit, spend } = options;
     const workspaceId = this.workspace.require('an app import');
     const identity = { workspaceId, store, storeAppId, country };
     await this.assertFreeToClaim(identity, primaryAppId);
+    await spend?.();
 
     const normalized = await this.egress.through(
       store,

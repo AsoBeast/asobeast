@@ -108,7 +108,6 @@ export class CompetitorsService {
       return toCompetitorItem(known, newest.get(known.id) ?? null);
     }
     await this.quota.assertRoom('competitors', primary.id);
-    await spend?.();
 
     const { app, snapshot } = await this.capture.capture(
       store,
@@ -117,6 +116,7 @@ export class CompetitorsService {
       {
         primaryAppId: primary.id,
         admit: this.quota.admitCompetitor(primary.id),
+        spend,
       },
     );
 
