@@ -21,9 +21,12 @@ const weakestOf = ({ weakestApp }: KeywordDifficultyTier) =>
         ratings: pluralize(weakestApp.ratingCount, "rating"),
       };
 
+const labelOf = ({ top, apps }: KeywordDifficultyTier) =>
+  apps < top ? `Top ${top} (${pluralize(apps, "app")})` : `Top ${top}`;
+
 export const difficultyTierRows = ({ tiers }: KeywordDifficulty) =>
   tiers.map((tier) => ({
-    label: `Top ${tier.top}`,
+    label: labelOf(tier),
     value: tier.difficulty100,
     weakest: weakestOf(tier),
   }));
@@ -31,7 +34,9 @@ export const difficultyTierRows = ({ tiers }: KeywordDifficulty) =>
 export const difficultyTierLines = ({
   signals,
   entryDifficulty100,
+  scoreOutdated,
 }: KeywordDifficulty): string[] => [
+  ...(scoreOutdated ? ["Tiers use the current formula."] : []),
   ...(entryDifficulty100 === undefined
     ? []
     : [`Without the leading brand, difficulty is ${entryDifficulty100}.`]),

@@ -69,6 +69,22 @@ test("a brand page says how hard it is without its leader", async ({
   ).toHaveText(["Without the leading brand, difficulty is 44."]);
 });
 
+test("a short page counts its apps and an older score names the formula", async ({
+  page,
+}) => {
+  await page.goto(KEYWORDS);
+  await openDetails(page, /study timer/);
+
+  const tiers = details(page).getByRole("region", {
+    name: "Difficulty by tier",
+  });
+  await expect(tiers).toContainText(/Top 5 \(4 apps\)\s*21/);
+  await expect(tiers).toContainText(/Top 10 \(4 apps\)\s*21/);
+  await expect(tiers.getByRole("listitem")).toHaveText([
+    "Tiers use the current formula.",
+  ]);
+});
+
 test("the evidence scrolls inside a short window", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto(KEYWORDS);

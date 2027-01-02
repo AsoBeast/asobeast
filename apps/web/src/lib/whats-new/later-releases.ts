@@ -2,6 +2,19 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.5.0",
+    date: "2027-01-02",
+    title: "Difficulty by tier",
+    summary: "See how hard each part of the first page is to enter.",
+    changes: [
+      {
+        kind: "new",
+        title: "Difficulty for the top 5, 10 and 20",
+        text: "Open the difficulty of a keyword to see how hard the top 5, the top 10 and, on the App Store, the top 20 are to enter, and which app in each has the fewest ratings. It also says when few titles use the phrase, when several apps are weak and when new apps get in.",
+      },
+    ],
+  },
+  {
     version: "2.4.0",
     date: "2026-12-30",
     title: "A report you can hand over",
@@ -12,11 +25,6 @@ export const LATER_RELEASES: readonly Release[] = [
         kind: "new",
         title: "A full report for each app",
         text: "Select Full report on the overview of an app to read its score, main problems, keywords, competitors, listing, reviews and next steps on one page. Print it or save it as a PDF for a client or a colleague. Your notes and the keywords in your private keyword field stay out of it. Leave it open right after an import and it fills in by itself.",
-      },
-      {
-        kind: "new",
-        title: "Difficulty for the top 5, 10 and 20",
-        text: "Open the difficulty of a keyword to see how hard the top 5, the top 10 and, on the App Store, the top 20 are to enter, and which app in each has the fewest ratings. It also says when few titles use the phrase, when several apps are weak and when new apps get in.",
       },
       {
         kind: "fixed",

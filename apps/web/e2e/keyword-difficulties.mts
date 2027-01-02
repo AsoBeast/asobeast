@@ -63,6 +63,28 @@ const DIFFICULTIES: Record<string, Omit<KeywordDifficulty, "keywordId">> = {
     entryDifficulty100: 44,
     scoredOn: "2026-07-01",
   },
+  "kw-3": {
+    text: "study timer",
+    tiers: [
+      {
+        top: 5,
+        difficulty100: 21,
+        apps: 4,
+        medianRatingCount: 310,
+        weakestApp: null,
+      },
+      {
+        top: 10,
+        difficulty100: 21,
+        apps: 4,
+        medianRatingCount: 310,
+        weakestApp: null,
+      },
+    ],
+    signals: [],
+    scoredOn: "2026-07-01",
+    scoreOutdated: true,
+  },
 };
 
 export const difficultyOf = (keywordId: string): KeywordDifficulty => ({

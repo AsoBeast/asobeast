@@ -43,7 +43,7 @@ describe("difficultyTierRows", () => {
       difficulty({
         tiers: [
           { ...tier, weakestApp: single },
-          { ...tier, top: 10, weakestApp: null },
+          { ...tier, top: 10, apps: 10, weakestApp: null },
         ],
       }),
     );
@@ -52,11 +52,37 @@ describe("difficultyTierRows", () => {
       null,
     ]);
   });
+
+  it("counts the apps of a tier the page does not fill", () => {
+    const rows = difficultyTierRows(
+      difficulty({
+        tiers: [
+          { ...tier, apps: 1 },
+          { ...tier, top: 10, apps: 4 },
+          { ...tier, top: 20, apps: 20 },
+        ],
+      }),
+    );
+    expect(rows.map((row) => row.label)).toEqual([
+      "Top 5 (1 app)",
+      "Top 10 (4 apps)",
+      "Top 20",
+    ]);
+  });
 });
 
 describe("difficultyTierLines", () => {
   it("says nothing when nothing stands out", () => {
     expect(difficultyTierLines(difficulty())).toEqual([]);
+  });
+
+  it("says the tiers use the current formula only beside an outdated score", () => {
+    expect(difficultyTierLines(difficulty({ scoreOutdated: true }))).toEqual([
+      "Tiers use the current formula.",
+    ]);
+    expect(difficultyTierLines(difficulty({ scoreOutdated: false }))).toEqual(
+      [],
+    );
   });
 
   it("words the brand page and every signal", () => {
