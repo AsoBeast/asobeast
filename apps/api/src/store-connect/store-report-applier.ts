@@ -44,7 +44,7 @@ async function pivoted(
     const rows = await pivotDetailedReport(raw, processingDate);
     return {
       statements: (workspaceId) => [
-        ...pageDeletes(appId, processingDate, rows),
+        ...pageDeletes(appId, rows),
         ...pageUpserts(workspaceId, appId, rows),
       ],
       rows: rows.length,

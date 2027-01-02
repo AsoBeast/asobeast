@@ -227,24 +227,24 @@ describe('StoreReportApplier', () => {
     expect(calls[1]).toBe(inserts[0]);
     expect(deletes[0].sql).toContain('"sourceType"');
     expect(deletes[0].sql).toContain("'all'");
-    expect(deletes[0].sql).toContain('"processingDate"');
+    expect(deletes[0].sql).not.toContain('"processingDate"');
     expect(deletes[0].sql).not.toContain('"workspaceId"');
     expect(deletes[0].sql).not.toContain('Summer sale');
     expect(deletes[0].sql).not.toContain('United States');
     expect(deletes[0].sql).not.toContain('app_1');
-    expect(deletes[0].values).toEqual(
-      expect.arrayContaining([
-        'app_1',
-        new Date('2026-09-10T00:00:00.000Z'),
-        'United States',
-        'Summer sale',
-        new Date('2026-09-12T00:00:00.000Z'),
-      ]),
-    );
+    expect(deletes[0].values).toEqual([
+      'app_1',
+      new Date('2026-09-10T00:00:00.000Z'),
+      'United States',
+      'Summer sale',
+    ]);
     expect(inserts[0].sql).toContain('"StoreFunnelPageDay"');
     expect(inserts[0].sql).toContain('"sourceType"');
     expect(inserts[0].sql).toContain(
       'ON CONFLICT ("appId", "date", "territory", "pageTitle", "sourceType")',
+    );
+    expect(inserts[0].sql).toContain(
+      'WHERE "StoreFunnelPageDay"."processingDate" <= EXCLUDED."processingDate"',
     );
     expect(tx.storeReportRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -420,8 +420,9 @@ describe('StoreReportApplier', () => {
     expect(inserts).toHaveLength(1);
     expect(calls[0]).toBe(deletes[0]);
     expect(calls[1]).toBe(inserts[0]);
+    expect(deletes[0].sql).not.toContain('"processingDate"');
     expect(deletes[0].values).toContainEqual(
-      new Date('2026-09-12T00:00:00.000Z'),
+      new Date('2026-09-10T00:00:00.000Z'),
     );
     expect(tx.storeReportInstance.upsert).not.toHaveBeenCalled();
     expect(tx.storeReportInstance.update).not.toHaveBeenCalled();

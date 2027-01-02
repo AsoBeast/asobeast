@@ -1298,7 +1298,7 @@ describe('Store report sync (e2e)', () => {
     await expect(funnelRows()).resolves.toHaveLength(7);
   });
 
-  it('replaces older unsplit page rows for written keys and keeps other dates and newer unsplit rows', async () => {
+  it('replaces every unsplit page row of the keys it writes and keeps other dates', async () => {
     scriptApple();
     scriptDetailed('2026-09-12');
     await harness.prisma.storeFunnelPageDay.createMany({
@@ -1368,14 +1368,12 @@ describe('Store report sync (e2e)', () => {
       ['2026-09-09', 'Default product page', 'all', 300, 39, '2026-09-10'],
       ['2026-09-10', 'Default product page', 'referrer', 12, 0, '2026-09-12'],
       ['2026-09-10', 'Default product page', 'search', 300, 40, '2026-09-12'],
-      ['2026-09-10', 'Summer sale', 'all', 111, 8, '2026-09-13'],
       ['2026-09-10', 'Summer sale', 'search', 100, 7, '2026-09-12'],
     ]);
     expect(
       pages.filter(
         (page) =>
           page.date.toISOString().slice(0, 10) === '2026-09-10' &&
-          page.pageTitle === 'Default product page' &&
           page.sourceType === 'all',
       ),
     ).toEqual([]);

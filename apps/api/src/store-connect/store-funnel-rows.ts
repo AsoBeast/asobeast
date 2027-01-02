@@ -128,11 +128,7 @@ export const pageUpserts = (
 
 type PageKey = Pick<PageFunnelRow, 'date' | 'territory' | 'pageTitle'>;
 
-export function pageDeletes(
-  appId: string,
-  processingDate: string,
-  rows: PageKey[],
-): Prisma.Sql[] {
+export function pageDeletes(appId: string, rows: PageKey[]): Prisma.Sql[] {
   const unique = new Map<string, PageKey>();
   for (const row of rows) {
     const id = JSON.stringify([row.date, row.territory, row.pageTitle]);
@@ -152,7 +148,6 @@ export function pageDeletes(
       DELETE FROM ${table}
       WHERE "appId" = ${appId}
         AND "sourceType" = 'all'
-        AND "processingDate" <= ${dateValue(processingDate)}::date
         AND ("date", "territory", "pageTitle") IN (${Prisma.join(tuples)})`);
   }
   return batches;
