@@ -166,14 +166,14 @@ export function summarizeEvidence(
       return `Ranks #${evidence.latestPosition} with volume ${measure(evidence.volume)} and sat between 11 and 20 on ${measure(evidence.daysInBand)} of ${measure(evidence.windowDays)} days, but only a weaker field contains it.`;
     case "rank.investigate_unexplained_drop":
       if (since) {
-        return `Visibility in ${formatCountry(evidence.country)} has stayed down since ${formatDay(since)}: ${measure(evidence.visibilityBefore)} before the drop, ${measure(evidence.visibilityAfter)} now.`;
+        return `Visibility in ${formatCountry(evidence.country)} is still down, reported since ${formatDay(since)}: ${measure(evidence.visibilityBefore)} before the drop, ${measure(evidence.visibilityAfter)} now.`;
       }
       return `${evidence.country.toUpperCase()} visibility fell from ${measure(evidence.visibilityBefore)} to ${measure(evidence.visibilityAfter)} and ${pluralize(evidence.droppedKeywords.length, "keyword")} fell, with no change of yours to explain it.`;
     case "competitor.investigate_overtake":
       return `${evidence.competitorName ?? "A competitor"} changed its listing on ${formatDay(evidence.changedAt)} and has stayed ahead of you on ${pluralize(evidence.keywords.length, "keyword")} since.`;
     case "reviews.investigate_rating_decline":
       if (since) {
-        return `Your rating has stayed down since ${formatDay(since)}: ${measure(evidence.baselineAverage)} before the drop, ${measure(evidence.recentAverage)} over the last ${evidence.recentDays} days.`;
+        return `Your rating is still down, reported since ${formatDay(since)}: ${measure(evidence.baselineAverage)} before the drop, ${measure(evidence.recentAverage)} over the last ${evidence.recentDays} days.`;
       }
       return ratingSummary(evidence);
     case "reviews.reply_negative":
@@ -182,7 +182,7 @@ export function summarizeEvidence(
       return `The store last showed an update ${measure(evidence.daysSinceUpdate)} days ago${evidence.competitorMedianDays === null ? "" : `, against a competitor median of ${measuredDays(evidence.competitorMedianDays)}`}.`;
     case "conversion.investigate_drop":
       if (since) {
-        return `Get taps have stayed down since ${formatDay(since)}: ${measure(evidence.getsBefore)} a day before the drop, ${measure(evidence.getsAfter)} a day over the last ${evidence.windowDays} days.`;
+        return `Get taps are still down, reported since ${formatDay(since)}: ${measure(evidence.getsBefore)} a day before the drop, ${measure(evidence.getsAfter)} a day over the last ${evidence.windowDays} days.`;
       }
       return conversionSummary(evidence);
     case "listing.cpp_underperforms":
