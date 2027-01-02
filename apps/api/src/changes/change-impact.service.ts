@@ -19,7 +19,9 @@ import { HOME_EVENTS } from '../apps/listing';
 import {
   finalReportedThrough,
   marketFunnelScope,
+  marketReportScope,
   type FunnelScope,
+  type ReportScope,
 } from '../store-connect/store-funnel';
 import { StoreFunnelService } from '../store-connect/store-funnel.service';
 import { measureChangeFunnel } from './change-impact-funnel';
@@ -74,7 +76,10 @@ export class ChangeImpactService {
       ...measured,
       items: await this.withFunnel(
         app,
-        marketFunnelScope(app.store, market, app.country),
+        {
+          funnel: marketFunnelScope(app.store, market, app.country),
+          range: marketReportScope(app.store, market, app.country),
+        },
         measured.items,
         today,
       ),
@@ -83,7 +88,7 @@ export class ChangeImpactService {
 
   private async withFunnel(
     app: { id: string; store: Store },
-    scope: FunnelScope,
+    scopes: { funnel: FunnelScope; range: ReportScope },
     items: ChangeImpactItem[],
     today: Date,
   ): Promise<ChangeImpactItem[]> {
@@ -96,8 +101,8 @@ export class ChangeImpactService {
       -Math.max(...CHANGE_IMPACT_WINDOWS),
     );
     const [rows, { firstDate, lastDate }] = await Promise.all([
-      this.funnel.rows(app.id, from, scope),
-      this.funnel.range(app.id),
+      this.funnel.rows(app.id, from, scopes.funnel),
+      this.funnel.range(app.id, scopes.range),
     ]);
     const through = finalReportedThrough(today, lastDate, app.store);
     return items.map((item) => ({

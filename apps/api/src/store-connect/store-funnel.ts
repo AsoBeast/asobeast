@@ -87,6 +87,16 @@ export const marketFunnelScope = (
     store === 'GOOGLE_PLAY' && market === homeCountry ? undefined : market,
   );
 
+export const marketReportScope = (
+  store: Store,
+  market: string,
+  homeCountry: string,
+): ReportScope =>
+  reportScope(
+    store,
+    store === 'GOOGLE_PLAY' && market === homeCountry ? undefined : market,
+  );
+
 export const shiftDate = (date: string, days: number): string =>
   toDateKey(addDays(new Date(`${date}T00:00:00.000Z`), days));
 
@@ -212,7 +222,7 @@ export function pointCounts(
 
 function funnelPoints(
   { rows, days, today, store, country }: StoreFunnelInput,
-  through: string,
+  through: string | null,
 ): StoreFunnelPoint[] {
   const last = toDateKey(startOfUtcDay(today));
   const byDate = rowsByDate(rows);
@@ -220,7 +230,7 @@ function funnelPoints(
     const date = shiftDate(last, index - days + 1);
     return {
       date,
-      complete: date <= through,
+      complete: through !== null && date <= through,
       ...pointCounts(byDate.get(date) ?? [], store, country),
     };
   });
@@ -265,12 +275,15 @@ function funnelWindow(
 export function measureStoreFunnel(
   input: StoreFunnelInput,
 ): StoreFunnelMeasurement {
-  const through = reportedThrough(input.today, input.lastDate);
+  const through =
+    input.lastDate === null
+      ? null
+      : reportedThrough(input.today, input.lastDate);
   return {
     completeThrough: through,
     points: funnelPoints(input, through),
     windows: STORE_FUNNEL_WINDOWS.map((days) =>
-      funnelWindow(input, days, through),
+      funnelWindow(input, days, through ?? completeThrough(input.today)),
     ),
   };
 }

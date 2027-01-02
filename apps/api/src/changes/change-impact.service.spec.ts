@@ -238,4 +238,58 @@ describe('ChangeImpactService', () => {
       completeDays: 4,
     });
   });
+
+  it('reads the home market funnel and its range from the traffic file of a google play app', async () => {
+    appFindFirst.mockResolvedValue({
+      id: 'app_1',
+      country: 'us',
+      store: 'GOOGLE_PLAY',
+    });
+    eventFindMany.mockResolvedValue([titleEvent]);
+    funnel.connected.mockResolvedValue(true);
+    funnel.rows.mockResolvedValue(reportedDays);
+    funnel.range.mockResolvedValue({
+      firstDate: toDateKey(addDays(changedOn, -30)),
+      lastDate: toDateKey(addDays(changedOn, 2)),
+    });
+
+    const report = await service.report('app_1', 60);
+
+    expect(funnel.rows).toHaveBeenCalledWith('app_1', addDays(changedOn, -28), {
+      territory: 'all',
+    });
+    expect(funnel.range).toHaveBeenCalledWith('app_1', { territory: 'all' });
+    expect(report.items[0].windows[0].funnel).toMatchObject({
+      status: 'pending',
+      completeDays: 3,
+    });
+  });
+
+  it('reads another market funnel and its range from the country file of a google play app', async () => {
+    appFindFirst.mockResolvedValue({
+      id: 'app_1',
+      country: 'us',
+      store: 'GOOGLE_PLAY',
+    });
+    eventFindMany.mockResolvedValue([titleEvent]);
+    funnel.connected.mockResolvedValue(true);
+    funnel.rows.mockResolvedValue(reportedDays);
+    funnel.range.mockResolvedValue({
+      firstDate: toDateKey(addDays(changedOn, -30)),
+      lastDate: toDateKey(changedOn),
+    });
+
+    const report = await service.report('app_1', 60, 'de');
+
+    expect(funnel.rows).toHaveBeenCalledWith('app_1', addDays(changedOn, -28), {
+      country: 'de',
+    });
+    expect(funnel.range).toHaveBeenCalledWith('app_1', {
+      territory: { not: 'all' },
+    });
+    expect(report.items[0].windows[0].funnel).toMatchObject({
+      status: 'pending',
+      completeDays: 1,
+    });
+  });
 });
