@@ -5,7 +5,8 @@ export const LATER_RELEASES: readonly Release[] = [
     version: "2.5.0",
     date: "2027-01-02",
     title: "Each custom product page in the funnel",
-    summary: "The store funnel lists each custom product page next to the default page.",
+    summary:
+      "The store funnel lists each custom product page next to the default page.",
     changes: [
       {
         kind: "new",
