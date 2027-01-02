@@ -3,15 +3,13 @@ import type { Store } from "@asobeast/shared";
 import type { DataTableFeatures } from "@/components/data-table/table-features";
 import { FUNNEL_GETS_LABEL, formatConversion, formatCount } from "@/lib/funnel";
 import {
-  hasPageFigures,
+  NOT_SPLIT_FIGURES,
+  missingFiguresReason,
   missingRatioReason,
   type FunnelPageRow as Row,
 } from "@/lib/funnel-pages";
 
 const columnHelper = createColumnHelper<DataTableFeatures, Row>();
-
-const NO_CONVERSION = "No product page views";
-const NOT_REPORTED = "Not reported by Apple";
 
 function Dash({ label }: { label: string }) {
   return (
@@ -28,13 +26,20 @@ export function funnelPageColumns(store: Store) {
       id: "title",
       header: "Page",
       cell: ({ row }) => (
-        <span
-          className="block max-w-40 truncate font-medium sm:max-w-48 xl:max-w-80"
-          dir="auto"
-          title={row.original.title}
-        >
-          {row.original.title}
-        </span>
+        <>
+          <span
+            className="block max-w-40 truncate font-medium sm:max-w-48 xl:max-w-80"
+            dir="auto"
+            title={row.original.title}
+          >
+            {row.original.title}
+          </span>
+          {row.original.figures === "noSource" ? (
+            <span className="block max-w-40 whitespace-normal text-caption text-muted-foreground sm:max-w-48 xl:max-w-80">
+              {NOT_SPLIT_FIGURES}
+            </span>
+          ) : null}
+        </>
       ),
     }),
     columnHelper.accessor("pageViews", {
@@ -42,10 +47,10 @@ export function funnelPageColumns(store: Store) {
       header: "Product page views",
       meta: { label: "Product page views", numeric: true },
       cell: ({ row }) =>
-        hasPageFigures(row.original) ? (
+        row.original.figures === "reported" ? (
           <span className="numeric">{formatCount(row.original.pageViews)}</span>
         ) : (
-          <Dash label={NOT_REPORTED} />
+          <Dash label={missingFiguresReason(row.original.figures)} />
         ),
     }),
     columnHelper.accessor("gets", {
@@ -53,10 +58,10 @@ export function funnelPageColumns(store: Store) {
       header: FUNNEL_GETS_LABEL[store],
       meta: { label: FUNNEL_GETS_LABEL[store], numeric: true },
       cell: ({ row }) =>
-        hasPageFigures(row.original) ? (
+        row.original.figures === "reported" ? (
           <span className="numeric">{formatCount(row.original.gets)}</span>
         ) : (
-          <Dash label={NOT_REPORTED} />
+          <Dash label={missingFiguresReason(row.original.figures)} />
         ),
     }),
     columnHelper.accessor("conversion", {
@@ -65,9 +70,7 @@ export function funnelPageColumns(store: Store) {
       meta: { label: "Conversion", numeric: true },
       cell: ({ row }) =>
         row.original.conversion === null ? (
-          <Dash
-            label={hasPageFigures(row.original) ? NO_CONVERSION : NOT_REPORTED}
-          />
+          <Dash label={missingFiguresReason(row.original.figures)} />
         ) : (
           <span className="numeric">
             {formatConversion(row.original.conversion)}
@@ -80,7 +83,12 @@ export function funnelPageColumns(store: Store) {
       meta: { label: "vs default", numeric: true },
       cell: ({ row }) =>
         row.original.ratioPercent === null ? (
-          <Dash label={missingRatioReason(row.original.conversion)} />
+          <Dash
+            label={missingRatioReason(
+              row.original.conversion,
+              row.original.figures,
+            )}
+          />
         ) : (
           <span className="numeric">{`${row.original.ratioPercent}%`}</span>
         ),

@@ -24,6 +24,7 @@ import {
   PORTFOLIO_HISTORY_DAYS,
   REVIEW_REPLY_STATES,
   REVIEW_SORTS,
+  STORE_FUNNEL_SOURCES,
   STORES,
   WORKSPACE_STAGES,
   isUtcCalendarDate,
@@ -834,6 +835,9 @@ export type Top10View = (typeof TOP10_VIEWS)[number];
 
 export const top10ViewParser =
   parseAsStringLiteral(TOP10_VIEWS).withDefault("bands");
+
+export const funnelPageSourceParser =
+  parseAsStringLiteral(STORE_FUNNEL_SOURCES).withDefault("all");
 
 export const showsPeers = (view: VisibilityView, top10View: Top10View) =>
   view === "top10" && top10View === "peers";

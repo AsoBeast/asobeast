@@ -2,10 +2,12 @@
 
 import { useMemo } from "react";
 import { flexRender, useTable } from "@tanstack/react-table";
+import { useQueryState } from "nuqs";
 import type {
   Store,
   StoreFunnelPage,
   StoreFunnelPageRange,
+  StoreFunnelSource,
 } from "@asobeast/shared";
 import { dataTableFeatures } from "@/components/data-table/table-features";
 import {
@@ -20,9 +22,13 @@ import {
 import {
   funnelPageRows,
   hasReportedRatio,
+  hasSplitPages,
   pagesPeriod,
+  sourceClause,
 } from "@/lib/funnel-pages";
+import { funnelPageSourceParser } from "@/lib/search-params";
 import { numericProps } from "@/lib/table/column-visibility";
+import { FunnelPageSourceSelect } from "./FunnelPageSourceSelect";
 import { funnelPageColumns } from "./funnel-page-columns";
 
 const BLOCK = "border-t border-border px-(--card-spacing) py-3";
@@ -49,6 +55,11 @@ const NO_RATIO_NOTE = [
   "traffic, so the pages do not add up to the figures in this card.",
 ].join(" ");
 
+const NO_SOURCE_NOTE =
+  "A page marked Not split by traffic source has days from before traffic" +
+  " sources were stored, so it has no figures for one source alone. Its" +
+  " figures for all traffic are in the All traffic view.";
+
 export function FunnelPagesTable({
   pages,
   pagesRange,
@@ -62,7 +73,13 @@ export function FunnelPagesTable({
   store: Store;
   country: string | null;
 }) {
-  const rows = funnelPageRows(pages);
+  const [rawSource, setSource] = useQueryState(
+    "pagesSource",
+    funnelPageSourceParser,
+  );
+  const split = hasSplitPages(pages);
+  const source: StoreFunnelSource = split ? rawSource : "all";
+  const rows = funnelPageRows(pages, source);
   const columns = useMemo(() => funnelPageColumns(store), [store]);
   const table = useTable({
     features: dataTableFeatures,
@@ -73,17 +90,32 @@ export function FunnelPagesTable({
   const scope =
     country === null ? " in all markets" : ` in ${country.toUpperCase()}`;
   if (rows.length === 0) return null;
+  const clause = sourceClause(source);
+  const hasUnsplit = rows.some((row) => row.figures === "noSource");
   return (
     <section className={BLOCK}>
-      <h3 id={HEADING_ID} className="scroll-mt-20 text-heading text-foreground">
-        Product pages
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3
+          id={HEADING_ID}
+          className="scroll-mt-20 text-heading text-foreground"
+        >
+          Product pages
+        </h3>
+        {split ? (
+          <FunnelPageSourceSelect
+            value={source}
+            onValueChange={(next) => void setSource(next, { history: "push" })}
+          />
+        ) : null}
+      </div>
       <Table
         density="compact"
         scrollLabel="Product pages table"
         scrollFocus="overflow"
       >
-        <TableCaption className="sr-only">{`${CAPTION}${scope}.`}</TableCaption>
+        <TableCaption className="sr-only">
+          {`${CAPTION}${scope}${clause}.`}
+        </TableCaption>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
@@ -115,11 +147,12 @@ export function FunnelPagesTable({
         </TableBody>
       </Table>
       <p className={NOTE}>
-        {`${DAYS} ${pagesPeriod(pagesRange, completeThrough)}${scope}.`}
+        {`${DAYS} ${pagesPeriod(pagesRange, completeThrough)}${scope}${clause}.`}
       </p>
       <p className={NOTE}>
         {hasReportedRatio(rows) ? RATIO_NOTE : NO_RATIO_NOTE}
       </p>
+      {hasUnsplit ? <p className={NOTE}>{NO_SOURCE_NOTE}</p> : null}
     </section>
   );
 }
