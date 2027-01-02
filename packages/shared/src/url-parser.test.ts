@@ -93,6 +93,25 @@ describe('parseStoreUrl — bare identifiers', () => {
     });
   });
 
+  it.each(['a.b', 'com.a_1.b2', 'COM.Foo.BAR', `com.${'a'.repeat(251)}`])(
+    'accepts the package name %j',
+    (id) => {
+      expect(parseStoreUrl(id).storeAppId).toBe(id);
+    },
+  );
+
+  it.each([
+    'com.puzzle.2048',
+    'com.2048.puzzle',
+    'com._foo.bar',
+    `com.${'a'.repeat(252)}`,
+  ])('refuses %j, which no Android app can be called', (id) => {
+    expect(() => parseStoreUrl(id)).toThrow(InvalidStoreUrlError);
+    expect(() =>
+      parseStoreUrl(`https://play.google.com/store/apps/details?id=${id}`),
+    ).toThrow(InvalidStoreUrlError);
+  });
+
   it('trims surrounding whitespace', () => {
     expect(parseStoreUrl('  com.foo.bar  ')).toEqual({
       store: 'GOOGLE_PLAY',

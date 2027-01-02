@@ -63,6 +63,20 @@ describe("classifyInput", () => {
     });
   });
 
+  it("searches an id no Google Play app can have as a name and refuses its address", () => {
+    const address =
+      "https://play.google.com/store/apps/details?id=com.puzzle.2048";
+
+    expect(classifyInput("com.puzzle.2048")).toEqual({
+      kind: "name",
+      q: "com.puzzle.2048",
+    });
+    expect(classifyInput(address)).toEqual({
+      kind: "invalid",
+      message: `Unrecognized store URL or id: ${address}`,
+    });
+  });
+
   it.each([
     "market://details?id=com.duolingo",
     "itms-apps://apps.apple.com/us/app/duolingo/id570060128",
