@@ -26,6 +26,7 @@ export const TENANT_TABLES = [
   'KeywordInspection',
   'KeywordRanking',
   'ListingTarget',
+  'ListingText',
   'Review',
   'ReviewReply',
   'ReviewReplyTemplate',

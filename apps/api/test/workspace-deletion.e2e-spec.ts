@@ -237,6 +237,14 @@ describe('Workspace deletion (e2e)', () => {
         text: 'Sorry about the crash',
       },
     });
+    await prisma.listingText.create({
+      data: {
+        appId: owned.id,
+        field: 'description',
+        text: 'stored listing',
+        hash: 'a'.repeat(64),
+      },
+    });
     const change = await prisma.changeEvent.create({
       data: { appId: owned.id, field: 'title', before: 'a', after: 'b' },
     });
@@ -479,6 +487,7 @@ describe('Workspace deletion (e2e)', () => {
       appFolder,
       apps,
       appSnapshot,
+      listingText,
       snapshotScreenshot,
       trackedKeyword,
       keywordField,
@@ -525,6 +534,7 @@ describe('Workspace deletion (e2e)', () => {
         where: { id: { in: [target.appId, target.competitorId] } },
       }),
       prisma.appSnapshot.count({ where: { id: target.snapshotId } }),
+      prisma.listingText.count({ where: { appId: target.appId } }),
       prisma.snapshotScreenshot.count({
         where: { snapshotId: target.snapshotId },
       }),
@@ -575,6 +585,7 @@ describe('Workspace deletion (e2e)', () => {
       AppFolder: appFolder,
       App: apps,
       AppSnapshot: appSnapshot,
+      ListingText: listingText,
       SnapshotScreenshot: snapshotScreenshot,
       TrackedKeyword: trackedKeyword,
       KeywordField: keywordField,

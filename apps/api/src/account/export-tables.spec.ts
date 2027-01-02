@@ -111,6 +111,12 @@ describe('exportTables', () => {
     );
   });
 
+  it('exports listing texts beside change events', () => {
+    expect(names).toEqual(
+      expect.arrayContaining(['changeEvent', 'listingText']),
+    );
+  });
+
   it('exports the store connect tables', () => {
     expect(names).toEqual(
       expect.arrayContaining([

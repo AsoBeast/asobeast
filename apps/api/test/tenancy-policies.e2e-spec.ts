@@ -37,6 +37,7 @@ const THROUGH_APP = [
   'AuditScore',
   'CategoryRank',
   'ChangeEvent',
+  'ListingText',
   'Review',
   'SuggestProbe',
   'TrackedKeyword',

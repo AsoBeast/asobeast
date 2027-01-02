@@ -19,6 +19,7 @@ const SCOPED_TABLES = [
   'appLocalization',
   'appSetup',
   'appSnapshot',
+  'listingText',
   'snapshotScreenshot',
   'trackedKeyword',
   'keywordDiscovery',

@@ -270,6 +270,7 @@ model App {
   folderId               String?
   folder                 AppFolder?              @relation(fields: [folderId, workspaceId], references: [id, workspaceId], onDelete: NoAction)
   snapshots              AppSnapshot[]
+  listingTexts           ListingText[]
   tracked                TrackedKeyword[]
   keywordFields          KeywordField[]
   appLocalizations       AppLocalization[]
@@ -762,19 +763,39 @@ model ShelfRead {
   @@id([store, hostStoreAppId, country, date])
 }
 
+model ListingText {
+  id          String        @id @default(cuid())
+  appId       String
+  app         App           @relation(fields: [appId], references: [id], onDelete: Cascade)
+  field       String
+  text        String
+  hash        String
+  createdAt   DateTime      @default(now())
+  beforeEvent ChangeEvent[] @relation("ChangeEventBeforeText")
+  afterEvent  ChangeEvent[] @relation("ChangeEventAfterText")
+
+  @@unique([appId, field, hash])
+}
+
 model ChangeEvent {
-  id           String   @id @default(cuid())
+  id           String       @id @default(cuid())
   appId        String
-  app          App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  app          App          @relation(fields: [appId], references: [id], onDelete: Cascade)
   country      String?
   localization String?
   field        String
   before       String?
   after        String?
+  beforeTextId String?
+  afterTextId  String?
+  beforeText   ListingText? @relation("ChangeEventBeforeText", fields: [beforeTextId], references: [id], onDelete: SetNull)
+  afterText    ListingText? @relation("ChangeEventAfterText", fields: [afterTextId], references: [id], onDelete: SetNull)
   detail       Json?
-  capturedAt   DateTime @default(now())
+  capturedAt   DateTime     @default(now())
 
   @@index([appId, country, localization, capturedAt])
+  @@index([beforeTextId])
+  @@index([afterTextId])
 }
 
 model AppAnnotation {
