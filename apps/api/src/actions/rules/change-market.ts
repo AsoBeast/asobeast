@@ -10,7 +10,7 @@ export const REGRESSION_MIN_DROPPED_KEYWORDS = 3;
 export const REGRESSION_RECOVERY_TOLERANCE = 2;
 export const REGRESSION_MEAN_DAYS = 3;
 export const REGRESSION_ONSET_MAX_DAYS = 7;
-export const EARLIER_FALL_BASELINE_MAX_DAYS = 14;
+export const EARLIER_FALL_BASELINE_MAX_DAYS = 9;
 
 export interface ChangeMarket {
   app: ActionContextApp;

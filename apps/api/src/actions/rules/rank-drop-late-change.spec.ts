@@ -270,29 +270,51 @@ describe('a second fall long after a change made during the first one', () => {
   );
 });
 
-describe('a fall and a late change right after weeks without checks', () => {
-  it.each([
-    { lastCheck: -9, changeDay: 2, rule: UNEXPLAINED, day: 2 },
-    { lastCheck: -9, changeDay: 3, rule: UNEXPLAINED, day: 2 },
-    { lastCheck: -10, changeDay: 2, rule: AFTER_CHANGE, day: 6 },
-    { lastCheck: -10, changeDay: 3, rule: AFTER_CHANGE, day: 7 },
-    { lastCheck: -26, changeDay: 2, rule: AFTER_CHANGE, day: 6 },
-    { lastCheck: -26, changeDay: 3, rule: AFTER_CHANGE, day: 7 },
-  ])(
-    'is reported once by $rule on day $day for a change on day $changeDay and no checks after day $lastCheck',
-    ({ lastCheck, changeDay, rule, day }) => {
-      const fell = fallOnDayOne();
+describe('a fall and a late change right after days without checks', () => {
+  const uncheckedFrom =
+    (first: number, last: number): PositionOn =>
+    (dropDay, keywordId) =>
+      dropDay >= first && dropDay <= last
+        ? undefined
+        : fallOnDayOne()(dropDay, keywordId);
 
+  it.each([
+    { first: -9, changeDay: 2, day: 6 },
+    { first: -25, changeDay: 2, day: 6 },
+    { first: -25, changeDay: 3, day: 7 },
+  ])(
+    'is reported on day $day when nobody checked from day $first to day -1',
+    ({ first, changeDay, day }) => {
       expect(
         openedIn({
-          positionOn: (dropDay, keywordId) =>
-            dropDay > lastCheck && dropDay < 0
-              ? undefined
-              : fell(dropDay, keywordId),
+          positionOn: uncheckedFrom(first, -1),
           changedOn: [changeDay],
           runs: daysFrom(0, 20),
         }),
-      ).toEqual([{ rule, day }]);
+      ).toEqual([{ rule: AFTER_CHANGE, day }]);
+    },
+  );
+
+  it('keeps the one action after only two days without checks', () => {
+    expect(
+      openedIn({
+        positionOn: uncheckedFrom(-3, -2),
+        changedOn: [2],
+        runs: daysFrom(0, 20),
+      }),
+    ).toEqual([{ rule: UNEXPLAINED, day: 2 }]);
+  });
+
+  it.each([4, 5, 6, 7])(
+    'is reported by the first run on day 9 after %i days without checks',
+    (unchecked) => {
+      expect(
+        openedIn({
+          positionOn: uncheckedFrom(1 - unchecked, 0),
+          changedOn: [2],
+          runs: daysFrom(9, 26),
+        }).map(({ day }) => day),
+      ).toEqual([9]);
     },
   );
 });
