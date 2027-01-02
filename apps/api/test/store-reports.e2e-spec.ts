@@ -2297,6 +2297,214 @@ describe('Store report sync (e2e)', () => {
     }
   });
 
+  it('splits the pages of every detailed instance of a stored day', async () => {
+    scriptApple();
+    harness.asc
+      .on(
+        'GET',
+        /\/analyticsReportRequests\?/,
+        answer({
+          data: [
+            {
+              type: 'analyticsReportRequests',
+              id: 'ongoing',
+              attributes: {
+                accessType: 'ONGOING',
+                stoppedDueToInactivity: false,
+              },
+            },
+          ],
+        }),
+      )
+      .on(
+        'GET',
+        /\/analyticsReports\/snapshot-standard\/instances/,
+        answer(instances()),
+      );
+    const connection = await harness.prisma.storeConnection.findFirstOrThrow();
+    const request = await harness.prisma.storeReportRequest.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        connectionId: connection.id,
+        appId,
+        accessType: 'ONGOING',
+        state: 'requested',
+        remoteId: 'ongoing',
+        reportId: 'ongoing-standard',
+        lastProcessingDate: new Date('2026-09-12T00:00:00.000Z'),
+        detailedReportId: 'ongoing-detailed',
+        detailedLastProcessingDate: new Date('2026-09-12T00:00:00.000Z'),
+      },
+    });
+    const detailedGz = (...lines: string[]) =>
+      gzipSync(
+        Buffer.from(
+          'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tPage Title\tCounts\tUnique Counts\n' +
+            lines.join(''),
+        ),
+      );
+    const olderDefaultOnly = detailedGz(
+      '2026-09-10\t1476097583\tPage view\tProduct page\tApp Store search\t\tUS\tDefault product page\t300\t250\n',
+    );
+    const newerSummerOnly = detailedGz(
+      '2026-09-10\t1476097583\tPage view\tProduct page\tApp Store search\t\tUS\tSummer sale\t100\t90\n',
+    );
+    await harness.prisma.storeReportInstance.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          requestId: request.id,
+          appId,
+          id: 'inst-disjoint-a-older',
+          remoteId: 'r-disjoint-older',
+          granularity: 'DAILY',
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+          raw: olderDefaultOnly,
+          sizeInBytes: olderDefaultOnly.length,
+          segments: 1,
+          fetchedAt: new Date('2026-09-12T08:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          requestId: request.id,
+          appId,
+          id: 'inst-disjoint-b-newer',
+          remoteId: 'r-disjoint-newer',
+          granularity: 'DAILY',
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+          raw: newerSummerOnly,
+          sizeInBytes: newerSummerOnly.length,
+          segments: 1,
+          fetchedAt: new Date('2026-09-12T09:00:00.000Z'),
+        },
+      ],
+    });
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 312,
+          uniquePageViews: 261,
+          gets: 40,
+          uniqueGets: 38,
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'all',
+          pageViews: 100,
+          uniquePageViews: 90,
+          gets: 7,
+          uniqueGets: 7,
+          processingDate: new Date('2026-09-12T00:00:00.000Z'),
+        },
+      ],
+    });
+    const readPages = () =>
+      harness.prisma.storeFunnelPageDay.findMany({
+        where: { appId },
+        orderBy: [{ date: 'asc' }, { pageTitle: 'asc' }, { sourceType: 'asc' }],
+      });
+    const pageValues = (rows: Awaited<ReturnType<typeof readPages>>) =>
+      rows.map((page) => [
+        page.date.toISOString().slice(0, 10),
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.uniquePageViews,
+        page.processingDate.toISOString().slice(0, 10),
+      ]);
+    harness.asc.requests.length = 0;
+
+    const disjointSummary = await run();
+
+    expect(disjointSummary).toMatchObject({ instances: 0, failed: 0 });
+    expect(pageValues(await readPages())).toEqual([
+      ['2026-09-10', 'Default product page', 'search', 300, 250, '2026-09-12'],
+      ['2026-09-10', 'Summer sale', 'search', 100, 90, '2026-09-12'],
+    ]);
+
+    const sharedOlder = detailedGz(
+      '2026-09-11\t1476097583\tPage view\tProduct page\tApp Store search\t\tUS\tDefault product page\t300\t250\n',
+    );
+    const sharedNewer = detailedGz(
+      '2026-09-11\t1476097583\tPage view\tProduct page\tApp Store search\t\tUS\tDefault product page\t310\t260\n',
+    );
+    await harness.prisma.storeReportInstance.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          requestId: request.id,
+          appId,
+          id: 'inst-shared-older-z',
+          remoteId: 'r-shared-older',
+          granularity: 'DAILY',
+          processingDate: new Date('2026-09-13T00:00:00.000Z'),
+          raw: sharedOlder,
+          sizeInBytes: sharedOlder.length,
+          segments: 1,
+          fetchedAt: new Date('2026-09-13T08:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          requestId: request.id,
+          appId,
+          id: 'inst-shared-newer-a',
+          remoteId: 'r-shared-newer',
+          granularity: 'DAILY',
+          processingDate: new Date('2026-09-13T00:00:00.000Z'),
+          raw: sharedNewer,
+          sizeInBytes: sharedNewer.length,
+          segments: 1,
+          fetchedAt: new Date('2026-09-13T09:00:00.000Z'),
+        },
+      ],
+    });
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-11T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 305,
+          uniquePageViews: 255,
+          gets: 10,
+          uniqueGets: 9,
+          processingDate: new Date('2026-09-13T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    const sharedSummary = await run();
+
+    expect(sharedSummary).toMatchObject({ instances: 0, failed: 0 });
+    expect(pageValues(await readPages())).toEqual([
+      ['2026-09-10', 'Default product page', 'search', 300, 250, '2026-09-12'],
+      ['2026-09-10', 'Summer sale', 'search', 100, 90, '2026-09-12'],
+      ['2026-09-11', 'Default product page', 'search', 310, 260, '2026-09-13'],
+    ]);
+    const connectionAfter =
+      await harness.prisma.storeConnection.findUniqueOrThrow({
+        where: { id: connection.id },
+      });
+    expect(connectionAfter.lastError).toBeNull();
+  });
+
   it('imports the monthly play files into funnel rows and search terms, once per generation', async () => {
     const PACKAGE = 'com.example.habits';
     const [current, previous] = importedMonths(new Date());

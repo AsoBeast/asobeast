@@ -859,7 +859,7 @@ describe('AscReportSync', () => {
         processingDate: new Date('2026-09-10T00:00:00.000Z'),
         granularity: 'DAILY',
       },
-      orderBy: { id: 'asc' },
+      orderBy: [{ fetchedAt: 'asc' }, { id: 'asc' }],
       select: { id: true, raw: true },
     });
     expect(applier.repivot).toHaveBeenNthCalledWith(1, {
@@ -1005,6 +1005,51 @@ describe('AscReportSync', () => {
     expect(info).toHaveBeenCalledTimes(1);
     expect(info.mock.calls[0][0]).toContain('1');
     warn.mockRestore();
+    info.mockRestore();
+  });
+
+  it('repivots every stored instance of a day even after the first yields rows and counts the day once', async () => {
+    const { service, prisma, applier } = build();
+    const ongoingRaw = Buffer.from('ongoing');
+    const snapshotRaw = Buffer.from('snapshot');
+    prisma.$queryRaw.mockResolvedValue([
+      { appId: 'app_1', processingDate: '2026-09-12' },
+    ]);
+    prisma.storeReportInstance.findMany.mockResolvedValueOnce([
+      { id: 'inst_ongoing', raw: ongoingRaw },
+      { id: 'inst_snapshot', raw: snapshotRaw },
+    ]);
+    applier.repivot
+      .mockResolvedValueOnce({ rows: 2, unresolved: [] })
+      .mockResolvedValueOnce({ rows: 1, unresolved: [] });
+    const info = jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+
+    await service.run();
+
+    expect(applier.repivot).toHaveBeenCalledTimes(2);
+    expect(applier.repivot).toHaveBeenNthCalledWith(1, {
+      appId: 'app_1',
+      processingDate: '2026-09-12',
+      raw: ongoingRaw,
+    });
+    expect(applier.repivot).toHaveBeenNthCalledWith(2, {
+      appId: 'app_1',
+      processingDate: '2026-09-12',
+      raw: snapshotRaw,
+    });
+    expect(prisma.storeReportInstance.findMany).toHaveBeenCalledWith({
+      where: {
+        appId: 'app_1',
+        processingDate: new Date('2026-09-12T00:00:00.000Z'),
+        granularity: 'DAILY',
+      },
+      orderBy: [{ fetchedAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, raw: true },
+    });
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith('re-pivoted 1 stored report day');
     info.mockRestore();
   });
 

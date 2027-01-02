@@ -182,20 +182,19 @@ export class AscReportSync {
             processingDate: new Date(`${processingDate}T00:00:00.000Z`),
             granularity: 'DAILY',
           },
-          orderBy: { id: 'asc' },
+          orderBy: [{ fetchedAt: 'asc' }, { id: 'asc' }],
           select: { id: true, raw: true },
         });
+        let split = false;
         for (const instance of stored) {
           const applied = await this.applier.repivot({
             appId,
             processingDate,
             raw: Buffer.from(instance.raw),
           });
-          if (applied.rows > 0) {
-            repivoted += 1;
-            break;
-          }
+          if (applied.rows > 0) split = true;
         }
+        if (split) repivoted += 1;
       } catch (error) {
         this.logger.warn(
           `report day ${appId} ${processingDate} waits for the next sync`,
