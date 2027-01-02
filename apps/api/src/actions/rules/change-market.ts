@@ -83,7 +83,7 @@ export function fallStartBefore(
     : onset.day;
 }
 
-export const upSince =
+export const wasCheckedBetween =
   ({ app }: ChangeMarket, fallStart: string, changedOn: string) =>
   ({ keywordId }: Pick<TrackedKeywordItem, 'keywordId'>): boolean =>
     (app.rankingDaysByKeyword.get(keywordId) ?? []).some(

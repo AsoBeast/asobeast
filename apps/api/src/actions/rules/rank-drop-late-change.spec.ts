@@ -97,6 +97,30 @@ describe('several keywords that nobody checked on the day the others fell', () =
   });
 });
 
+describe('a fall that is mostly hidden by the days compared with the change', () => {
+  it.each([
+    { changeDay: 2, from: 10, to: 20 },
+    { changeDay: 3, from: 5, to: 11 },
+    { changeDay: 3, from: 8, to: 14 },
+  ])(
+    'keeps the one action for a change on day $changeDay after a fall from #$from to #$to that three keywords were not checked for',
+    ({ changeDay, from, to }) => {
+      expect(
+        openedIn({
+          positionOn: (dropDay, keywordId) => {
+            if (dropDay < 1) return from;
+            return dropDay < changeDay && indexOf(keywordId) < 3
+              ? undefined
+              : to;
+          },
+          changedOn: [changeDay],
+          runs: daysFrom(0, 14),
+        }),
+      ).toEqual([{ rule: UNEXPLAINED, day: 2 }]);
+    },
+  );
+});
+
 describe('one bad day long after the fall and a later change', () => {
   it('opens no second action', () => {
     const fell = fallOnDayOne();

@@ -24,7 +24,7 @@ import {
   REGRESSION_MIN_DROPPED_KEYWORDS,
   REGRESSION_MIN_VISIBILITY_DROP,
   REGRESSION_RECOVERY_TOLERANCE,
-  upSince,
+  wasCheckedBetween,
 } from './change-market';
 import { confirmedRankings } from './confirmed-checks';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
@@ -229,10 +229,8 @@ function fallReading(
 ): FallReading {
   const input = onsetInput(market, beforeDates, laterDates);
   const readings: FallReading[] = [];
-  const earlier = visibilityFell(seen)
-    ? fallStartBefore(market, change.date)
-    : null;
-  if (visibilityFell(seen) && earlier === null) {
+  const earlier = fallStartBefore(market, change.date);
+  if (earlier === null && visibilityFell(seen)) {
     readings.push({
       onset: dropOnset(input)?.day ?? null,
       confirmed: dropConfirmed(input),
@@ -241,7 +239,7 @@ function fallReading(
   const dropped =
     earlier === null
       ? seen.dropped
-      : seen.dropped.filter(upSince(market, earlier, change.date));
+      : seen.dropped.filter(wasCheckedBetween(market, earlier, change.date));
   if (keywordsFell({ ...seen, dropped })) {
     const fallen = { ...input, keywords: dropped };
     readings.push({
