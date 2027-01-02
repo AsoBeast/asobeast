@@ -71,19 +71,38 @@ function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
 
 const mostOf = (count: number): number => Math.floor(count / 2) + 1;
 
+function countStillJudged(
+  measured: readonly Pick<TrackedKeywordItem, 'keywordId'>[],
+  rankingDays: RankingDays,
+  laterDates: readonly string[],
+): number {
+  const newest = [...laterDates].sort().slice(-DROP_CONFIRMING_WINDOW);
+  const followed = measured.filter(({ keywordId }) =>
+    (rankingDays.get(keywordId) ?? []).some(({ date }) =>
+      newest.includes(date),
+    ),
+  ).length;
+  return followed < mostOf(measured.length) ? followed : measured.length;
+}
+
 function visibilityStates({
   keywords,
   rankingDays,
   beforeDates,
+  laterDates,
   minDrop,
   recoveryTolerance,
 }: OnsetInput): StateOf {
   const active = keywords.filter((keyword) => keyword.active);
-  const measured = active.filter((keyword) =>
-    (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
-      beforeDates.includes(day.date),
+  const measured = countStillJudged(
+    active.filter((keyword) =>
+      (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
+        beforeDates.includes(day.date),
+      ),
     ),
-  ).length;
+    rankingDays,
+    laterDates,
+  );
   return (date) => {
     const comparison = comparableVisibility(active, rankingDays, beforeDates, [
       date,
