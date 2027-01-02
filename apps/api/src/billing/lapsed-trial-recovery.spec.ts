@@ -15,6 +15,7 @@ import { BillingService } from './billing.service';
 import { PriceCatalog } from './price-catalog';
 import { StripeService } from './stripe.service';
 import type { FirstPayment } from './first-payment';
+import { ScheduledPlans } from './scheduled-plan';
 import type { UnpaidRecovery } from './unpaid-recovery';
 import type { TrialStarts } from './trial-starts';
 import { WORKSPACE_METADATA_KEY } from './workspace-link';
@@ -69,6 +70,7 @@ function build(held: Stripe.Subscription[]) {
     subscriptionId: null,
     subscriptionStatus: null,
     cancelAtPeriodEnd: false,
+    pendingPlan: null,
   } as unknown as Workspace;
 
   const write = (data: Partial<Workspace>) => {
@@ -124,6 +126,10 @@ function build(held: Stripe.Subscription[]) {
     {
       settled: (held: Stripe.Subscription) => Promise.resolve(held),
     } as unknown as UnpaidRecovery,
+    new ScheduledPlans(
+      stripe,
+      new PriceCatalog(config, { enabled: false } as StripeService),
+    ),
   );
 
   const service = new BillingService(

@@ -1,21 +1,18 @@
-import { GapRow } from './competitor-gap-lists';
 import {
   bestCompetitor,
   existingGapLists,
+  gapFacts,
   gapKeyword,
+  GapRow,
 } from './competitor-gaps';
-import { gapEntry, OTHER, RIVAL, trackedById } from './competitor-gaps.fixture';
+import { gapEntry, OTHER, RIVAL } from './competitor-gaps.fixture';
 
 const competitors = [
   { id: RIVAL, name: 'Rival' },
   { id: OTHER, name: 'Other' },
 ];
 
-const listsOf = (entries: GapRow[]) =>
-  existingGapLists(
-    { competitors, rows: entries.map(({ row }) => row) },
-    trackedById(entries),
-  );
+const listsOf = (entries: GapRow[]) => existingGapLists(entries, competitors);
 
 const textsOf = (rows: { text: string }[]) => rows.map(({ text }) => text);
 
@@ -106,13 +103,36 @@ describe('gapKeyword', () => {
 
     expect(gapKeyword(row, item, undefined, null).difficulty).toBeNull();
   });
+});
 
-  it('answers no volume or opportunity without a tracked item', () => {
-    const { row } = gapEntry({ volume: 40, opportunity: 50 });
+describe('gapFacts', () => {
+  const factsOf = (scores: {
+    traffic: number | null;
+    difficulty: number | null;
+  }) => gapFacts({ ...gapEntry().row, ...scores }, new Map());
 
-    expect(gapKeyword(row, undefined, undefined, null)).toMatchObject({
-      volume: null,
-      opportunity: null,
+  it('scores a keyword from its traffic and difficulty', () => {
+    expect(factsOf({ traffic: 5, difficulty: 4 })).toMatchObject({
+      volume: 50,
+      opportunity: 60,
     });
+  });
+
+  it.each([
+    [{ traffic: null, difficulty: 4 }, null],
+    [{ traffic: 5, difficulty: null }, 50],
+    [{ traffic: null, difficulty: null }, null],
+  ])('answers no opportunity for %o', (scores, volume) => {
+    expect(factsOf(scores)).toMatchObject({ volume, opportunity: null });
+  });
+
+  it('dates a keyword by the newest check of the own app', () => {
+    const { row } = gapEntry();
+    const check = { day: '2026-11-03', position: null };
+
+    expect(
+      gapFacts(row, new Map([[row.keywordId, check]])).latestCheckedOn,
+    ).toBe('2026-11-03');
+    expect(gapFacts(row, new Map()).latestCheckedOn).toBeNull();
   });
 });

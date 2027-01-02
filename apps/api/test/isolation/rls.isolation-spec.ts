@@ -5,6 +5,7 @@ import { WorkspaceContext } from '../../src/common/tenancy/workspace-context';
 import { DiscoveryCandidates } from '../../src/keyword-discovery/discovery-candidates.service';
 import { DiscoveryPopularity } from '../../src/keyword-discovery/discovery-popularity.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { testDb } from '../helpers/test-db';
 import {
   createIsolationFixture,
   IsolationFixture,
@@ -222,7 +223,7 @@ describe('Row level security', () => {
     expect(rows.map((row) => row.relname).sort()).toEqual([...TENANT_TABLES]);
   });
 
-  it('pins the search path of every policy helper', async () => {
+  it('pins the search path of every helper that enters a scope', async () => {
     const rows = await prisma.$queryRaw<
       { proname: string; proconfig: string[] | null }[]
     >`
@@ -230,16 +231,47 @@ describe('Row level security', () => {
       FROM pg_proc p
       JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'public' AND p.proname LIKE 'app\\_%'
+      ORDER BY p.proname
     `;
 
-    expect(rows.map((row) => row.proname).sort()).toEqual([
-      'app_current_workspace',
-      'app_enter_cross_tenant',
-      'app_enter_workspace',
+    expect(rows).toEqual([
+      { proname: 'app_current_workspace', proconfig: null },
+      {
+        proname: 'app_enter_cross_tenant',
+        proconfig: ['search_path=pg_catalog'],
+      },
+      {
+        proname: 'app_enter_workspace',
+        proconfig: ['search_path=pg_catalog'],
+      },
     ]);
-    for (const row of rows) {
-      expect(row.proconfig).toContain('search_path=pg_catalog');
-    }
+  });
+
+  it('reads the workspace of a policy past a search path that shadows the setting', async () => {
+    const owner = testDb();
+    const seen = await owner
+      .$transaction(async (tx) => {
+        await tx.$executeRaw`CREATE SCHEMA shadow`;
+        await tx.$executeRaw`
+          CREATE FUNCTION shadow.current_setting(text, boolean) RETURNS text
+          LANGUAGE sql AS $$ SELECT 'another workspace' $$`;
+        await tx.$executeRaw`
+          SELECT set_config('app.workspace_id', ${fixture.a.id}, true),
+            set_config('search_path', 'shadow, pg_catalog, public', true)`;
+        const [row] = await tx.$queryRaw<
+          { shadowed: string; policy: string }[]
+        >`
+          SELECT current_setting('app.workspace_id', true) AS shadowed,
+            app_current_workspace() AS policy`;
+        await tx.$executeRaw`DROP SCHEMA shadow CASCADE`;
+        return row;
+      })
+      .finally(() => owner.$disconnect());
+
+    expect(seen).toEqual({
+      shadowed: 'another workspace',
+      policy: fixture.a.id,
+    });
   });
 
   it('runs a raw query as the application role, never as the owner', async () => {

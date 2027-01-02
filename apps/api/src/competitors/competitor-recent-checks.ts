@@ -1,11 +1,14 @@
 import { addUtcDays } from '@asobeast/shared';
+import { addDays, DAY_MS } from '../analytics/days';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   checkHistories,
   type DayCheck,
   type HistoryWindow,
 } from '../rankings/check-histories';
+import { dayChecks, dayReads, newestDayFirst } from '../rankings/day-checks';
 import { toDateKey, utcDay } from '../rankings/rankings.support';
+import type { RecentChecks } from './competitor-gap-lists';
 import { Check } from './competitor-threats';
 
 export interface DepthCheck extends Check {
@@ -18,7 +21,8 @@ export type DepthChecks = ReadonlyMap<
   ReadonlyMap<string, readonly DepthCheck[]>
 >;
 
-type GatheredChecks = Map<string, Map<string, DepthCheck[]>>;
+type Gathered<T> = Map<string, Map<string, T[]>>;
+type GatheredChecks = Gathered<DepthCheck>;
 
 const depthCheck = ({
   date,
@@ -32,12 +36,12 @@ const depthCheck = ({
   resultCount,
 });
 
-function seriesOf(
-  checks: GatheredChecks,
+function seriesOf<T>(
+  checks: Gathered<T>,
   keywordId: string,
   appId: string,
-): DepthCheck[] {
-  const byApp = checks.get(keywordId) ?? new Map<string, DepthCheck[]>();
+): T[] {
+  const byApp = checks.get(keywordId) ?? new Map<string, T[]>();
   const series = byApp.get(appId) ?? [];
   checks.set(keywordId, byApp.set(appId, series));
   return series;
@@ -59,14 +63,39 @@ async function checksWithin(
   return checks;
 }
 
+export interface RecentRead {
+  appIds: readonly string[];
+  keywordIds: readonly string[];
+  since: string;
+  today: string;
+}
+
+const daysNewestFirst = ({ since, today }: RecentRead): Date[] => {
+  const newest = utcDay(addUtcDays(today, 1));
+  const count = (newest.getTime() - utcDay(since).getTime()) / DAY_MS + 1;
+  return Array.from({ length: count }, (_, day) => addDays(newest, -day));
+};
+
 export async function recentChecks(
   prisma: PrismaService,
-  appIds: readonly string[],
-  keywordIds: readonly string[],
-  since: string,
-): Promise<DepthChecks> {
-  if (keywordIds.length === 0 || appIds.length < 2) return new Map();
-  return checksWithin(prisma, appIds, keywordIds, { from: utcDay(since) });
+  read: RecentRead,
+): Promise<RecentChecks> {
+  const checks = new Map<string, Map<string, Check[]>>();
+  const { appIds, keywordIds } = read;
+  if (keywordIds.length === 0 || appIds.length < 2) return checks;
+  for (const days of dayReads(appIds, daysNewestFirst(read))) {
+    const found = await dayChecks(prisma, { ...days, keywordIds });
+    for (const { appId, date, ...columns } of newestDayFirst(found)) {
+      const day = toDateKey(date);
+      columns.keywordIds.forEach((keywordId, index) =>
+        seriesOf(checks, keywordId, appId).push({
+          date: day,
+          position: columns.positions[index],
+        }),
+      );
+    }
+  }
+  return checks;
 }
 
 const SPARE_DAYS = 1;

@@ -27,6 +27,20 @@ function streamedError(statusCode: number, retryAfterSeconds?: number): Error {
   });
 }
 
+const missedTurn = {
+  statusCode: 503,
+  retryAfterSeconds: 5,
+  notStarted: true,
+} as const;
+
+const refusedTurn = (): ApiError =>
+  new ApiError({ ...apiError(503, 5).envelope, ...missedTurn });
+
+const streamedRefusedTurn = (): Error =>
+  Object.assign(new Error("An error occurred"), {
+    digest: writeApiErrorDigest(missedTurn),
+  });
+
 describe("shouldRetry", () => {
   it("never spends more budget on a refusal the API already decided", () => {
     for (const statusCode of [401, 402, 403, 404, 429]) {
@@ -47,6 +61,21 @@ describe("shouldRetry", () => {
   it("tries a server that named its wait once more", () => {
     expect(shouldRetry(0, apiError(503, 10))).toBe(true);
     expect(shouldRetry(1, apiError(503, 10))).toBe(false);
+  });
+
+  it.each([
+    ["answered in the browser", refusedTurn],
+    ["streamed from the server", streamedRefusedTurn],
+  ])("keeps asking for a turn, up to ten times, %s", (_from, refusal) => {
+    expect(shouldRetry(0, refusal())).toBe(true);
+    expect(shouldRetry(9, refusal())).toBe(true);
+    expect(shouldRetry(10, refusal())).toBe(false);
+  });
+
+  it("gives up on another failure met while asking for a turn", () => {
+    expect(shouldRetry(3, apiError(503, 30))).toBe(false);
+    expect(shouldRetry(3, apiError(504, 30))).toBe(false);
+    expect(shouldRetry(3, apiError(502))).toBe(false);
   });
 
   it("never sends again a read that timed out", () => {

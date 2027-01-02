@@ -20,7 +20,7 @@ import {
   EmailAlertsCardSkeleton,
   WebhooksCardSkeleton,
 } from "@/components/settings/skeletons";
-import { pageReturnedFromCheckout } from "@/lib/checkout-return";
+import { pageReturnedFromBilling } from "@/lib/checkout-return";
 import { getQueryClient } from "@/lib/get-query-client";
 import {
   accountPlanOptions,
@@ -38,11 +38,11 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const returnedFromCheckout = pageReturnedFromCheckout(await searchParams);
+  const returnedFromBilling = pageReturnedFromBilling(await searchParams);
   const queryClient = getQueryClient();
   const [operator] = await Promise.all([
     viewerIsOperator(),
-    returnedFromCheckout
+    returnedFromBilling
       ? undefined
       : queryClient.prefetchQuery(accountPlanOptions),
     queryClient.prefetchQuery(webhooksOptions),
