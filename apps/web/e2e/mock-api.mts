@@ -24,8 +24,10 @@ import {
 } from "./settings-fixtures.mts";
 import { DEEP_CHART_COOKIE, deepChartPage } from "./top-charts-fixtures.mts";
 import {
+  CHANGE_TEXT_FAIL_COOKIE,
   CHANGES_STATE_COOKIE,
   changesState,
+  changeTextFor,
   filteredChanges,
 } from "./changes-fixtures.mts";
 import {
@@ -5732,6 +5734,34 @@ const routes: Route[] = [
       ? APP_GP_CHANGE_IMPACT
       : dataset.changeImpact,
   ),
+  {
+    method: "GET",
+    pattern: /^\/apps\/([^/]+)\/changes\/([^/]+)\/text$/,
+    handler: ([id, eventId], req, res) => {
+      const path = req.url ?? "/";
+      const failMode = cookieValue(req, CHANGE_TEXT_FAIL_COOKIE);
+      if (failMode === "once") {
+        return json(res, 500, errorEnvelope(500, path), {
+          "set-cookie": `${CHANGE_TEXT_FAIL_COOKIE}=; Path=/; Max-Age=0`,
+        });
+      }
+      if (failMode === "1") {
+        return json(res, 500, errorEnvelope(500, path));
+      }
+      if (!DATASETS[id]) {
+        return json(res, 404, errorEnvelope(404, path, `App ${id} not found`));
+      }
+      const comparison = changeTextFor(id, eventId);
+      if (!comparison) {
+        return json(
+          res,
+          404,
+          errorEnvelope(404, path, `Stored text for ${eventId} not found`),
+        );
+      }
+      json(res, 200, comparison);
+    },
+  },
   appRoute(
     /^\/apps\/([^/]+)\/competitors\/discovery$/,
     (dataset, _query, req) => {

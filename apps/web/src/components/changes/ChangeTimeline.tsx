@@ -42,6 +42,7 @@ import { changeEffect, impactAnchor, timelineAnchor } from "./change-effects";
 import { fieldGroupLabel, matchesFilter, ownerCounts } from "./change-fields";
 import { conversionChip, funnelByDay } from "./change-funnel";
 import { entryEvent } from "./change-runs";
+import { compareTextTwins, type ChangeTextTwin } from "./change-text-labels";
 import { ChangeTimelineRow } from "./ChangeTimelineRow";
 import {
   changesShownOn,
@@ -203,11 +204,13 @@ function TimelineDays({
   days,
   homeCountry,
   groups,
+  twins,
 }: {
   id: string;
   days: number;
   homeCountry: string | null;
   groups: TimelineDay[];
+  twins: ReadonlyMap<string, ChangeTextTwin>;
 }) {
   return groups.map((group) => {
     const scope =
@@ -241,7 +244,11 @@ function TimelineDays({
         </div>
         <ul>
           {group.entries.map((entry) => (
-            <ChangeTimelineRow key={entryEvent(entry).id} entry={entry} />
+            <ChangeTimelineRow
+              key={entryEvent(entry).id}
+              entry={entry}
+              twins={twins}
+            />
           ))}
         </ul>
       </section>
@@ -275,6 +282,7 @@ function Timeline({
     matchesFilter(event, { owner, field: filter.field }),
   );
   const groups = timelineDays(shown);
+  const twins = compareTextTwins(events);
   const targetDay = target === null ? null : dayShowing(groups, target);
 
   useEffect(() => {
@@ -298,7 +306,12 @@ function Timeline({
 
   return (
     <section aria-labelledby={headingId}>
-      <Card ref={panel} tabIndex={-1} className="outline-none">
+      <Card
+        ref={panel}
+        tabIndex={-1}
+        data-changes-timeline=""
+        className="outline-none"
+      >
         <CardHeader
           className={cn(
             PANEL_HEADER,
@@ -350,6 +363,7 @@ function Timeline({
             days={days}
             homeCountry={homeListing ? home : null}
             groups={groups}
+            twins={twins}
           />
         </CardContent>
         {events.length > 0 ? (

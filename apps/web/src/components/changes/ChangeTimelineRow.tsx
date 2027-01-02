@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { CHANGE_FIELD_LABELS } from "@asobeast/shared";
 import type { ChangeEventItem } from "@asobeast/shared";
 import { AppIcon } from "@/components/AppIcon";
@@ -10,6 +10,12 @@ import { formatDayMonth } from "@/lib/format";
 import { localizedLabel } from "@/lib/localizations";
 import { dayOf } from "./change-fields";
 import type { ChangeEntry } from "./change-runs";
+import {
+  compareTextButtonLabel,
+  hasComparableText,
+  type ChangeTextTwin,
+} from "./change-text-labels";
+import { ChangeTextSheetContext } from "./ChangeTextSheet";
 import { ChangeValue } from "./ChangeValue";
 
 const ROW =
@@ -93,7 +99,41 @@ function VersionRun({ events }: { events: ChangeEventItem[] }) {
   );
 }
 
-export function ChangeTimelineRow({ entry }: { entry: ChangeEntry }) {
+function ComparableValue({
+  event,
+  twin,
+}: {
+  event: ChangeEventItem;
+  twin?: ChangeTextTwin;
+}) {
+  const sheet = useContext(ChangeTextSheetContext);
+  if (!sheet || !hasComparableText(event)) {
+    return <ChangeValue event={event} dense={false} />;
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <ChangeValue event={event} dense={false} />
+      <Button
+        variant="outline"
+        size="xs"
+        data-change-text={event.id}
+        aria-label={compareTextButtonLabel(event, twin)}
+        onClick={(clickEvent) => sheet.open(event, clickEvent.currentTarget)}
+      >
+        Compare text
+      </Button>
+    </div>
+  );
+}
+
+export function ChangeTimelineRow({
+  entry,
+  twins,
+}: {
+  entry: ChangeEntry;
+  twins?: ReadonlyMap<string, ChangeTextTwin>;
+}) {
   if (entry.kind === "versions") return <VersionRun events={entry.events} />;
   const { event } = entry;
   const label = localizedLabel(
@@ -103,7 +143,7 @@ export function ChangeTimelineRow({ entry }: { entry: ChangeEntry }) {
 
   return (
     <RowFrame event={event} field={label}>
-      <ChangeValue event={event} dense={false} />
+      <ComparableValue event={event} twin={twins?.get(event.id)} />
     </RowFrame>
   );
 }

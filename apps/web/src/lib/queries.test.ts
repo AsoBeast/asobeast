@@ -58,6 +58,7 @@ import {
   categoryRanksOptions,
   changeImpactOptions,
   changesOptions,
+  changeTextOptions,
   competitorsOptions,
   competitorsSinceYesterdayOptions,
   comparisonOptions,
@@ -275,6 +276,11 @@ const APP_SCOPED_OPTIONS = [
     appKeys.changeImpact(APP, 90, "us"),
   ],
   [
+    "changeText",
+    changeTextOptions(APP, "chg-1"),
+    appKeys.changeText(APP, "chg-1"),
+  ],
+  [
     "reviews",
     reviewsOptions(APP, { score: 1 }),
     appKeys.reviews(APP, { score: 1 }),
@@ -400,6 +406,11 @@ const ROOT_TO_LEAF = [
     "changesRoot impact",
     appKeys.changesRoot(APP),
     appKeys.changeImpact(APP, 90, "us"),
+  ],
+  [
+    "changesRoot text",
+    appKeys.changesRoot(APP),
+    appKeys.changeText(APP, "chg-1"),
   ],
   ["reviewsRoot", appKeys.reviewsRoot(APP), appKeys.reviews(APP, { score: 1 })],
   [
@@ -536,6 +547,44 @@ describe("appKeys", () => {
     expect(filtered.slice(0, appKeys.changesRoot(APP).length)).toEqual(
       appKeys.changesRoot(APP),
     );
+  });
+
+  it("keys a change text comparison by event id and keeps it fresh for a day", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      requested.push(String(input));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            eventId: "chg-1",
+            field: "description",
+            before: "Old.",
+            after: "New.",
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        ),
+      );
+    });
+
+    const options = changeTextOptions(APP, "chg-1");
+    const data = await new QueryClient().fetchQuery(options);
+    vi.unstubAllGlobals();
+
+    expect(options.staleTime).toBe(24 * 60 * 60 * 1000);
+    expect(options.retry).toBeUndefined();
+    expect(appKeys.changeText(APP, "chg-1")).not.toEqual(
+      appKeys.changeText(APP, "chg-2"),
+    );
+    expect(requested[0]).toMatch(/\/apps\/app-1\/changes\/chg-1\/text$/);
+    expect(data).toEqual({
+      eventId: "chg-1",
+      field: "description",
+      before: "Old.",
+      after: "New.",
+    });
   });
 
   it("audits the home listing without naming its country", async () => {

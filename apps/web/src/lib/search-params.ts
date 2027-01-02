@@ -682,6 +682,13 @@ export type ChangeFieldGroup = (typeof CHANGE_FIELD_GROUPS)[number];
 
 export const changeFieldGroupParser = parseAsStringLiteral(CHANGE_FIELD_GROUPS);
 
+export const CHANGE_TEXT_SHEET_KEY = "changeText";
+
+export const changeTextParser = createParser({
+  parse: (value) => (value.trim().length > 0 ? value : null),
+  serialize: (value: string) => value,
+}).withDefault("");
+
 export const mcpClientParser =
   parseAsStringLiteral(MCP_CLIENTS).withDefault(DEFAULT_MCP_CLIENT);
 

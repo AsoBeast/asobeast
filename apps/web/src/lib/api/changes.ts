@@ -1,5 +1,6 @@
 import type {
   ChangeImpactReport,
+  ChangeTextComparison,
   ChangeTimeline,
   ChangeTimelineFilter,
 } from "@asobeast/shared";
@@ -27,6 +28,15 @@ export function getChangeImpact(
   const params = new URLSearchParams({ days: String(days), country });
   return apiFetch<ChangeImpactReport>(
     withQuery(`/apps/${appId}/changes/impact`, params),
+  );
+}
+
+export function getChangeText(
+  appId: string,
+  eventId: string,
+): Promise<ChangeTextComparison> {
+  return apiFetch<ChangeTextComparison>(
+    `/apps/${encodeURIComponent(appId)}/changes/${encodeURIComponent(eventId)}/text`,
   );
 }
 

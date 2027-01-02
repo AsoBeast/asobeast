@@ -2184,6 +2184,7 @@ const APP_1_CHANGES: ChangeTimeline = {
       before: "1840",
       after: "2210",
       capturedAt: utcTimestampDaysAgo(1),
+      storedText: "both",
     },
     {
       id: "app-chg-sc-1",

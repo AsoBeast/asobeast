@@ -1,7 +1,79 @@
-import type { ChangeEventItem, ChangeTimeline } from "@asobeast/shared";
+import type {
+  ChangeEventItem,
+  ChangeTextComparison,
+  ChangeTimeline,
+} from "@asobeast/shared";
 import { utcTimestampDaysAgo } from "./fixtures.mts";
 
 export const CHANGES_STATE_COOKIE = "e2e_changes_state";
+export const CHANGE_TEXT_FAIL_COOKIE = "e2e_fail_change_text";
+export const CHANGE_TEXT_STATE = "text";
+
+export const REMOVED_DESCRIPTION_SENTENCE =
+  "Set a plain countdown timer and check your weekly totals by hand.";
+
+export const ADDED_DESCRIPTION_SENTENCE =
+  "Start a structured Pomodoro session with gentle break reminders and automatic daily summaries.";
+
+export const DESCRIPTION_BEFORE = [
+  `Focus Timer helps you protect deep work blocks and finish each day with a clear record of what you completed. ${REMOVED_DESCRIPTION_SENTENCE}`,
+  "What you can track:\n- Custom focus intervals and ambient soundscapes\n- Export weekly session logs as plain text\n- Read session guides at https://focustimer.example.com/guides/deep-work-session-templates-and-study-plans",
+  "Built for students, solo developers and small teams who want calm daily focus.",
+].join("\n\n");
+
+export const DESCRIPTION_AFTER = [
+  `Focus Timer helps you protect deep work blocks and finish each day with a clear record of what you completed. ${ADDED_DESCRIPTION_SENTENCE}`,
+  "What you can track:\n- Custom focus intervals and ambient soundscapes\n- Sync focus sessions across desktop and lock screen widgets\n- Filter session history by project and tag\n- Read session guides at https://focustimer.example.com/guides/deep-work-session-templates-and-study-plans",
+  "Built for students, solo developers and small teams who want calm daily focus.",
+].join("\n\n");
+
+export const SHORT_DESCRIPTION_AFTER =
+  "Plan deep work blocks, track daily focus streaks and review weekly habits in one calm timer.";
+
+export const FIRST_SHORT_DESCRIPTION_AFTER =
+  "A quiet Pomodoro timer and session log built for daily study and deep work.";
+
+export const CHANGE_TEXT_BOTH_ID = "chg-text-both";
+export const CHANGE_TEXT_AFTER_ID = "chg-text-after";
+export const CHANGE_TEXT_EMPTY_BEFORE_ID = "chg-text-empty-before";
+export const CHANGE_TEXT_PLAIN_ID = "chg-text-plain";
+export const APP_1_DESCRIPTION_CHANGE_ID = "app-chg-2";
+
+const BOTH_COMPARISON = (eventId: string): ChangeTextComparison => ({
+  eventId,
+  field: "description",
+  before: DESCRIPTION_BEFORE,
+  after: DESCRIPTION_AFTER,
+});
+
+const CHANGE_TEXT_COMPARISONS: Record<
+  string,
+  Record<string, ChangeTextComparison>
+> = {
+  "app-1": {
+    [APP_1_DESCRIPTION_CHANGE_ID]: BOTH_COMPARISON(APP_1_DESCRIPTION_CHANGE_ID),
+    [CHANGE_TEXT_BOTH_ID]: BOTH_COMPARISON(CHANGE_TEXT_BOTH_ID),
+    [CHANGE_TEXT_AFTER_ID]: {
+      eventId: CHANGE_TEXT_AFTER_ID,
+      field: "summary",
+      before: null,
+      after: SHORT_DESCRIPTION_AFTER,
+    },
+    [CHANGE_TEXT_EMPTY_BEFORE_ID]: {
+      eventId: CHANGE_TEXT_EMPTY_BEFORE_ID,
+      field: "summary",
+      before: null,
+      after: FIRST_SHORT_DESCRIPTION_AFTER,
+    },
+  },
+};
+
+export function changeTextFor(
+  appId: string,
+  eventId: string,
+): ChangeTextComparison | undefined {
+  return CHANGE_TEXT_COMPARISONS[appId]?.[eventId];
+}
 
 export const LONG_TITLE =
   "Focus Timer Pro: Pomodoro, Deep Work Sessions, Study Planner And Habit Streaks For Busy Teams";
@@ -236,6 +308,44 @@ const RIVAL_FLOOD: ChangeTimeline = {
   ],
 };
 
+const TEXT_CHANGES: ChangeTimeline = {
+  events: [
+    change(1, {
+      id: CHANGE_TEXT_BOTH_ID,
+      field: "description",
+      before: String(DESCRIPTION_BEFORE.length),
+      after: String(DESCRIPTION_AFTER.length),
+      storedText: "both",
+    }),
+    change(2, {
+      id: CHANGE_TEXT_AFTER_ID,
+      field: "summary",
+      before: "48",
+      after: String(SHORT_DESCRIPTION_AFTER.length),
+      country: "de",
+      storedText: "after",
+    }),
+    change(4, {
+      id: CHANGE_TEXT_EMPTY_BEFORE_ID,
+      field: "summary",
+      before: null,
+      after: String(FIRST_SHORT_DESCRIPTION_AFTER.length),
+      storedText: "after",
+    }),
+    change(5, {
+      id: CHANGE_TEXT_PLAIN_ID,
+      field: "description",
+      before: "1840",
+      after: "2210",
+    }),
+    change(6, {
+      field: "title",
+      before: "Focus",
+      after: "Focus Timer",
+    }),
+  ],
+};
+
 const STATES: Record<string, ChangeTimeline> = {
   busy: BUSY,
   competitors: COMPETITORS_ONLY,
@@ -243,6 +353,7 @@ const STATES: Record<string, ChangeTimeline> = {
   play: PLAY,
   releases: RELEASES,
   store: STORE,
+  [CHANGE_TEXT_STATE]: TEXT_CHANGES,
 };
 
 export function filteredChanges(
