@@ -7,11 +7,19 @@ import {
   ChangeOwner,
   ChangeTimeline,
   ChangeTimelineFilter,
+  isChangeTextField,
 } from '@asobeast/shared';
 import { AlertsDispatcher } from '../alerts/alerts.dispatcher';
 import { PrismaService } from '../prisma/prisma.service';
 import { IconImageSource } from '../store-providers/icon-image.source';
 import { readChangeDetail } from './change-detail';
+import {
+  type ChangeTextsMap,
+  EMPTY_CHANGE_TEXTS,
+  storedTextOf,
+  textFieldChanges,
+  writeChangeEvents,
+} from './listing-texts';
 import { priceCurrencies, pricedKey } from './price-currencies';
 import {
   DetectedChange,
@@ -38,6 +46,8 @@ const EVENT_SELECT = {
   field: true,
   before: true,
   after: true,
+  beforeTextId: true,
+  afterTextId: true,
   detail: true,
   capturedAt: true,
   app: {
@@ -53,6 +63,8 @@ interface EventRow {
   field: string;
   before: string | null;
   after: string | null;
+  beforeTextId?: string | null;
+  afterTextId?: string | null;
   detail: unknown;
   capturedAt: Date;
   app: {
@@ -76,17 +88,11 @@ export interface CaptionChange {
 const joined = (captions: string[]): string | null =>
   captions.length === 0 ? null : truncateChangeText(captions.join(' | '));
 
-const eventData = (
-  appId: string,
-  { detail, ...change }: DetectedChange,
-): Prisma.ChangeEventCreateManyInput => ({
-  appId,
-  ...change,
-  ...(detail ? { detail: detail as unknown as Prisma.InputJsonValue } : {}),
-});
-
 const toChangeEventItem = (event: EventRow): ChangeEventItem => {
   const detail = readChangeDetail(event.detail);
+  const storedText = isChangeTextField(event.field)
+    ? storedTextOf(event.beforeTextId, event.afterTextId)
+    : undefined;
   return {
     id: event.id,
     appId: event.appId,
@@ -100,6 +106,7 @@ const toChangeEventItem = (event: EventRow): ChangeEventItem => {
     country: listingMarket(event.app.country, event.country),
     ...(detail ? { detail } : {}),
     ...(event.localization ? { localization: event.localization } : {}),
+    ...(storedText ? { storedText } : {}),
   };
 };
 
@@ -230,17 +237,18 @@ export class ChangesService {
       next,
       detectChanges(prev, next),
     );
+    if (changes.length === 0) {
+      return changes;
+    }
+    const texts = textFieldChanges(prev, next, changes);
     const country = storedMarket(listing.home, listing.market);
     const localization = listing.localization ?? null;
-    if (changes.length > 0) {
-      await this.prisma.changeEvent.createMany({
-        data: changes.map((change) => ({
-          ...eventData(appId, change),
-          country,
-          localization,
-        })),
-      });
-    }
+    await this.prisma.withTransaction((tx) =>
+      writeChangeEvents(tx, appId, changes, {
+        texts,
+        scope: { country, localization },
+      }),
+    );
     return changes;
   }
 
@@ -255,7 +263,7 @@ export class ChangesService {
       detectChanges(prev, next),
     );
     if (changes.length > 0) {
-      await this.persist(appId, changes);
+      await this.persist(appId, changes, textFieldChanges(prev, next, changes));
     }
     return changes;
   }
@@ -283,12 +291,12 @@ export class ChangesService {
     if (changes.length === 0) {
       return [];
     }
-    await tx.changeEvent.createMany({
-      data: changes.map((change) => ({
-        ...eventData(appId, change),
+    await writeChangeEvents(tx, appId, changes, {
+      texts: EMPTY_CHANGE_TEXTS,
+      scope: {
         country: storedMarket(listing.home, listing.market),
         localization: null,
-      })),
+      },
     });
     return changes;
   }
@@ -323,32 +331,34 @@ export class ChangesService {
     const country = storedMarket(change.listing.home, change.listing.market);
     const localization = change.listing.localization;
     if (country === null && localization === null) {
-      await this.persist(change.appId, [caption], change.since);
+      await this.persist(
+        change.appId,
+        [caption],
+        EMPTY_CHANGE_TEXTS,
+        change.since,
+      );
       return;
     }
-    await this.prisma.changeEvent.createMany({
-      data: [
-        {
-          ...eventData(change.appId, caption),
-          country,
-          localization,
-          capturedAt: change.since,
-        },
-      ],
-    });
+    await this.prisma.withTransaction((tx) =>
+      writeChangeEvents(tx, change.appId, [caption], {
+        texts: EMPTY_CHANGE_TEXTS,
+        scope: { country, localization, capturedAt: change.since },
+      }),
+    );
   }
 
   private async persist(
     appId: string,
     changes: DetectedChange[],
+    texts: ChangeTextsMap,
     capturedAt?: Date,
   ): Promise<void> {
-    await this.prisma.changeEvent.createMany({
-      data: changes.map((change) => ({
-        ...eventData(appId, change),
-        ...(capturedAt ? { capturedAt } : {}),
-      })),
-    });
+    await this.prisma.withTransaction((tx) =>
+      writeChangeEvents(tx, appId, changes, {
+        texts,
+        scope: capturedAt ? { capturedAt } : {},
+      }),
+    );
 
     const app = await this.prisma.app.findUnique({
       where: { id: appId },
