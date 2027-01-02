@@ -293,3 +293,60 @@ test("keeps tabbed rows clear of the sticky header and totals", async ({
   }
   expect(await box.evaluate((node) => node.scrollTop)).toBeLessThan(beforeUp);
 });
+
+test("keeps the keyword column width steady while scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMatrix(page);
+
+  const box = scroller(page);
+  const keywordHeader = matrix(page).getByRole("columnheader", {
+    name: "Keyword",
+    exact: true,
+  });
+  const topWidth = (await keywordHeader.boundingBox())?.width ?? 0;
+  expect(topWidth).toBeGreaterThan(0);
+
+  await box.evaluate((node) => {
+    node.scrollTop = 12000;
+  });
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[0]?.dataset.index ?? -1);
+      }),
+    )
+    .toBeGreaterThan(200);
+
+  const deepWidth = (await keywordHeader.boundingBox())?.width ?? 0;
+  expect(deepWidth).toBe(topWidth);
+
+  const check = await matrix(page)
+    .locator("tbody tr[data-index]")
+    .evaluateAll((rows) => {
+      const overflowing: string[] = [];
+      let truncated = 0;
+      for (const row of rows) {
+        const button = row.querySelector<HTMLElement>(
+          "[data-breakdown-keyword]",
+        );
+        const cell = button?.closest("td");
+        if (!button || !cell) continue;
+        const buttonRect = button.getBoundingClientRect();
+        const cellRect = cell.getBoundingClientRect();
+        if (buttonRect.right > cellRect.right + 1) {
+          overflowing.push(
+            `${button.textContent}: button ${buttonRect.right} > cell ${cellRect.right}`,
+          );
+        }
+        if (button.scrollWidth > button.clientWidth) {
+          truncated += 1;
+        }
+      }
+      return { overflowing, truncated };
+    });
+  expect(check.overflowing).toEqual([]);
+  expect(check.truncated).toBeGreaterThan(0);
+});

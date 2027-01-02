@@ -57,12 +57,14 @@ const TOTALS_CELL = "h-9 align-middle";
 
 const MARKET_PIN = "w-24 min-w-24 max-w-24 bg-inherit md:sticky md:left-0";
 
+const KEYWORD_PIN = "bg-inherit md:w-64 md:min-w-64 md:max-w-64";
+
 function pinClasses(
   marketShown: boolean,
 ): Record<"head" | "cell", Record<string, string>> {
   const keywordPin = marketShown
-    ? "sticky left-0 bg-inherit md:left-24"
-    : "sticky left-0 bg-inherit";
+    ? `${KEYWORD_PIN} sticky left-0 md:left-24`
+    : `${KEYWORD_PIN} sticky left-0`;
   return {
     head: {
       market: `${MARKET_PIN} md:z-20`,

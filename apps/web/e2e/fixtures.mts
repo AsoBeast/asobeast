@@ -2100,6 +2100,13 @@ export const MATRIX_COMPETITOR_COUNT = 10;
 
 const MATRIX_MARKETS = ["us", "de", "jp"] as const;
 
+const MATRIX_LONG_TAILS = [
+  "for remote engineering teams",
+  "with automated time tracking and weekly reports",
+  "for deep focus sessions without distractions",
+  "with calendar sync and team scheduling",
+] as const;
+
 const MATRIX_RIVALS = Array.from(
   { length: MATRIX_COMPETITOR_COUNT },
   (_, i) => ({
@@ -2118,9 +2125,13 @@ export const SCALE_COMPARISON: KeywordComparison = {
         (i + j) % 11 === 0 ? null : ((i * 7 + j * 13) % 200) + 1,
       ]),
     );
+    const suffix =
+      i >= 100 && i % 3 === 0
+        ? ` ${MATRIX_LONG_TAILS[i % MATRIX_LONG_TAILS.length]}`
+        : "";
     return {
       keywordId: `kw-matrix-${i + 1}`,
-      text: `matrix keyword ${i + 1}`,
+      text: `matrix keyword ${i + 1}${suffix}`,
       country: MATRIX_MARKETS[i % MATRIX_MARKETS.length],
       traffic: i % 100,
       difficulty: i % 10,
