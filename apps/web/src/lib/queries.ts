@@ -87,6 +87,7 @@ import {
   getComparison,
   getCompetitorAnalysis,
   getKeywordBreakdown,
+  getKeywordDifficulty,
   getCompetitorDiscovery,
   getCompetitorSuggestions,
   getCompetitors,
@@ -340,6 +341,8 @@ export const appKeys = {
   serpRoot: () => ["serp"] as const,
   serp: (keywordId: string, date: string | null = null) =>
     [...appKeys.serpRoot(), keywordId, date] as const,
+  keywordDifficulty: (keywordId: string, scoredAt: string | null) =>
+    ["keyword-difficulty", keywordId, scoredAt] as const,
 };
 
 export const setupKey = (id: string) => ["setup", id] as const;
@@ -1397,6 +1400,15 @@ export const serpOptions = (keywordId: string, date: string | null = null) =>
   queryOptions({
     queryKey: appKeys.serp(keywordId, date),
     queryFn: () => getSerp(keywordId, date ?? undefined),
+  });
+
+export const keywordDifficultyOptions = (
+  keywordId: string,
+  scoredAt: string | null,
+) =>
+  queryOptions({
+    queryKey: appKeys.keywordDifficulty(keywordId, scoredAt),
+    queryFn: () => getKeywordDifficulty(keywordId),
   });
 
 export const webhooksOptions = queryOptions({

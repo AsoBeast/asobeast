@@ -242,6 +242,12 @@ describe('Adversarial isolation attempts', () => {
     expect(JSON.stringify(dated.body)).not.toContain('secret-store-app');
   });
 
+  it('refuses a difficulty read for a keyword the caller does not track', async () => {
+    await fixture.a.agent
+      .get(`/keywords/${fixture.b.privateKeywordId}/difficulty`)
+      .expect(404);
+  });
+
   it('refuses an on-demand score for a keyword the caller does not track', async () => {
     const before = await jobIds();
 

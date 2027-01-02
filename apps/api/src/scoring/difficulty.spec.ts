@@ -1,6 +1,7 @@
 import {
   computeDifficulty,
   entryDifficulty,
+  entryDifficulty100,
   pageStrength,
   ratingStrength,
   targetingShare,
@@ -125,5 +126,11 @@ describe('entryDifficulty', () => {
     expect(entry).not.toBeNull();
     expect(entry).toBeLessThan(computeDifficulty(fixtures.F2_BRAND));
     expect(entryDifficulty(fixtures.F1_HEAD)).toBeNull();
+  });
+
+  it('is the entry difficulty from 0 to 100 on the stored scale', () => {
+    expect(entryDifficulty100(fixtures.F2_BRAND)).toBe(13);
+    expect(entryDifficulty(fixtures.F2_BRAND)).toBe(1.3);
+    expect(entryDifficulty100(fixtures.F1_HEAD)).toBeNull();
   });
 });

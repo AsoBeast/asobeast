@@ -84,6 +84,7 @@ const MEASURED_TEMPLATES = [
   '/apps/{id}/rankings',
   '/apps/{id}/serp-movers',
   '/keywords/{keywordId}/serp',
+  '/keywords/{keywordId}/difficulty',
   '/apps/{id}/changes',
   '/apps/{id}/changes/impact',
   '/changes/recent',

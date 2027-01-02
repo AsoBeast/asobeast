@@ -43,6 +43,7 @@ export function difficultyEvidence(row: TrackedKeywordItem) {
   return {
     value,
     label: "Difficulty",
+    keywordId: row.keywordId,
     metric: "difficulty",
     provenance: row.scoreProvenance,
     details: difficultyLines(row, value),

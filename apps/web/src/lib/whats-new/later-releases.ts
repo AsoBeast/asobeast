@@ -18,6 +18,11 @@ export const LATER_RELEASES: readonly Release[] = [
         title: "See whether a keyword is easy or hard",
         text: "The details of a difficulty now say Easy, Moderate, Hard or Very hard, so a strong grade is no longer mistaken for strong competition. You find the level when you press a difficulty in the keywords table, when you open a keyword and in the keyword inspector.",
       },
+      {
+        kind: "new",
+        title: "Difficulty for the top 5, 10 and 20",
+        text: "Open the difficulty of a keyword to see how hard the top 5, the top 10 and, on the App Store, the top 20 are to enter, and which app in each has the fewest ratings. It also says when few titles use the phrase, when several apps are weak and when new apps get in.",
+      },
     ],
   },
   {

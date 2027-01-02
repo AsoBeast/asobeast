@@ -74,6 +74,7 @@ describe.each([
   "app_run_status",
   "daily_runs",
   "keyword_breakdown",
+  "keyword_difficulty",
   "shelf_presence",
   "competitors_since_yesterday",
   "compare_rankings",
