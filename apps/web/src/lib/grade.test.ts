@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   GRADES,
   GRADE_SCALES,
+  difficultyLevel,
   grade,
   gradeLabel,
   type Grade,
@@ -103,5 +104,36 @@ describe("GRADE_SCALES", () => {
 describe("gradeLabel", () => {
   it.each(GRADES)("names the %s grade in lower case", (value) => {
     expect(gradeLabel(value)).toBe(value.toLowerCase());
+  });
+});
+
+describe("difficultyLevel", () => {
+  it.each([
+    [1, "Easy"],
+    [35, "Easy"],
+    [36, "Moderate"],
+    [55, "Moderate"],
+    [56, "Hard"],
+    [75, "Hard"],
+    [76, "Very hard"],
+    [100, "Very hard"],
+  ])("calls a difficulty of %s %s", (value, expected) => {
+    expect(difficultyLevel(value)).toBe(expected);
+  });
+
+  it.each([0, null])("gives a difficulty of %s no level", (value) => {
+    expect(difficultyLevel(value)).toBeNull();
+  });
+
+  it("pairs each level with one grade for every whole number", () => {
+    const pairs = Array.from({ length: 100 }, (_, index) => index + 1).map(
+      (value) => `${grade("difficulty", value)}: ${difficultyLevel(value)}`,
+    );
+    expect([...new Set(pairs)]).toEqual([
+      "strong: Easy",
+      "fair: Moderate",
+      "weak: Hard",
+      "poor: Very hard",
+    ]);
   });
 });

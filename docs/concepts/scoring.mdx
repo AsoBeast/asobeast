@@ -108,6 +108,17 @@ Each store weighs them differently:
 
 Difficulty is the base, plus strength and targeting times their weights, minus the phrase length times its weight, cut to a whole number from 1 to 100. A search with no results scores 0.
 
+The score details of a keyword and the keyword inspector also say the level of a difficulty in plain words:
+
+| Difficulty | Level |
+| --- | --- |
+| 1 to 35 | Easy |
+| 36 to 55 | Moderate |
+| 56 to 75 | Hard |
+| 76 to 100 | Very hard |
+
+A difficulty of 0 has no level, because the store listed no apps for the search.
+
 The weights were fitted against published difficulty for 794 App Store and 444 Google Play keywords in the US store. On the App Store the titles count almost as much as the apps: a page of strong apps whose titles do not carry the phrase is easier to break into than one where every title does. On Google Play the strength of the page decides, and a longer phrase is easier. Star ratings, installs, days since release or update, publisher diversity, chart positions and titles past the tenth result were tested as well and are left out, because none of them changed the order by more than 0.01 of rank agreement.
 
 A brand page is scored like any other page, so difficulty always describes the apps a newcomer has to pass.
@@ -223,6 +234,8 @@ Storing opportunity would mean recomputing every row whenever either score chang
 ## How are scores graded?
 
 The tables grade every judged number into one of four words: strong, fair, weak or poor. The grade reads the number for what it means to the app, so a high popularity is strong while a high difficulty is poor.
+
+The [level of a difficulty](#how-is-difficulty-rated) uses the same limits but describes the competition instead: Easy is graded strong, Moderate is fair, Hard is weak and Very hard is poor.
 
 | Metric | Strong | Fair | Weak | Poor |
 | --- | --- | --- | --- | --- |

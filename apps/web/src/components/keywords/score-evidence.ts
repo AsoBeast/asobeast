@@ -1,8 +1,10 @@
 import type { TrackedKeywordItem } from "@asobeast/shared";
+import { difficultyLevel } from "@/lib/grade";
 import {
   hasFloorAnswer,
   isScoreOutdated,
   scoreValue,
+  shownScore,
 } from "@/lib/keyword-scores";
 import {
   difficultySignalLines,
@@ -27,14 +29,24 @@ export function popularityEvidence(row: TrackedKeywordItem) {
   } as const;
 }
 
+function difficultyLines(
+  row: TrackedKeywordItem,
+  value: number | null,
+): string[] {
+  const level = difficultyLevel(shownScore(value));
+  const lines = difficultySignalLines(row.scoreSignals ?? null);
+  return level === null ? lines : [`Level: ${level}`, ...lines];
+}
+
 export function difficultyEvidence(row: TrackedKeywordItem) {
+  const value = scoreValue(row, "difficulty");
   return {
-    value: scoreValue(row, "difficulty"),
+    value,
     label: "Difficulty",
     keywordId: row.keywordId,
     metric: "difficulty",
     provenance: row.scoreProvenance,
-    details: difficultySignalLines(row.scoreSignals ?? null),
+    details: difficultyLines(row, value),
     outdated: isScoreOutdated(row),
   } as const;
 }

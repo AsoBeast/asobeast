@@ -49,6 +49,7 @@ import {
 import { PANEL_ACTION, PANEL_HEADER } from "@/components/layout/panel-classes";
 import { cn } from "@/lib/utils";
 import { FunnelHelp } from "./FunnelHelp";
+import { FunnelPagesTable } from "./FunnelPagesTable";
 import { FunnelTilesSkeleton } from "./skeletons";
 
 const SHOWN_SPIKES = 2;
@@ -215,6 +216,11 @@ function FunnelTiles({ report }: { report: StoreFunnelReport }) {
             .join(" ")}
         </p>
       )}
+      <FunnelPagesTable
+        pages={report.pages}
+        store={report.store}
+        country={report.country}
+      />
       <CardFooter>
         {[
           `${copy.console}.`,
@@ -252,7 +258,7 @@ export function FunnelCard({ id, store }: { id: string; store: Store }) {
     : "";
 
   return (
-    <Card className="gap-0 pb-0">
+    <Card id="store-funnel" className="gap-0 pb-0 scroll-mt-20">
       <CardHeader className={cn(PANEL_HEADER, "border-b border-border")}>
         <CardTitle asChild>
           <h2>{`Store funnel${market}`}</h2>
