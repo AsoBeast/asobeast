@@ -181,3 +181,36 @@ test("a sort change scrolls the matrix back to the top", async ({ page }) => {
     )
     .toBe(0);
 });
+
+test("hands focus to the scroll box when a focused row leaves the window", async ({
+  page,
+}) => {
+  await openMatrix(page);
+
+  const box = scroller(page);
+  await box.scrollIntoViewIfNeeded();
+  const firstRow = matrix(page).locator("tbody tr[data-index]").first();
+  const firstIndex = await firstRow.getAttribute("data-index");
+  if (firstIndex === null) throw new Error("the first row has no index");
+  const control = firstRow.locator("[data-breakdown-keyword]");
+  await control.focus();
+  await expect(control).toBeFocused();
+
+  await box.evaluate((node) => {
+    node.scrollTop = 8000;
+  });
+
+  await expect(
+    matrix(page).locator(`tbody tr[data-index="${firstIndex}"]`),
+  ).toHaveCount(0);
+  await expect(box).toBeFocused();
+
+  const beforeScroll = await box.evaluate((node) => node.scrollTop);
+  const beforePageY = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("PageDown");
+
+  await expect
+    .poll(() => box.evaluate((node) => node.scrollTop))
+    .toBeGreaterThan(beforeScroll);
+  expect(await page.evaluate(() => window.scrollY)).toBe(beforePageY);
+});

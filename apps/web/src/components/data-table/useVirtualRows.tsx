@@ -1,7 +1,8 @@
 "use client";
 
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { focusIsLost } from "@/lib/focus-handoff";
 
 const ROW_HEIGHT = 45;
 const OVERSCAN = 12;
@@ -27,6 +28,50 @@ export function useVirtualRows<Row>({
   });
 
   const lastResetKey = useRef(resetKey);
+  const focusedRow = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (!virtualize) {
+      focusedRow.current = null;
+      return;
+    }
+    const box = scrollRef.current;
+    if (!box) return;
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const row = target.closest("tr[data-index]");
+      focusedRow.current = row && box.contains(row) ? row : null;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      const row = focusedRow.current;
+      if (!row) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && next.isConnected && !row.contains(next)) {
+        focusedRow.current = null;
+      }
+    };
+    box.addEventListener("focusin", onFocusIn);
+    box.addEventListener("focusout", onFocusOut);
+    return () => {
+      focusedRow.current = null;
+      box.removeEventListener("focusin", onFocusIn);
+      box.removeEventListener("focusout", onFocusOut);
+    };
+  }, [virtualize, scrollRef]);
+
+  useLayoutEffect(() => {
+    if (!virtualize) {
+      focusedRow.current = null;
+      return;
+    }
+    const row = focusedRow.current;
+    if (!row || row.isConnected) return;
+    focusedRow.current = null;
+    if (focusIsLost(document)) {
+      scrollRef.current?.focus({ preventScroll: true });
+    }
+  });
 
   useLayoutEffect(() => {
     if (lastResetKey.current === resetKey) return;
