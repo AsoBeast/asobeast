@@ -4871,6 +4871,45 @@
         ]
       }
     },
+    "/apps/{id}/changes/{eventId}/text": {
+      "get": {
+        "operationId": "ChangesController_text",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stored before and after text of a description or short description change",
+        "tags": [
+          "changes"
+        ]
+      }
+    },
     "/changes/recent": {
       "get": {
         "operationId": "RecentChangesController_recent",

@@ -17,6 +17,8 @@ Detection is snapshot based, so the date is when AsoBeast noticed rather than wh
 
 An Apple Arcade game has no price of its own, so no price is shown for it. A price change is recorded only when the store lists a price before and after.
 
+A change to a description or short description keeps its character counts on the timeline row while storing the full before and after texts separately so older snapshots can expire. Any stored change to a description or short description for your app or its competitors can be opened to read the text before and after through `GET /apps/{id}/changes/{eventId}/text`, with `before` left null when no earlier text was stored.
+
 For description and short description changes recorded before AsoBeast kept their full text, nightly maintenance fills the texts of earlier changes from the snapshots that still exist. An earlier text whose snapshot is already gone stays unavailable. On the first days after an upgrade, that backfill runs during the nightly schedule, so the comparison for a recent change can appear a day later than the change.
 
 ## Screenshot and caption changes

@@ -5,6 +5,7 @@ import {
   ChangeEventItem,
   ChangeField,
   ChangeOwner,
+  ChangeTextComparison,
   ChangeTimeline,
   ChangeTimelineFilter,
   isChangeTextField,
@@ -15,9 +16,11 @@ import { IconImageSource } from '../store-providers/icon-image.source';
 import { readChangeDetail } from './change-detail';
 import {
   type ChangeTextsMap,
+  CHANGE_TEXT_SELECT,
   EMPTY_CHANGE_TEXTS,
   storedTextOf,
   textFieldChanges,
+  toChangeTextComparison,
   writeChangeEvents,
 } from './listing-texts';
 import { priceCurrencies, pricedKey } from './price-currencies';
@@ -28,6 +31,7 @@ import {
   truncateChangeText,
 } from './change-detector';
 import {
+  EVERY_LISTING,
   eventsIn,
   eventsOfMarket,
   HOME_EVENTS,
@@ -132,6 +136,19 @@ export class ChangesService {
     private readonly alerts: AlertsDispatcher,
     private readonly icons: IconImageSource,
   ) {}
+
+  async text(appId: string, eventId: string): Promise<ChangeTextComparison> {
+    const { app } = await this.marketOf(appId);
+    const event = await this.prisma.changeEvent.findFirst({
+      where: {
+        id: eventId,
+        appId: { in: ownedBy(app, 'all') },
+        ...EVERY_LISTING,
+      },
+      select: CHANGE_TEXT_SELECT,
+    });
+    return toChangeTextComparison(eventId, event);
+  }
 
   async timeline(
     appId: string,

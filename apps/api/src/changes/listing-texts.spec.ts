@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { DetectedChange } from './change-detector';
@@ -10,6 +11,7 @@ import {
   textFieldChanges,
   textHash,
   textPointersOf,
+  toChangeTextComparison,
   writeChangeEvents,
 } from './listing-texts';
 
@@ -309,5 +311,83 @@ describe('storeListingTexts and writeChangeEvents', () => {
 
     expect(upsert).not.toHaveBeenCalled();
     expect(createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('toChangeTextComparison', () => {
+  it('returns the before and after text of a text field change', () => {
+    expect(
+      toChangeTextComparison('ev_1', {
+        id: 'ev_1',
+        field: 'description',
+        beforeText: { text: 'Before body' },
+        afterText: { text: 'After body' },
+      }),
+    ).toEqual({
+      eventId: 'ev_1',
+      field: 'description',
+      before: 'Before body',
+      after: 'After body',
+    });
+  });
+
+  it('returns null before text when only the after side is linked', () => {
+    expect(
+      toChangeTextComparison('ev_2', {
+        id: 'ev_2',
+        field: 'summary',
+        beforeText: null,
+        afterText: { text: 'First short' },
+      }),
+    ).toEqual({
+      eventId: 'ev_2',
+      field: 'summary',
+      before: null,
+      after: 'First short',
+    });
+  });
+
+  it('keeps an empty string after text', () => {
+    expect(
+      toChangeTextComparison('ev_3', {
+        id: 'ev_3',
+        field: 'summary',
+        beforeText: { text: 'Previous' },
+        afterText: { text: '' },
+      }),
+    ).toEqual({
+      eventId: 'ev_3',
+      field: 'summary',
+      before: 'Previous',
+      after: '',
+    });
+  });
+
+  it('throws NotFoundException when the event is missing', () => {
+    expect(() => toChangeTextComparison('ev_missing', null)).toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('throws NotFoundException for a non-text field', () => {
+    expect(() =>
+      toChangeTextComparison('ev_title', {
+        id: 'ev_title',
+        field: 'title',
+        beforeText: null,
+        afterText: { text: 'New title' },
+      }),
+    ).toThrow(NotFoundException);
+  });
+
+  it('throws NotFoundException when no after text is linked', () => {
+    expect(() =>
+      toChangeTextComparison('ev_unlinked', {
+        id: 'ev_unlinked',
+        field: 'description',
+        beforeText: { text: 'Only before' },
+        afterText: null,
+      }),
+    ).toThrow(NotFoundException);
   });
 });

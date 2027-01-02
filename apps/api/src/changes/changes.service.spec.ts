@@ -1454,4 +1454,102 @@ describe('ChangesService', () => {
       expect('storedText' in events[3]).toBe(false);
     });
   });
+
+  describe('text', () => {
+    const primary = {
+      id: 'app_1',
+      country: 'us',
+      store: 'APP_STORE',
+      competitors: [{ id: 'comp_1' }],
+    };
+
+    it('loads the stored before and after text for an event of the app or its competitors', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValue({
+        id: 'ev_1',
+        field: 'description',
+        beforeText: { text: 'Old body' },
+        afterText: { text: 'New body' },
+      });
+
+      const result = await service.text('app_1', 'ev_1');
+
+      expect(result).toEqual({
+        eventId: 'ev_1',
+        field: 'description',
+        before: 'Old body',
+        after: 'New body',
+      });
+      expect(changeEventFindFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'ev_1',
+          appId: { in: ['app_1', 'comp_1'] },
+        },
+        select: {
+          id: true,
+          field: true,
+          beforeText: { select: { text: true } },
+          afterText: { select: { text: true } },
+        },
+      });
+    });
+
+    it('returns null before text when only afterText is linked', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValue({
+        id: 'ev_2',
+        field: 'summary',
+        beforeText: null,
+        afterText: { text: 'Short text' },
+      });
+
+      await expect(service.text('app_1', 'ev_2')).resolves.toEqual({
+        eventId: 'ev_2',
+        field: 'summary',
+        before: null,
+        after: 'Short text',
+      });
+    });
+
+    it('throws NotFoundException when the app is unknown', async () => {
+      findFirst.mockResolvedValue(null);
+
+      await expect(service.text('missing', 'ev_1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(changeEventFindFirst).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the event does not belong to the app or its competitors', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValue(null);
+
+      await expect(service.text('app_1', 'ev_other')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('throws NotFoundException for a non-text field or an event without after text', async () => {
+      findFirst.mockResolvedValue(primary);
+      changeEventFindFirst.mockResolvedValueOnce({
+        id: 'ev_title',
+        field: 'title',
+        beforeText: null,
+        afterText: null,
+      });
+      await expect(service.text('app_1', 'ev_title')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+
+      changeEventFindFirst.mockResolvedValueOnce({
+        id: 'ev_unlinked',
+        field: 'description',
+        beforeText: { text: 'Old' },
+        afterText: null,
+      });
+      await expect(service.text('app_1', 'ev_unlinked')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
 });

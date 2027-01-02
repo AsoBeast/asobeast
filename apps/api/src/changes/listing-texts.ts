@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import { NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   type ChangeField,
   type ChangeStoredText,
+  type ChangeTextComparison,
   type ChangeTextField,
   isChangeTextField,
 } from '@asobeast/shared';
@@ -35,6 +37,43 @@ export type ListingTextWriter = Pick<
 >;
 
 export const EMPTY_CHANGE_TEXTS: ChangeTextsMap = new Map();
+
+export const CHANGE_TEXT_SELECT = {
+  id: true,
+  field: true,
+  beforeText: { select: { text: true } },
+  afterText: { select: { text: true } },
+} as const;
+
+export interface StoredChangeTextRow {
+  id: string;
+  field: string;
+  beforeText: { text: string } | null;
+  afterText: { text: string } | null;
+}
+
+export function toChangeTextComparison(
+  eventId: string,
+  event: StoredChangeTextRow | null,
+): ChangeTextComparison {
+  if (!event) {
+    throw new NotFoundException(`Change event ${eventId} not found`);
+  }
+  if (!isChangeTextField(event.field)) {
+    throw new NotFoundException(`Change event ${eventId} has no stored text`);
+  }
+  if (!event.afterText) {
+    throw new NotFoundException(
+      `Stored text is not available for change event ${eventId}`,
+    );
+  }
+  return {
+    eventId: event.id,
+    field: event.field,
+    before: event.beforeText?.text ?? null,
+    after: event.afterText.text,
+  };
+}
 
 export function textHash(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
