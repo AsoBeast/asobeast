@@ -9,6 +9,11 @@ import { FUNNEL_UPSERT_BATCH } from './store-funnel-rows';
 
 const HEADER =
   'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tCounts\tUnique Counts\n';
+const DETAILED_HEADER =
+  'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tPage Title\tCounts\tUnique Counts\n';
+type RawStatement = { sql: string; values: unknown[] };
+const rawStatements = (tx: { $executeRaw: jest.Mock }): RawStatement[] =>
+  tx.$executeRaw.mock.calls.map(([statement]) => statement as RawStatement);
 const first = gzipSync(
   Buffer.from(
     `${HEADER}2026-09-10\t1\tImpression\tNo page\tApp Store search\t\tUnited States\t10\t8\n`,
@@ -103,6 +108,11 @@ describe('StoreReportApplier', () => {
     expect(create.segments).toBe(2);
     expect(create.workspaceId).toBe('ws_1');
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(
+      rawStatements(tx).filter((statement) =>
+        statement.sql.toUpperCase().includes('DELETE'),
+      ),
+    ).toHaveLength(0);
   });
 
   it('gives the transaction time for every upsert batch instead of the default five seconds', async () => {
@@ -188,10 +198,10 @@ describe('StoreReportApplier', () => {
     expect(tx.storeReportRequest.updateMany).not.toHaveBeenCalled();
   });
 
-  it('writes a detailed instance into page rows and advances its own processing date', async () => {
+  it('writes a detailed instance into page rows after clearing matching unsplit rows and advances its own processing date', async () => {
     const detailed = gzipSync(
       Buffer.from(
-        'Date\tApp Apple Identifier\tEvent\tPage Type\tSource Type\tEngagement Type\tTerritory\tPage Title\tCounts\tUnique Counts\n2026-09-10\t1\tImpression\tProduct page\tApp Store search\t\tUnited States\tSummer sale\t10\t8\n',
+        `${DETAILED_HEADER}2026-09-10\t1\tImpression\tProduct page\tApp Store search\t\tUnited States\tSummer sale\t10\t8\n`,
       ),
     );
     const { applier, api, tx, pending } = build([md5(first), md5(second)]);
@@ -204,8 +214,38 @@ describe('StoreReportApplier', () => {
     });
 
     expect(applied.rows).toBe(1);
-    const [statement] = tx.$executeRaw.mock.calls[0] as [{ sql: string }];
-    expect(statement.sql).toContain('"StoreFunnelPageDay"');
+    const calls = rawStatements(tx);
+    const deletes = calls.filter((statement) =>
+      statement.sql.includes('DELETE FROM "StoreFunnelPageDay"'),
+    );
+    const inserts = calls.filter((statement) =>
+      statement.sql.includes('INSERT INTO "StoreFunnelPageDay"'),
+    );
+    expect(deletes).toHaveLength(1);
+    expect(inserts).toHaveLength(1);
+    expect(calls[0]).toBe(deletes[0]);
+    expect(calls[1]).toBe(inserts[0]);
+    expect(deletes[0].sql).toContain('"sourceType"');
+    expect(deletes[0].sql).toContain("'all'");
+    expect(deletes[0].sql).toContain('"processingDate"');
+    expect(deletes[0].sql).not.toContain('"workspaceId"');
+    expect(deletes[0].sql).not.toContain('Summer sale');
+    expect(deletes[0].sql).not.toContain('United States');
+    expect(deletes[0].sql).not.toContain('app_1');
+    expect(deletes[0].values).toEqual(
+      expect.arrayContaining([
+        'app_1',
+        new Date('2026-09-10T00:00:00.000Z'),
+        'United States',
+        'Summer sale',
+        new Date('2026-09-12T00:00:00.000Z'),
+      ]),
+    );
+    expect(inserts[0].sql).toContain('"StoreFunnelPageDay"');
+    expect(inserts[0].sql).toContain('"sourceType"');
+    expect(inserts[0].sql).toContain(
+      'ON CONFLICT ("appId", "date", "territory", "pageTitle", "sourceType")',
+    );
     expect(tx.storeReportRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
@@ -213,5 +253,124 @@ describe('StoreReportApplier', () => {
         },
       }),
     );
+  });
+
+  it('produces no delete statement for a standard instance', async () => {
+    const { applier, api, tx, pending } = build([md5(first), md5(second)]);
+
+    await applier.apply(api as unknown as AscAnalyticsApi, pending);
+
+    const deletes = rawStatements(tx).filter((statement) =>
+      statement.sql.toUpperCase().includes('DELETE'),
+    );
+    expect(deletes).toHaveLength(0);
+  });
+
+  it('emits one delete statement naming a page key once when written under two sources', async () => {
+    const detailed = gzipSync(
+      Buffer.from(
+        `${DETAILED_HEADER}` +
+          '2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tUnited States\tDefault product page\t10\t8\n' +
+          '2026-09-10\t1\tPage view\tStore sheet\tApp referrer\t\tUnited States\tDefault product page\t4\t3\n',
+      ),
+    );
+    const { applier, api, tx, pending } = build([md5(first), md5(second)]);
+    api.segments.mockResolvedValue([segment('d2', detailed, md5(detailed))]);
+    api.download.mockResolvedValue(detailed);
+
+    const applied = await applier.apply(api as unknown as AscAnalyticsApi, {
+      ...pending,
+      variant: 'detailed',
+    });
+
+    expect(applied.rows).toBe(2);
+    const calls = rawStatements(tx);
+    const deletes = calls.filter((statement) =>
+      statement.sql.includes('DELETE FROM "StoreFunnelPageDay"'),
+    );
+    const inserts = calls.filter((statement) =>
+      statement.sql.includes('INSERT INTO "StoreFunnelPageDay"'),
+    );
+    expect(deletes).toHaveLength(1);
+    expect(inserts).toHaveLength(1);
+    expect(calls[0]).toBe(deletes[0]);
+    expect(
+      deletes[0].values.filter((value) => value === 'Default product page'),
+    ).toHaveLength(1);
+    expect(
+      deletes[0].values.filter((value) => value === 'United States'),
+    ).toHaveLength(1);
+    expect(
+      deletes[0].values.filter(
+        (value) =>
+          value instanceof Date &&
+          value.getTime() === new Date('2026-09-10T00:00:00.000Z').getTime(),
+      ),
+    ).toHaveLength(1);
+    expect(inserts[0].values).toEqual(
+      expect.arrayContaining(['search', 'referrer']),
+    );
+  });
+
+  it('batches detailed delete statements by distinct page key and skips empty reports', async () => {
+    const empty = gzipSync(Buffer.from(DETAILED_HEADER));
+    const firstRun = build([md5(first), md5(second)]);
+    firstRun.api.segments.mockResolvedValue([segment('d0', empty, md5(empty))]);
+    firstRun.api.download.mockResolvedValue(empty);
+
+    const emptyApplied = await firstRun.applier.apply(
+      firstRun.api as unknown as AscAnalyticsApi,
+      { ...firstRun.pending, variant: 'detailed' },
+    );
+
+    expect(emptyApplied.rows).toBe(0);
+    expect(rawStatements(firstRun.tx)).toHaveLength(0);
+
+    const count = FUNNEL_UPSERT_BATCH + 1;
+    const lines = Array.from(
+      { length: count },
+      (_, index) =>
+        `2026-09-10\t1\tPage view\tProduct page\tApp Store search\t\tTerritory ${index}\tPage ${index}\t10\t8\n` +
+        `2026-09-10\t1\tPage view\tProduct page\tApp Store browse\t\tTerritory ${index}\tPage ${index}\t5\t4\n`,
+    ).join('');
+    const detailed = gzipSync(Buffer.from(`${DETAILED_HEADER}${lines}`));
+    const batched = build([md5(first), md5(second)]);
+    batched.api.segments.mockResolvedValue([
+      segment('d3', detailed, md5(detailed)),
+    ]);
+    batched.api.download.mockResolvedValue(detailed);
+
+    const applied = await batched.applier.apply(
+      batched.api as unknown as AscAnalyticsApi,
+      { ...batched.pending, variant: 'detailed' },
+    );
+
+    expect(applied.rows).toBe(count * 2);
+    const calls = rawStatements(batched.tx);
+    const deletes = calls.filter((statement) =>
+      statement.sql.includes('DELETE FROM "StoreFunnelPageDay"'),
+    );
+    const firstInsert = calls.findIndex((statement) =>
+      statement.sql.includes('INSERT INTO "StoreFunnelPageDay"'),
+    );
+    const lastDelete = calls.reduce(
+      (last, statement, index) =>
+        statement.sql.includes('DELETE FROM "StoreFunnelPageDay"')
+          ? index
+          : last,
+      -1,
+    );
+    expect(deletes).toHaveLength(2);
+    expect(
+      deletes[0].values.filter((value) =>
+        String(value).startsWith('Territory '),
+      ),
+    ).toHaveLength(FUNNEL_UPSERT_BATCH);
+    expect(
+      deletes[1].values.filter((value) =>
+        String(value).startsWith('Territory '),
+      ),
+    ).toHaveLength(1);
+    expect(lastDelete).toBeLessThan(firstInsert);
   });
 });

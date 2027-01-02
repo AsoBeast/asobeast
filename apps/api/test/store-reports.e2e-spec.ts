@@ -1219,8 +1219,7 @@ describe('Store report sync (e2e)', () => {
     ).resolves.toBe(0);
   });
 
-  it('reads the detailed report beside the standard one into product page rows', async () => {
-    scriptApple();
+  const scriptDetailed = (processingDate = '2026-09-12') => {
     const detailed = gzipSync(
       readFileSync(
         join(
@@ -1255,7 +1254,7 @@ describe('Store report sync (e2e)', () => {
       .on(
         'GET',
         /\/analyticsReports\/ongoing-detailed\/instances/,
-        answer(instances(['d1', '2026-09-12'])),
+        answer(instances(['d1', processingDate])),
       )
       .on(
         'GET',
@@ -1263,19 +1262,30 @@ describe('Store report sync (e2e)', () => {
         answer(segmentOf('d1', detailed)),
       )
       .on('GET', /d1\.csv\.gz$/, bytes(detailed));
+  };
+
+  it('reads the detailed report beside the standard one into product page rows', async () => {
+    scriptApple();
+    scriptDetailed();
 
     const summary = await run();
 
     expect(summary).toMatchObject({ instances: 2 });
     const pages = await harness.prisma.storeFunnelPageDay.findMany({
       where: { appId },
-      orderBy: { pageTitle: 'asc' },
+      orderBy: [{ pageTitle: 'asc' }, { sourceType: 'asc' }],
     });
     expect(
-      pages.map((page) => [page.pageTitle, page.pageViews, page.gets]),
+      pages.map((page) => [
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.gets,
+      ]),
     ).toEqual([
-      ['Default product page', 312, 40],
-      ['Summer sale', 100, 7],
+      ['Default product page', 'referrer', 12, 0],
+      ['Default product page', 'search', 300, 40],
+      ['Summer sale', 'search', 100, 7],
     ]);
     const request = await harness.prisma.storeReportRequest.findFirstOrThrow({
       where: { accessType: 'ONGOING' },
@@ -1286,6 +1296,89 @@ describe('Store report sync (e2e)', () => {
       detailedLastProcessingDate: new Date('2026-09-12T00:00:00.000Z'),
     });
     await expect(funnelRows()).resolves.toHaveLength(7);
+  });
+
+  it('replaces older unsplit page rows for written keys and keeps other dates and newer unsplit rows', async () => {
+    scriptApple();
+    scriptDetailed('2026-09-12');
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 312,
+          uniquePageViews: 261,
+          gets: 40,
+          uniqueGets: 38,
+          processingDate: new Date('2026-09-11T00:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-09T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 300,
+          uniquePageViews: 250,
+          gets: 39,
+          uniqueGets: 37,
+          processingDate: new Date('2026-09-10T00:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Summer sale',
+          sourceType: 'all',
+          pageViews: 111,
+          uniquePageViews: 95,
+          gets: 8,
+          uniqueGets: 8,
+          processingDate: new Date('2026-09-13T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    const summary = await run();
+
+    expect(summary).toMatchObject({ instances: 2 });
+    const pages = await harness.prisma.storeFunnelPageDay.findMany({
+      where: { appId },
+      orderBy: [{ date: 'asc' }, { pageTitle: 'asc' }, { sourceType: 'asc' }],
+    });
+    expect(
+      pages.map((page) => [
+        page.date.toISOString().slice(0, 10),
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.gets,
+        page.processingDate.toISOString().slice(0, 10),
+      ]),
+    ).toEqual([
+      ['2026-09-09', 'Default product page', 'all', 300, 39, '2026-09-10'],
+      ['2026-09-10', 'Default product page', 'referrer', 12, 0, '2026-09-12'],
+      ['2026-09-10', 'Default product page', 'search', 300, 40, '2026-09-12'],
+      ['2026-09-10', 'Summer sale', 'all', 111, 8, '2026-09-13'],
+      ['2026-09-10', 'Summer sale', 'search', 100, 7, '2026-09-12'],
+    ]);
+    expect(
+      pages.filter(
+        (page) =>
+          page.date.toISOString().slice(0, 10) === '2026-09-10' &&
+          page.pageTitle === 'Default product page' &&
+          page.sourceType === 'all',
+      ),
+    ).toEqual([]);
   });
 
   it('imports the monthly play files into funnel rows and search terms, once per generation', async () => {

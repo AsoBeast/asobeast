@@ -47,6 +47,7 @@ export interface PageFunnelKey {
   date: string;
   territory: string;
   pageTitle: string;
+  sourceType: StoreFunnelSource;
 }
 
 export type PageFunnelRow = PageFunnelKey &
@@ -213,7 +214,12 @@ export function pivotDetailedReport(
     (cell, date) => {
       const pageTitle = cell(PAGE_TITLE_COLUMN).trim();
       if (!pageTitle || normalized(pageTitle) === NO_PAGE_TITLE) return null;
-      return { date, territory: cell('Territory').trim(), pageTitle };
+      return {
+        date,
+        territory: cell('Territory').trim(),
+        pageTitle,
+        sourceType: sourceTypeOf(cell('Source Type')),
+      };
     },
   );
 }

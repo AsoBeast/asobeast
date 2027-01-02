@@ -107,8 +107,11 @@ const FUNNEL_DAY: UpsertTarget<FunnelRow> = {
 
 const FUNNEL_PAGE_DAY: UpsertTarget<PageFunnelRow> = {
   table: 'StoreFunnelPageDay',
-  keyColumns: ['pageTitle'],
-  keyValues: (row) => [Prisma.sql`${row.pageTitle}`],
+  keyColumns: ['pageTitle', 'sourceType'],
+  keyValues: (row) => [
+    Prisma.sql`${row.pageTitle}`,
+    Prisma.sql`${row.sourceType}`,
+  ],
 };
 
 export const funnelUpserts = (
@@ -122,6 +125,38 @@ export const pageUpserts = (
   appId: string,
   rows: PageFunnelRow[],
 ): Prisma.Sql[] => upserts(FUNNEL_PAGE_DAY, workspaceId, appId, rows);
+
+type PageKey = Pick<PageFunnelRow, 'date' | 'territory' | 'pageTitle'>;
+
+export function pageDeletes(
+  appId: string,
+  processingDate: string,
+  rows: PageKey[],
+): Prisma.Sql[] {
+  const unique = new Map<string, PageKey>();
+  for (const row of rows) {
+    const id = JSON.stringify([row.date, row.territory, row.pageTitle]);
+    if (!unique.has(id)) unique.set(id, row);
+  }
+  const keys = [...unique.values()];
+  const table = Prisma.raw(`"${FUNNEL_PAGE_DAY.table}"`);
+  const batches: Prisma.Sql[] = [];
+  for (let start = 0; start < keys.length; start += FUNNEL_UPSERT_BATCH) {
+    const tuples = keys
+      .slice(start, start + FUNNEL_UPSERT_BATCH)
+      .map(
+        (key) =>
+          Prisma.sql`(${dateValue(key.date)}::date, ${key.territory}, ${key.pageTitle})`,
+      );
+    batches.push(Prisma.sql`
+      DELETE FROM ${table}
+      WHERE "appId" = ${appId}
+        AND "sourceType" = 'all'
+        AND "processingDate" <= ${dateValue(processingDate)}::date
+        AND ("date", "territory", "pageTitle") IN (${Prisma.join(tuples)})`);
+  }
+  return batches;
+}
 
 export function unresolvedTerritories(rows: CounterRow[]): string[] {
   return [

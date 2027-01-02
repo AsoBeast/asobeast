@@ -11,6 +11,7 @@ import type {
 import { pivotDetailedReport, pivotDiscoveryReport } from './discovery-report';
 import {
   funnelUpserts,
+  pageDeletes,
   pageUpserts,
   reportTransaction,
   unresolvedTerritories,
@@ -38,7 +39,10 @@ async function pivoted(
   if (variant === 'detailed') {
     const rows = await pivotDetailedReport(raw, processingDate);
     return {
-      statements: (workspaceId) => pageUpserts(workspaceId, appId, rows),
+      statements: (workspaceId) => [
+        ...pageDeletes(appId, processingDate, rows),
+        ...pageUpserts(workspaceId, appId, rows),
+      ],
       rows: rows.length,
       unresolved: unresolvedTerritories(rows),
     };
