@@ -433,7 +433,7 @@ describe('keywordsFallConfirmed', () => {
     expect(confirmedWith(5)).toBe(true);
   });
 
-  it('needs half of the keywords down on either day to be down on both', () => {
+  it('refuses two days when most keywords are down on only one of them', () => {
     const confirmedWhenLastDayShows = (fallen: number): boolean => {
       const series = rankedSeries(
         'us',
