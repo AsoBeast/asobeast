@@ -40,10 +40,10 @@ Three causes look identical from the outside. This tells them apart.
     | --- | --- | --- |
     | `ok` | The store parsed on the last run, so a failure elsewhere is not a parser break | Look at the failed set for a single app |
     | `broken` | A shape assertion failed, or search returned nothing | Continue below |
-    | `unreachable` | No request reached the store: transport, a proxy that refused the tunnel, or a pool with no free endpoint. Not the parser | [Proxy pool degradation](/operations/runbooks/proxy-pool-degradation) |
+    | `unreachable` | No usable answer came back: the store answered `429` or a `5xx`, the connection broke, a proxy refused the tunnel, or the pool had no free endpoint. Not the parser. When it lasts for days while the store works in a browser, the store may refuse the request itself, so read the message | [Proxy pool degradation](/operations/runbooks/proxy-pool-degradation) |
     | `target-missing` | The canary's own fixture app was delisted. Not an incident | Change the canary target in `CANARY_TARGETS` |
 
-    A verdict of `unreachable` is decided by matching the underlying message against a named list, `TRANSPORT_MESSAGES` in `apps/api/src/store-providers/errors.ts`: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `EAI_AGAIN`, `ENOTFOUND`, `UND_ERR`, `socket hang up`, `tunneling socket`, `timeout`, `fetch failed`, `network request to` (the wording Google Play gives a failed request) and `rate limited`, plus the statuses in `TRANSPORT_STATUSES`, `429` and `503`, when the message names them as a status (`status 429` or `HTTP 503`), so a parse error at position 503 is not one. Anything the list does not name is called `broken` on purpose, because a failure the code cannot name is likelier a shape it has never seen than a network error, and a false `broken` is corrected by a human within hours while a false `unreachable` hides a real outage for days.
+    A verdict of `unreachable` is decided by matching the underlying message against a named list, `TRANSPORT_MESSAGES` in `apps/api/src/store-providers/errors.ts`: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `EAI_AGAIN`, `ENOTFOUND`, `UND_ERR`, `socket hang up`, `tunneling socket`, `timeout`, `fetch failed`, `network request to` (the wording Google Play gives a failed request) and `rate limited`, plus `terminated` when it is the whole message, a connection cut in the middle of an answer, and the status `429` and every `5xx`, when the message names it as a status (`status 429` or `HTTP 503`), so a parse error at position 503 is not one. Anything the list does not name is called `broken` on purpose, because a failure the code cannot name is likelier a shape it has never seen than a network error, and a false `broken` is corrected by a human within hours while a false `unreachable` hides a real outage for days.
 
     A canary run that waited for a proxy endpoint and found none free, or that stopped waiting because the API was shutting down, is `unreachable` too, because no request left the server and the parser was never tested.
 
@@ -92,7 +92,7 @@ Three things about its timing are worth knowing before somebody asks why it did 
 - **It clears on its own.** The banner polls once a minute, so it disappears within a minute of the canary returning `ok`. Nobody has to reload.
 - **It replaces the delayed run notice rather than stacking with it.** A broken parser causes a delayed run, and reading the symptom and the cause as two problems is worse than reading one. Only the highest severity notice renders.
 
-An `unreachable` verdict deliberately renders nothing. It means the pool or the network, the delayed run notice already describes what the reader can see, and a second message about a cause nobody can act on is noise.
+An `unreachable` verdict deliberately renders nothing. It means the pool, the network or an outage of the store itself, the delayed run notice already describes what the reader can see, and a second message about a cause nobody can act on is noise.
 
 ## Containment
 
