@@ -37,10 +37,21 @@ describe('proxy failure classification', () => {
       'socket hang up',
       'fetch failed',
       'UND_ERR_CONNECT_TIMEOUT',
+      'terminated',
+      'TypeError: terminated',
     ]) {
       expect(classifyFailure(message)).toBe(ProxyOutcome.TRANSPORT);
     }
   });
+
+  it.each([500, 502, 503, 504])(
+    'blames no proxy for a store that answered %i',
+    (status) => {
+      expect(
+        classifyFailure(`Request failed with status ${status}`),
+      ).toBeNull();
+    },
+  );
 
   it('leaves an unrecognised failure unattributed', () => {
     expect(classifyFailure('unexpected end of JSON input')).toBeNull();
