@@ -91,6 +91,7 @@ export class OnDemandLimiter {
     });
     if (used <= charge.limit) return;
 
+    await this.refund(charge);
     throw new RateLimitExceededError({
       window: windowOf(charge.windowSeconds),
       rateClass: 'store',

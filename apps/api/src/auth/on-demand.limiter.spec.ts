@@ -376,7 +376,7 @@ describe('OnDemandLimiter.spendUnlessUnreached', () => {
     expect(evaluate).not.toHaveBeenCalled();
   });
 
-  it('refunds nothing over the limit', async () => {
+  it('gives back only its own count when it is refused over the limit', async () => {
     incr.mockResolvedValue(INDIE_IMPORTS + 1);
 
     await expect(
@@ -386,7 +386,38 @@ describe('OnDemandLimiter.spendUnlessUnreached', () => {
       }),
     ).rejects.toBeInstanceOf(RateLimitExceededError);
 
-    expect(evaluate).not.toHaveBeenCalled();
+    expect(evaluate).toHaveBeenCalledTimes(1);
+    expect(evaluate.mock.calls[0][2]).toBe(incr.mock.calls[0][0]);
+  });
+
+  it('accepts the next request after a refund although another was refused at the limit', async () => {
+    let counted = INDIE_IMPORTS - 1;
+    incr.mockImplementation(() => Promise.resolve((counted += 1)));
+    evaluate.mockImplementation(() => Promise.resolve((counted -= 1)));
+    const refusedMeanwhile = () =>
+      expect(run((spend) => spend())).rejects.toBeInstanceOf(
+        RateLimitExceededError,
+      );
+
+    await expect(
+      run(async (spend) => {
+        await spend();
+        await refusedMeanwhile();
+        throw busy;
+      }),
+    ).rejects.toBe(busy);
+
+    expect(counted).toBe(INDIE_IMPORTS - 1);
+    await expect(run((spend) => spend())).resolves.toBeUndefined();
+  });
+
+  it('refuses over the limit even when redis is gone before the count is given back', async () => {
+    incr.mockResolvedValue(INDIE_IMPORTS + 1);
+    evaluate.mockRejectedValue(new Error('Command timed out'));
+
+    await expect(run((spend) => spend())).rejects.toBeInstanceOf(
+      RateLimitExceededError,
+    );
   });
 
   it('answers the busy pool even when the refund cannot reach redis', async () => {
