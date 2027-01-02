@@ -55,6 +55,16 @@ async function pivoted(
   };
 }
 
+async function writePivot(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  pivot: Pivoted,
+): Promise<void> {
+  for (const statement of pivot.statements(workspaceId)) {
+    await tx.$executeRaw(statement);
+  }
+}
+
 const PROCESSED_COLUMN = {
   standard: 'lastProcessingDate',
   detailed: 'detailedLastProcessingDate',
@@ -117,9 +127,7 @@ export class StoreReportApplier {
           fetchedAt: new Date(),
         },
       });
-      for (const statement of pivot.statements(workspaceId)) {
-        await tx.$executeRaw(statement);
-      }
+      await writePivot(tx, workspaceId, pivot);
       const column = PROCESSED_COLUMN[variant];
       await tx.storeReportRequest.updateMany({
         where: {
