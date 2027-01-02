@@ -165,6 +165,16 @@ describe('KeywordDifficulty (e2e)', () => {
     expect(body.tiers[1].difficulty100).toBe(19);
   });
 
+  it('leaves the brand difficulty out when no other app is on the page', async () => {
+    const keyword = await track('geoguessr');
+    await score(keyword, {
+      resultCount: 1,
+      top10: [{ title: 'GeoGuessr', ratingCount: 1_000_000 }],
+    });
+
+    expect(await read(keyword.id)).not.toHaveProperty('entryDifficulty100');
+  });
+
   it('judges no signal on a page of six results', async () => {
     const keyword = await track('quiz');
     await score(keyword, {

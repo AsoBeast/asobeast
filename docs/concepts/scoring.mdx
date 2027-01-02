@@ -137,7 +137,7 @@ One number covers the whole first page. Open the difficulty of a keyword, in the
 | Top 10 | The first ten results, as the difficulty score does |
 | Top 20 | The first 20 results, on the App Store only and only when more than ten were stored. Google Play lists no rating counts in its search, and AsoBeast looks up only the first ten apps |
 
-Each tier uses the difficulty formula above on its own apps, and answers how many apps it held, their median rating count and its weakest app: the one with the fewest ratings. An app whose rating count is unknown is skipped, so a tier where every count is unknown names no weakest app.
+Each tier uses the difficulty formula above on its own apps, and answers how many apps it held, their median rating count and its weakest app: the one with the fewest ratings. An app whose rating count is unknown is skipped, so a tier where every count is unknown names no weakest app. On Google Play such a tier is left out, because without ratings it would look easier than it is.
 
 Three signals say what stands out. They are judged only on a page with ten results.
 
@@ -147,7 +147,7 @@ Three signals say what stands out. They are judged only on a page with ten resul
 | `weakCompetitors` | At least 3 of the top 10 have fewer than 1,000 ratings |
 | `activeMarket` | At least 2 of the top 10 were released in the 12 months before the score, when the release date is known |
 
-On a brand page, `entryDifficulty100` is the difficulty without the leader. `scoredOn` is the UTC day of the score, and `scoreOutdated` is `true` when an older formula scored those results.
+On a brand page, `entryDifficulty100` is the difficulty without the leader. It is left out when no other app is on the page and, on Google Play, when no other app has a known rating count. `scoredOn` is the UTC day of the score, and `scoreOutdated` is `true` when an older formula scored those results.
 
 ## Which scale does a response use?
 

@@ -2,6 +2,7 @@ import { computeDifficulty } from './difficulty';
 import {
   difficultySignals,
   difficultyTiers,
+  difficultyWithoutLeader,
   DifficultyPage,
 } from './difficulty-tiers';
 import { SerpApp } from './formulas';
@@ -100,6 +101,51 @@ describe('difficultyTiers', () => {
 
     expect(top5.weakestApp).toBeNull();
     expect(top5.medianRatingCount).toBeNull();
+  });
+});
+
+describe('on Google Play', () => {
+  const unratedUpTo = (last: number) =>
+    page(
+      apps(10, (index) => (index < last ? { ratingCount: undefined } : {})),
+      { store: 'GOOGLE_PLAY' },
+    );
+
+  it.each([
+    [4, [5, 10]],
+    [5, [10]],
+    [10, []],
+  ])(
+    'with the first %d rating counts unknown, answers the tiers %j',
+    (last, tops) => {
+      const tiers = difficultyTiers(unratedUpTo(last));
+      expect(tiers.map(({ top }) => top)).toEqual(tops);
+    },
+  );
+});
+
+describe('difficultyWithoutLeader', () => {
+  const brandPage = (rest: SerpApp[], store: DifficultyPage['store']) =>
+    page([{ title: 'GeoGuessr', ratingCount: 1_000_000 }, ...rest], {
+      store,
+      keywordText: 'geoguessr',
+    });
+
+  it('rates the apps below the brand', () => {
+    const rest = apps(9, () => ({ ratingCount: 800 }));
+    expect(difficultyWithoutLeader(brandPage(rest, 'APP_STORE'))).toBe(13);
+  });
+
+  it.each(['APP_STORE', 'GOOGLE_PLAY'] as const)(
+    'answers nothing when the brand is the only app on %s',
+    (store) => {
+      expect(difficultyWithoutLeader(brandPage([], store))).toBeNull();
+    },
+  );
+
+  it('answers nothing on Google Play when no other rating count is known', () => {
+    const rest = apps(9, () => ({ ratingCount: undefined }));
+    expect(difficultyWithoutLeader(brandPage(rest, 'GOOGLE_PLAY'))).toBeNull();
   });
 });
 

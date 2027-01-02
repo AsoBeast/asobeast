@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { CURRENT_FORMULA_VERSIONS, KeywordDifficulty } from '@asobeast/shared';
 import { TrackedKeywordAccess } from '../keywords/tracked-keyword.access';
 import { PrismaService } from '../prisma/prisma.service';
-import { entryDifficulty100 } from '../scoring/difficulty';
 import {
   difficultySignals,
   difficultyTiers,
+  difficultyWithoutLeader,
 } from '../scoring/difficulty-tiers';
 import { readStoredPage } from '../scoring/stored-page';
 import { toDateKey } from './rankings.support';
@@ -30,7 +30,7 @@ export class KeywordDifficultyService {
     }
 
     const page = { ...stored, store, keywordText: text };
-    const entry = entryDifficulty100(page);
+    const entry = difficultyWithoutLeader(page);
     return {
       keywordId,
       text,

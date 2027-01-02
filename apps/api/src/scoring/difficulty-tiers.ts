@@ -6,7 +6,11 @@ import {
   Store,
 } from '@asobeast/shared';
 import { finiteNumbers, median } from './curves';
-import { difficulty100, STRENGTH_FLOOR_RATINGS } from './difficulty';
+import {
+  difficulty100,
+  entryDifficulty100,
+  STRENGTH_FLOOR_RATINGS,
+} from './difficulty';
 import { SerpApp } from './formulas';
 import { titleTargets } from './serp-signals';
 
@@ -23,6 +27,11 @@ export interface DifficultyPage {
   top10: SerpApp[];
   competitors: SerpApp[];
 }
+
+const canBeJudged = (apps: SerpApp[], store: Store): boolean =>
+  apps.length > 0 &&
+  (store !== 'GOOGLE_PLAY' ||
+    finiteNumbers(apps.map((app) => app.ratingCount)).length > 0);
 
 type RatedApp = SerpApp & { ratingCount: number; position: number };
 
@@ -58,17 +67,22 @@ function tier(
 }
 
 export function difficultyTiers(page: DifficultyPage): KeywordDifficultyTier[] {
-  if (page.top10.length === 0) {
-    return [];
-  }
-  const firstPage = [
-    tier(5, page.top10.slice(0, 5), page),
-    tier(10, page.top10.slice(0, 10), page),
+  const deeper =
+    page.competitors.length > FULL_PAGE_RESULTS ? page.competitors : [];
+  const slices: [KeywordDifficultyTier['top'], SerpApp[]][] = [
+    [5, page.top10.slice(0, 5)],
+    [10, page.top10.slice(0, 10)],
+    [20, deeper.slice(0, 20)],
   ];
-  return page.competitors.length > FULL_PAGE_RESULTS
-    ? [...firstPage, tier(20, page.competitors.slice(0, 20), page)]
-    : firstPage;
+  return slices
+    .filter(([, apps]) => canBeJudged(apps, page.store))
+    .map(([top, apps]) => tier(top, apps, page));
 }
+
+export const difficultyWithoutLeader = (page: DifficultyPage): number | null =>
+  canBeJudged(page.top10.slice(1), page.store)
+    ? entryDifficulty100(page)
+    : null;
 
 export function difficultySignals({
   top10,
