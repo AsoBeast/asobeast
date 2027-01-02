@@ -10,6 +10,7 @@ import {
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { QuotaService } from './quota.service';
 import { FailFastRedis } from '../redis/fail-fast-redis';
+import { ProxyPoolStoppingError } from '../store-providers/egress/proxy-pool.service';
 import { StorePoolBusyError } from '../store-providers/errors';
 import { RateLimitExceededError } from './rate-limit/rate-limit.errors';
 import { secondsUntilReset, windowKey } from './rate-limit/window';
@@ -35,6 +36,10 @@ function windowOf(windowSeconds: number): RateWindow {
   }
   return window;
 }
+
+const neverAskedTheStore = (error: unknown): boolean =>
+  error instanceof StorePoolBusyError ||
+  error instanceof ProxyPoolStoppingError;
 
 export interface OnDemandCharge {
   action: OnDemandAction;
@@ -91,6 +96,7 @@ export class OnDemandLimiter {
     });
     if (used <= charge.limit) return;
 
+    await this.refund(charge);
     throw new RateLimitExceededError({
       window: windowOf(charge.windowSeconds),
       rateClass: 'store',
@@ -114,7 +120,7 @@ export class OnDemandLimiter {
         spent = charge;
       });
     } catch (error) {
-      if (error instanceof StorePoolBusyError) await this.refund(spent);
+      if (neverAskedTheStore(error)) await this.refund(spent);
       throw error;
     }
   }

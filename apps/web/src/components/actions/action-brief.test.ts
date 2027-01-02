@@ -37,7 +37,7 @@ describe("actionBrief", () => {
     );
   });
 
-  it("says since when a lasting drop has been down", () => {
+  it("says since when a lasting drop has been reported", () => {
     const seenAt = "2026-10-14T03:00:00.000Z";
     const lasting = (id: string): string =>
       briefText(
@@ -50,10 +50,10 @@ describe("actionBrief", () => {
       );
 
     expect(lasting("act-slide")).toBe(
-      "Visibility fell from 40.0 to 32.5 · down since Oct 6, 2026 with no change of yours · 1 keyword fell",
+      "Visibility fell from 40.0 to 32.5 · reported since Oct 6, 2026 with no change of yours · 1 keyword fell",
     );
-    expect(lasting("act-conversion")).toContain("down since Oct 6, 2026");
-    expect(lasting("act-decline")).toContain("down since Oct 6, 2026");
+    expect(lasting("act-conversion")).toContain("reported since Oct 6, 2026");
+    expect(lasting("act-decline")).toContain("reported since Oct 6, 2026");
     expect(
       briefText(
         actionBrief(

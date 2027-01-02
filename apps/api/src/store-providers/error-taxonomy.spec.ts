@@ -365,24 +365,24 @@ describe('store failure reasons', () => {
       'names a play call the deadline cut short',
       Store.GOOGLE_PLAY,
       'TimeoutError: The operation was aborted due to timeout',
-      'Google Play took longer than 20 seconds to answer. Try again in a few minutes.',
+      'Google Play took too long to answer. Try again in a few minutes.',
     ],
     [
       'names an app store call the deadline cut short',
       Store.APP_STORE,
       'The operation was aborted due to timeout',
-      'The App Store took longer than 20 seconds to answer. Try again in a few minutes.',
+      'The App Store took too long to answer. Try again in a few minutes.',
     ],
     [
       'names a call the deadline aborted',
       Store.APP_STORE,
       'This operation was aborted',
-      'The App Store took longer than 20 seconds to answer. Try again in a few minutes.',
+      'The App Store took too long to answer. Try again in a few minutes.',
     ],
   ])('%s', async (_case, store, causeMessage, sentence) => {
     const error = await failedPastDeadline(store, causeMessage);
 
-    expect(error.reason).toBe('deadline');
+    expect(error.reason).toBe('slow');
     expect(error.userMessage).toBe(sentence);
   });
 
@@ -445,6 +445,48 @@ describe('store failure reasons', () => {
       'The App Store turned the request away for now. Try again in a few minutes.',
     ],
     [
+      'names a store that answered 500 as turned away',
+      Store.APP_STORE,
+      'Request failed with status 500',
+      'refused',
+      'The App Store turned the request away for now. Try again in a few minutes.',
+    ],
+    [
+      'names a store behind a bad gateway as turned away',
+      Store.GOOGLE_PLAY,
+      'HttpError: Request to https://play.google.com/store/apps/details?id=com.example failed with status 502',
+      'refused',
+      TURNED_AWAY,
+    ],
+    [
+      'names a store that answered 504 as turned away',
+      Store.GOOGLE_PLAY,
+      'HttpError: Request to https://play.google.com/store/apps/details?id=com.example failed with status 504',
+      'refused',
+      TURNED_AWAY,
+    ],
+    [
+      'names an app store connection cut in the answer as unreachable',
+      Store.APP_STORE,
+      'terminated',
+      'unreachable',
+      'The App Store could not be reached. Try again in a few minutes.',
+    ],
+    [
+      'names a play connection cut in the answer as unreachable',
+      Store.GOOGLE_PLAY,
+      'TypeError: terminated',
+      'unreachable',
+      'Google Play could not be reached. Try again in a few minutes.',
+    ],
+    [
+      'names a page that only mentions the word as unreadable',
+      Store.APP_STORE,
+      'no listing for The Terminated App',
+      'unreadable',
+      'The App Store answered something asobeast could not read. Try again later.',
+    ],
+    [
       'names a connection failure as unreachable',
       Store.GOOGLE_PLAY,
       'RequestError: fetch failed',
@@ -484,7 +526,7 @@ describe('store failure reasons', () => {
 
     expect(classifyFailure(cause)).toBe(ProxyOutcome.TRANSPORT);
     expect((await failedPastDeadline(Store.GOOGLE_PLAY, cause)).reason).toBe(
-      'deadline',
+      'slow',
     );
     expect(
       new StoreRequestError(Store.GOOGLE_PLAY, 'getApp', cause).reason,
@@ -533,7 +575,7 @@ describe('store failure reasons', () => {
     const error = new StoreRequestError(
       Store.GOOGLE_PLAY,
       'search',
-      'HttpError: Request to https://play.google.com/store/search?q=timeout+network&c=apps failed with status 500',
+      'HttpError: Request to https://play.google.com/store/search?q=timeout+network&c=apps failed with status 400',
     );
 
     expect(error.reason).toBe('unreadable');

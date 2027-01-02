@@ -229,7 +229,7 @@ const BRIEFS: {
       fellPart(evidence.visibilityBefore, evidence.visibilityAfter),
       [
         since
-          ? `down since ${formatDay(since)} with no change of yours`
+          ? `reported since ${formatDay(since)} with no change of yours`
           : `${evidence.windowDays} days with no change of yours`,
       ],
       [`${pluralize(evidence.droppedKeywords.length, "keyword")} fell`],
@@ -257,7 +257,7 @@ const BRIEFS: {
         strong(formatNumber(evidence.recentReviews)),
         ` reviews in ${evidence.recentDays} days`,
       ],
-      since ? [`down since ${formatDay(since)}`] : null,
+      since ? [`reported since ${formatDay(since)}`] : null,
       evidence.latestVersion === null
         ? null
         : [`latest version ${evidence.latestVersion}`],
@@ -308,7 +308,7 @@ const BRIEFS: {
         : [
             `conversion ${percent(evidence.conversionBefore)} to ${percent(evidence.conversionAfter)}`,
           ],
-      since ? [`down since ${formatDay(since)}`] : null,
+      since ? [`reported since ${formatDay(since)}`] : null,
     ]);
   },
   "listing.cpp_underperforms": (evidence) => [
