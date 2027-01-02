@@ -111,13 +111,12 @@ export class AppsService {
       return this.detail(known.id);
     }
     await this.quota.assertRoom('apps');
-    await spend?.();
 
     const { app, snapshot } = await this.capture.capture(
       store,
       storeAppId,
       market,
-      { admit: this.quota.admitApp() },
+      { admit: this.quota.admitApp(), spend },
     );
 
     await this.beginSetup(app);

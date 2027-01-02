@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { Store } from '@prisma/client';
 import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { DEFAULT_WORKSPACE_ID } from '../common/tenancy/default-workspace';
@@ -57,7 +58,11 @@ const SNAPSHOT = {
 
 describe('AppCaptureService.capture', () => {
   const build = (
-    tracked: null | { id: string; isCompetitor: boolean } = null,
+    tracked: null | {
+      id: string;
+      isCompetitor: boolean;
+      primaryAppId?: string;
+    } = null,
     newest: unknown[] = [],
   ) => {
     const upsert = jest.fn().mockResolvedValue(APP);
@@ -72,8 +77,9 @@ describe('AppCaptureService.capture', () => {
       ...tx,
       withTransaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
     } as unknown as PrismaService;
+    const getApp = jest.fn().mockResolvedValue(NORMALIZED);
     const registry = {
-      get: () => ({ getApp: jest.fn().mockResolvedValue(NORMALIZED) }),
+      get: () => ({ getApp }),
     } as unknown as StoreProviderRegistry;
     const workspace = new WorkspaceContext();
     const recordShelf = jest.fn().mockResolvedValue(1);
@@ -89,8 +95,73 @@ describe('AppCaptureService.capture', () => {
       { request: jest.fn() } as unknown as ScreenshotQueue,
       { record: recordShelf },
     );
-    return { service, workspace, recordShelf, tx };
+    return { service, workspace, recordShelf, tx, getApp };
   };
+
+  it.each([
+    {
+      claim: 'an app tracked as a competitor',
+      tracked: { id: 'app_2', isCompetitor: true, primaryAppId: 'app_9' },
+      primaryAppId: undefined,
+    },
+    {
+      claim: 'a competitor tracked as an app',
+      tracked: { id: 'app_2', isCompetitor: false },
+      primaryAppId: 'app_1',
+    },
+    {
+      claim: 'a competitor of another app',
+      tracked: { id: 'app_2', isCompetitor: true, primaryAppId: 'app_9' },
+      primaryAppId: 'app_1',
+    },
+  ])(
+    'refuses $claim before it spends or asks the store',
+    async ({ tracked, primaryAppId }) => {
+      const { service, workspace, getApp } = build(tracked);
+      const spend = jest.fn().mockResolvedValue(undefined);
+
+      await expect(
+        workspace.run(DEFAULT_WORKSPACE_ID, () =>
+          service.capture(Store.APP_STORE, '1094591345', 'us', {
+            primaryAppId,
+            spend,
+          }),
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      expect(spend).not.toHaveBeenCalled();
+      expect(getApp).not.toHaveBeenCalled();
+    },
+  );
+
+  it('spends once, before it asks the store', async () => {
+    const { service, workspace, getApp } = build();
+    const spend = jest.fn().mockResolvedValue(undefined);
+
+    await workspace.run(DEFAULT_WORKSPACE_ID, () =>
+      service.capture(Store.APP_STORE, '1094591345', 'us', { spend }),
+    );
+
+    expect(spend).toHaveBeenCalledTimes(1);
+    expect(spend.mock.invocationCallOrder[0]).toBeLessThan(
+      getApp.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('asks the store nothing when the allowance is spent', async () => {
+    const { service, workspace, getApp } = build();
+    const refusal = new Error('limit reached');
+
+    await expect(
+      workspace.run(DEFAULT_WORKSPACE_ID, () =>
+        service.capture(Store.APP_STORE, '1094591345', 'us', {
+          spend: () => Promise.reject(refusal),
+        }),
+      ),
+    ).rejects.toBe(refusal);
+
+    expect(getApp).not.toHaveBeenCalled();
+  });
 
   it('records the shelf of a newly imported app inside the transaction', async () => {
     const { service, workspace, recordShelf, tx } = build();

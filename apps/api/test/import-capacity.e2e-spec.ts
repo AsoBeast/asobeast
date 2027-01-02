@@ -90,6 +90,26 @@ describe('App import capacity (e2e)', () => {
     expect(calls).toBe(0);
   });
 
+  it('spends nothing on an app already tracked as a competitor', async () => {
+    const primary = await harness.prisma.app.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.APP_STORE,
+        storeAppId: '555000111',
+        country: 'us',
+      },
+    });
+    await owner
+      .post(`/apps/${primary.id}/competitors`)
+      .send({ url: RIVAL_URL })
+      .expect(201);
+    const [, calls] = await allowanceSpendsDuring(harness, () =>
+      importApp().expect(409),
+    );
+
+    expect(calls).toBe(0);
+  });
+
   it('spends nothing on an import the app quota refuses', async () => {
     await harness.prisma.app.createMany({
       data: Array.from({ length: APP_LIMIT }, (_, index) => ({
