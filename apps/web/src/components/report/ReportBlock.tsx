@@ -33,6 +33,19 @@ export function ReportBlock({
   );
 }
 
-export function ReportNote({ children }: { children: ReactNode }) {
-  return <p className="text-body text-muted-foreground">{children}</p>;
+export function ReportNote({
+  children,
+  leads = false,
+}: {
+  children: ReactNode;
+  leads?: boolean;
+}) {
+  return (
+    <p
+      data-slot={leads ? "report-lead" : undefined}
+      className="text-body text-muted-foreground"
+    >
+      {children}
+    </p>
+  );
 }

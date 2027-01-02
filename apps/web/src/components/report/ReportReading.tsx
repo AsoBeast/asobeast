@@ -7,16 +7,19 @@ import type { ReportReads } from "./report-reads";
 
 const DAILY = "One check a day, so a move within a day does not show.";
 
+const OLDER_CHECK =
+  "A day under a position means that the checks after it did not finish, so it is the position of that day.";
+
 const STORE_NOTES: Record<Store, { source: string; positions: string }> = {
   APP_STORE: {
     source:
       "The public pages and search results of the App Store, and Apple's own search popularity where it is available. Difficulty and opportunity are estimates, and so is any popularity Apple does not publish.",
-    positions: `${DAILY} A check asks for the first ${RANK_DEPTH} apps of a search, and >${RANK_DEPTH} means the app was not among them.`,
+    positions: `${DAILY} A check asks for the first ${RANK_DEPTH} apps of a search, and >${RANK_DEPTH} means the app was not among them. ${OLDER_CHECK}`,
   },
   GOOGLE_PLAY: {
     source:
       "The public pages and search results of Google Play. Popularity, difficulty and opportunity are estimates made from them.",
-    positions: `${DAILY} Google Play usually lists about 30 apps for a search, and a figure like >30 means the app was not among them.`,
+    positions: `${DAILY} Google Play usually lists about 30 apps for a search, and a figure like >30 means the app was not among them. ${OLDER_CHECK}`,
   },
 };
 

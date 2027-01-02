@@ -1,7 +1,11 @@
 "use client";
 
 import { useQuery, useSuspenseQueries } from "@tanstack/react-query";
-import type { KeywordMover, RankDistribution } from "@asobeast/shared";
+import {
+  utcDayOf,
+  type KeywordMover,
+  type RankDistribution,
+} from "@asobeast/shared";
 import { bandSegments } from "@/components/charts/rank-bands";
 import { VisibilityPlot } from "@/components/charts/VisibilityPlot";
 import {
@@ -11,7 +15,13 @@ import {
 import { firstRunRows } from "@/components/onboarding/first-run-timeline";
 import { daysPeriod } from "@/components/rankings/mover-change";
 import { MoverList } from "@/components/rankings/MoverList";
-import { formatCountry, formatNumber, pluralize } from "@/lib/format";
+import {
+  formatCountry,
+  formatDayMonth,
+  formatNumber,
+  pluralize,
+} from "@/lib/format";
+import { marketStaleDay } from "@/lib/keyword-checks";
 import { presetDays } from "@/lib/ranges";
 import { KeywordTable } from "./KeywordTable";
 import { ReportBlock, ReportNote } from "./ReportBlock";
@@ -87,6 +97,9 @@ function Movers({ title, movers }: { title: string; movers: KeywordMover[] }) {
   );
 }
 
+const oldMarketLine = (day: string): string =>
+  `The last keyword check here finished on ${formatDayMonth(day)}, so the positions, counts and moves below are from that day or earlier.`;
+
 const leftOutLine = (count: number): string =>
   `${pluralize(count, "keyword")} ${count === 1 ? "comes" : "come"} from your private keyword field, so this report does not list ${count === 1 ? "it" : "them"}.`;
 
@@ -97,10 +110,14 @@ export function ReportKeywords({
   country: string;
   reads: ReportReads;
 }) {
-  const [{ data: keywords }, { data: summary }, { data: visibility }] =
-    useSuspenseQueries({
-      queries: [reads.keywords, reads.summary, reads.visibility],
-    });
+  const [
+    { data: keywords, dataUpdatedAt },
+    { data: summary },
+    { data: visibility },
+  ] = useSuspenseQueries({
+    queries: [reads.keywords, reads.summary, reads.visibility],
+  });
+  const today = utcDayOf(dataUpdatedAt);
   const hidden = fieldKeywords(keywords);
   const popular = popularKeywords(withoutPrivate(keywords, hidden));
 
@@ -112,12 +129,16 @@ export function ReportKeywords({
     );
   }
 
+  const oldMarketDay = marketStaleDay(keywords, today);
   const { up, down } = summary.movers;
   const climbers = withoutPrivate(up, hidden);
   const fallers = withoutPrivate(down, hidden);
   return (
     <>
       <Collecting reads={reads} />
+      {oldMarketDay === null ? null : (
+        <ReportNote leads>{oldMarketLine(oldMarketDay)}</ReportNote>
+      )}
       <ReportBlock title={VISIBILITY_TITLE}>
         <VisibilityPlot points={visibility.points} label={VISIBILITY_TITLE} />
       </ReportBlock>
@@ -135,7 +156,11 @@ export function ReportKeywords({
         </>
       )}
       {popular.total === 0 ? null : (
-        <KeywordTable title="Most popular keywords" list={popular} />
+        <KeywordTable
+          title="Most popular keywords"
+          list={popular}
+          today={today}
+        />
       )}
       {hidden.total === 0 ? null : (
         <ReportNote>{leftOutLine(hidden.total)}</ReportNote>

@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { APP_1_DETAIL } from "./fixtures.mts";
+import { STOPPED_CHECKS_COOKIE } from "./report-fixtures.mts";
+import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
 
 const PAPERS = [
@@ -25,6 +27,13 @@ async function openOnPaper(
   ).not.toHaveAttribute("aria-disabled", "true");
   await page.emulateMedia({ media: "print" });
 }
+
+const widest = (page: Page) =>
+  report(page)
+    .locator("*")
+    .evaluateAll((nodes) =>
+      Math.max(...nodes.map((node) => node.getBoundingClientRect().right)),
+    );
 
 const computed = (locator: Locator, property: string) =>
   locator.evaluateAll(
@@ -52,14 +61,24 @@ for (const [paper, size] of PAPERS) {
     test(`runs nothing of ${id} off the ${paper} page`, async ({ page }) => {
       await openOnPaper(page, id, size);
 
-      const widest = await report(page)
-        .locator("*")
-        .evaluateAll((nodes) =>
-          Math.max(...nodes.map((node) => node.getBoundingClientRect().right)),
-        );
-      expect(widest).toBeLessThan(size.width + ROUNDING_PX);
+      expect(await widest(page)).toBeLessThan(size.width + ROUNDING_PX);
     });
   }
+
+  test(`runs no day of an older check off the ${paper} page`, async ({
+    page,
+    context,
+  }) => {
+    await seedCookies(context, { [STOPPED_CHECKS_COOKIE]: "1" });
+    await openOnPaper(page, APP_1_DETAIL.id, size);
+
+    await expect(
+      report(page)
+        .getByText(/^last checked/)
+        .first(),
+    ).toBeVisible();
+    expect(await widest(page)).toBeLessThan(size.width + ROUNDING_PX);
+  });
 }
 
 test("keeps rows whole and headings with what they name", async ({ page }) => {
@@ -83,6 +102,18 @@ test("keeps rows whole and headings with what they name", async ({ page }) => {
       "overflow-x",
     ),
   ).toEqual(["visible"]);
+});
+
+test("keeps the note on old checks whole and with the figures below it", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [STOPPED_CHECKS_COOKIE]: "1" });
+  await openOnPaper(page, APP_1_DETAIL.id, PAPERS[1][1]);
+
+  const note = report(page).getByText(/^The last keyword check here/);
+  expect(await computed(note, "break-after")).toEqual(["avoid"]);
+  expect(await computed(note, "break-inside")).toEqual(["avoid"]);
 });
 
 test("keeps a single visibility figure with its label", async ({ page }) => {

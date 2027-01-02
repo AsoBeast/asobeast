@@ -11,6 +11,7 @@ import {
   AUDIT_ACTIONS_COOKIE,
   PRIVATE_REPORT_COOKIE,
   PRIVATE_WORDS,
+  STOPPED_CHECKS_COOKIE,
 } from "./report-fixtures.mts";
 import { holdRequest, pressFromKeyboard } from "./held-request.mts";
 import { seedCookies } from "./routes.mts";
@@ -22,6 +23,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const section = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });
+
+const LAST_CHECKED = /^last checked [A-Z][a-z]{2} \d{1,2}$/;
+
+const OLD_MARKET =
+  /^The last keyword check here finished on [A-Z][a-z]{2} \d{1,2}, so the positions, counts and moves below are from that day or earlier\.$/;
+
+const OLDER_CHECK =
+  "A day under a position means that the checks after it did not finish, so it is the position of that day.";
 
 const printButton = (page: Page) =>
   page.getByRole("button", { name: "Print report" });
@@ -334,6 +343,50 @@ test("shows visibility, bands, movers and the most popular keywords", async ({
   ).toContainText(">200");
 });
 
+test("says when a position is from an older check", async ({ page }) => {
+  await page.goto(REPORT);
+  const table = section(page, "Keywords").getByRole("table", {
+    name: "Most popular keywords",
+  });
+
+  for (const media of ["screen", "print"] as const) {
+    await page.emulateMedia({ media });
+    await expect(
+      table.getByRole("row", { name: /study timer/ }).getByText(LAST_CHECKED),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("row", { name: /focus timer/ }),
+    ).not.toContainText("last checked");
+    await expect(page.getByText(OLD_MARKET)).toHaveCount(0);
+  }
+});
+
+test("says once above the figures that every check is old", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, { [STOPPED_CHECKS_COOKIE]: "1" });
+  await page.goto(REPORT);
+  const opportunities = section(page, "Opportunities");
+  const missing = opportunities.getByRole("table", {
+    name: "Not in your listing yet",
+  });
+  const winnable = opportunities.getByRole("table", { name: "Winnable now" });
+
+  for (const media of ["screen", "print"] as const) {
+    await page.emulateMedia({ media });
+    await expect(section(page, "Keywords").getByText(OLD_MARKET)).toBeVisible();
+    await expect(page.getByText(OLD_MARKET)).toHaveCount(1);
+    for (const table of [missing, winnable]) {
+      await expect(
+        table
+          .getByRole("row", { name: /productivity app/ })
+          .getByText(LAST_CHECKED),
+      ).toBeVisible();
+    }
+  }
+});
+
 test("shows what the listing misses and what is winnable", async ({ page }) => {
   await page.goto(REPORT);
   const opportunities = section(page, "Opportunities");
@@ -417,6 +470,7 @@ test("explains the shorter lists of Google Play", async ({ page }) => {
   await expect(section(page, "How to read this")).toContainText(
     "usually lists about 30 apps",
   );
+  await expect(section(page, "How to read this")).toContainText(OLDER_CHECK);
 });
 
 test("never claims that the listing covers every keyword", async ({ page }) => {
@@ -541,6 +595,7 @@ test("ends with the open actions and how to read the figures", async ({
   );
   const reading = section(page, "How to read this");
   await expect(reading).toContainText(">200");
+  await expect(reading).toContainText(OLDER_CHECK);
   await expect(reading).toContainText(
     "The public pages and search results of the App Store, and Apple's own search popularity where it is available.",
   );

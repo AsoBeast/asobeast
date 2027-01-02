@@ -43,11 +43,20 @@ const keyword = {
   latestDepth: 200,
 } as Partial<TrackedKeywordItem> as TrackedKeywordItem;
 
-function render(keywords: TrackedKeywordItem[]) {
+const JULY_10 = Date.parse("2026-07-10T09:00:00Z");
+const JULY_11 = Date.parse("2026-07-11T09:00:00Z");
+
+function render(
+  keywords: TrackedKeywordItem[],
+  { updatedAt = JULY_10, gap = winnable } = {},
+) {
   const client = new QueryClient();
   const reads = reportReads({ id: "app-1", country: "us" }, "2026-03-31");
-  client.setQueryData(reads.keywords.queryKey, keywords);
-  client.setQueryData(reads.analysis.queryKey, analysis);
+  client.setQueryData(reads.keywords.queryKey, keywords, { updatedAt });
+  client.setQueryData(reads.analysis.queryKey, {
+    ...analysis,
+    gaps: { ...analysis.gaps, winnable: [gap] },
+  });
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <ReportOpportunities country="us" reads={reads} />
@@ -70,5 +79,44 @@ describe("ReportOpportunities", () => {
 
     expect(markup).toContain("&gt;200");
     expect(markup).toContain(">was #14<");
+  });
+
+  it("names the day of an older check under your position", () => {
+    const markup = render([{ ...keyword, latestCheckedOn: "2026-07-07" }]);
+
+    expect(markup).toMatch(/Position 8,.*>last checked Jul 7</);
+  });
+
+  it("names the day the gap carries when the list misses its keyword", () => {
+    const markup = render(
+      [{ ...keyword, keywordId: "kw-2", latestCheckedOn: "2026-07-10" }],
+      { gap: { ...winnable, yourPosition: 12, lastCheckedOn: "2026-07-07" } },
+    );
+
+    expect(markup).toMatch(/Position 12,.*>last checked Jul 7</);
+  });
+
+  it("names the day of a keyword the listing misses", () => {
+    const markup = render([
+      {
+        ...keyword,
+        keywordId: "kw-2",
+        uncovered: true,
+        latestCheckedOn: "2026-07-07",
+      },
+    ]);
+
+    expect(markup).toMatch(
+      /Not in your listing yet.*>last checked Jul 7<.*Winnable now/,
+    );
+  });
+
+  it("counts days to the day the positions were read", () => {
+    const checked = [{ ...keyword, latestCheckedOn: "2026-07-09" }];
+
+    expect(render(checked)).not.toContain("last checked");
+    expect(render(checked, { updatedAt: JULY_11 })).toContain(
+      ">last checked Jul 9<",
+    );
   });
 });

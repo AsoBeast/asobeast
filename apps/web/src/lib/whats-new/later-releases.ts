@@ -2,6 +2,20 @@ import type { Release } from "./release-notes";
 
 export const LATER_RELEASES: readonly Release[] = [
   {
+    version: "2.4.1",
+    date: "2026-12-31",
+    title: "Old positions are easy to spot",
+    summary:
+      "The full report of an app now names the day of a position that is not current.",
+    changes: [
+      {
+        kind: "fixed",
+        title: "The report says when a position is old",
+        text: "When the latest checks of a keyword did not finish, the full report now shows the day its position is from.",
+      },
+    ],
+  },
+  {
     version: "2.4.0",
     date: "2027-01-02",
     title: "A report you can hand over",

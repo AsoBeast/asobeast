@@ -17,6 +17,20 @@ export const staleCheckDay = (
     ? row.latestCheckedOn
     : null;
 
+export function marketStaleDay(
+  rows: readonly Pick<TrackedKeywordItem, "active" | "latestCheckedOn">[],
+  today: string,
+): string | null {
+  const newest = rows.reduce(
+    (latest, { active, latestCheckedOn }) =>
+      active && latestCheckedOn && latestCheckedOn > latest
+        ? latestCheckedOn
+        : latest,
+    "",
+  );
+  return newest === "" || isCheckFresh(newest, today) ? null : newest;
+}
+
 export interface LostPosition {
   position: number;
   on: string | null;

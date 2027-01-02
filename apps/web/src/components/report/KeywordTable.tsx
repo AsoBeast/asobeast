@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { lostPosition } from "@/lib/keyword-checks";
+import { lostPosition, staleCheckDay } from "@/lib/keyword-checks";
 import { scoreValue } from "@/lib/keyword-scores";
 import { PositionFigure, ScoreFigure } from "./report-cells";
 import { ReportBlock } from "./ReportBlock";
@@ -21,9 +21,11 @@ export const KEYWORD_CELL =
 export function KeywordTable({
   title,
   list,
+  today,
 }: {
   title: string;
   list: Shortened<TrackedKeywordItem>;
+  today: string;
 }) {
   return (
     <ReportBlock title={title} note={shortenedLine(list, "keyword")}>
@@ -51,6 +53,7 @@ export function KeywordTable({
                   depth={keyword.latestDepth}
                   resultCount={keyword.latestResultCount}
                   lost={lostPosition(keyword)}
+                  staleOn={staleCheckDay(keyword, today)}
                 />
               </TableCell>
               <TableCell numeric>
