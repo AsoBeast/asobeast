@@ -5,6 +5,7 @@ import {
   hasPageFigures,
   hasReportedRatio,
   missingRatioReason,
+  pagesPeriod,
 } from "./funnel-pages";
 
 const page = (
@@ -134,6 +135,41 @@ describe("missingRatioReason", () => {
   it("says the default page has no conversion when the page has a conversion rate", () => {
     expect(missingRatioReason(0.04)).toBe(
       "The default page has no conversion in these days",
+    );
+  });
+});
+
+describe("pagesPeriod", () => {
+  const LAST_28 = { from: "2026-09-16", to: "2026-10-13" };
+
+  it("says the last 28 complete days without a range", () => {
+    expect(pagesPeriod(undefined, "2026-10-13")).toBe(
+      "the last 28 complete days",
+    );
+    expect(pagesPeriod(undefined, null)).toBe("the last 28 complete days");
+  });
+
+  it("says the last 28 complete days when the range covers exactly them", () => {
+    expect(pagesPeriod(LAST_28, "2026-10-13")).toBe(
+      "the last 28 complete days",
+    );
+  });
+
+  it("names the real days when the range ends before the report", () => {
+    expect(
+      pagesPeriod({ from: "2026-09-16", to: "2026-10-08" }, "2026-10-13"),
+    ).toBe("Sep 16, 2026 through Oct 8, 2026");
+  });
+
+  it("names the real days when the range spans fewer days", () => {
+    expect(
+      pagesPeriod({ from: "2026-10-04", to: "2026-10-13" }, "2026-10-13"),
+    ).toBe("Oct 4, 2026 through Oct 13, 2026");
+  });
+
+  it("names the real days when the report names no complete day", () => {
+    expect(pagesPeriod(LAST_28, null)).toBe(
+      "Sep 16, 2026 through Oct 13, 2026",
     );
   });
 });

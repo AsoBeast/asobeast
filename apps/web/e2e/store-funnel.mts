@@ -69,6 +69,13 @@ const windowsOf = (
         : null,
   }));
 
+const PAGES_RANGE = {
+  from: new Date(Date.parse(`${COMPLETE_THROUGH}T00:00:00.000Z`) - 27 * DAY_MS)
+    .toISOString()
+    .slice(0, 10),
+  to: COMPLETE_THROUGH,
+};
+
 const report = (
   appId: string,
   overrides: Partial<StoreFunnelReport>,
@@ -82,6 +89,7 @@ const report = (
   completeThrough: COMPLETE_THROUGH,
   points: points(100, 62, 21),
   windows: windowsOf(counts(12_345, 1_008, 385, 0.0312), "measured"),
+  pagesRange: PAGES_RANGE,
   ...overrides,
 });
 
@@ -95,6 +103,7 @@ export const APP_1_FUNNEL_PL = report("app-1", {
 
 export const APP_LONG_FUNNEL = report("app-long", {
   windows: windowsOf(counts(640, 75, 19, 0.0297), "pending"),
+  pagesRange: undefined,
 });
 
 const playCounts = (
@@ -124,6 +133,7 @@ const playPoints = (
 export const APP_GP_FUNNEL = report("app-gp", {
   store: "GOOGLE_PLAY",
   source: "playConsole",
+  pagesRange: undefined,
   points: playPoints(80, 52, 16),
   windows: windowsOf(playCounts(2_240, 112, 0.05), "measured").map(
     (window) => ({
@@ -146,6 +156,7 @@ export const NOT_CONNECTED_FUNNEL = (appId: string): StoreFunnelReport =>
     completeThrough: null,
     points: [],
     windows: [],
+    pagesRange: undefined,
   });
 
 export const APP_GP_NO_TERMS_FUNNEL: StoreFunnelReport = {

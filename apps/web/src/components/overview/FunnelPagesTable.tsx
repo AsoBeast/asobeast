@@ -2,7 +2,11 @@
 
 import { useMemo } from "react";
 import { flexRender, useTable } from "@tanstack/react-table";
-import type { Store, StoreFunnelPage } from "@asobeast/shared";
+import type {
+  Store,
+  StoreFunnelPage,
+  StoreFunnelPageRange,
+} from "@asobeast/shared";
 import { dataTableFeatures } from "@/components/data-table/table-features";
 import {
   Table,
@@ -13,7 +17,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { funnelPageRows, hasReportedRatio } from "@/lib/funnel-pages";
+import {
+  funnelPageRows,
+  hasReportedRatio,
+  pagesPeriod,
+} from "@/lib/funnel-pages";
 import { numericProps } from "@/lib/table/column-visibility";
 import { funnelPageColumns } from "./funnel-page-columns";
 
@@ -32,8 +40,8 @@ const CAPTION =
   " conversion against the default page";
 
 const DAYS =
-  "Conversion per page is Get taps over product page views, not over impressions." +
-  " The figures cover the last 28 complete days";
+  "Conversion per page is Get taps over product page views, not over" +
+  " impressions. The figures cover";
 
 const NO_RATIO_NOTE = [
   "The default product page has no conversion to compare with in these days,",
@@ -43,10 +51,14 @@ const NO_RATIO_NOTE = [
 
 export function FunnelPagesTable({
   pages,
+  pagesRange,
+  completeThrough,
   store,
   country,
 }: {
   pages: readonly StoreFunnelPage[] | undefined;
+  pagesRange: StoreFunnelPageRange | undefined;
+  completeThrough: string | null;
   store: Store;
   country: string | null;
 }) {
@@ -102,7 +114,9 @@ export function FunnelPagesTable({
           ))}
         </TableBody>
       </Table>
-      <p className={NOTE}>{`${DAYS}${scope}.`}</p>
+      <p className={NOTE}>
+        {`${DAYS} ${pagesPeriod(pagesRange, completeThrough)}${scope}.`}
+      </p>
       <p className={NOTE}>
         {hasReportedRatio(rows) ? RATIO_NOTE : NO_RATIO_NOTE}
       </p>

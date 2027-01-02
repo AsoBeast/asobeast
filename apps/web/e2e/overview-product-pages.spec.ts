@@ -209,6 +209,30 @@ test("shows no product pages table without pages in the answer", async ({
   await expect(page.locator("#product-pages")).toHaveCount(0);
 });
 
+test("names the real days when the detailed report lags behind", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await page.route(FUNNEL_ROUTE, (route) =>
+    route.fulfill({
+      json: {
+        ...APP_1_FUNNEL,
+        pages: DEFAULT_PAGES,
+        pagesRange: { from: "2026-09-16", to: "2026-10-08" },
+      },
+    }),
+  );
+  await page.goto("/apps/app-1");
+
+  const note = noteOf(page, "The figures cover");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText("Sep 16, 2026 through Oct 8, 2026");
+  await expect(note).not.toContainText("last 28 complete days");
+});
+
 test("a link to the pages table opens the overview at its heading", async ({
   page,
   context,
