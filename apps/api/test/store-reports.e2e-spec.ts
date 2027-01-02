@@ -1534,6 +1534,93 @@ describe('Store report sync (e2e)', () => {
     ]);
   });
 
+  it('keeps writing the page rows of an app when another app holds a newer row of the same page key', async () => {
+    const other = await createSecondApp();
+    scriptApple();
+    scriptDetailed('2026-09-12');
+    await harness.prisma.storeFunnelPageDay.createMany({
+      data: [
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'all',
+          pageViews: 312,
+          uniquePageViews: 261,
+          gets: 40,
+          uniqueGets: 38,
+          processingDate: new Date('2026-09-11T00:00:00.000Z'),
+        },
+        {
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          appId: other.id,
+          date: new Date('2026-09-10T00:00:00.000Z'),
+          territory: 'US',
+          country: 'us',
+          pageTitle: 'Default product page',
+          sourceType: 'search',
+          pageViews: 555,
+          uniquePageViews: 444,
+          gets: 66,
+          uniqueGets: 55,
+          processingDate: new Date('2026-09-13T00:00:00.000Z'),
+        },
+      ],
+    });
+
+    const summary = await run();
+
+    expect(summary).toMatchObject({ instances: 2 });
+    const pages = await harness.prisma.storeFunnelPageDay.findMany({
+      where: { appId },
+      orderBy: [{ pageTitle: 'asc' }, { sourceType: 'asc' }],
+    });
+    expect(
+      pages.map((page) => [
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.gets,
+        page.processingDate.toISOString().slice(0, 10),
+      ]),
+    ).toEqual([
+      ['Default product page', 'referrer', 12, 0, '2026-09-12'],
+      ['Default product page', 'search', 300, 40, '2026-09-12'],
+      ['Summer sale', 'search', 100, 7, '2026-09-12'],
+    ]);
+    const otherPages = await harness.prisma.storeFunnelPageDay.findMany({
+      where: { appId: other.id },
+    });
+    expect(
+      otherPages.map((page) => [
+        page.date.toISOString().slice(0, 10),
+        page.territory,
+        page.pageTitle,
+        page.sourceType,
+        page.pageViews,
+        page.uniquePageViews,
+        page.gets,
+        page.uniqueGets,
+        page.processingDate.toISOString().slice(0, 10),
+      ]),
+    ).toEqual([
+      [
+        '2026-09-10',
+        'US',
+        'Default product page',
+        'search',
+        555,
+        444,
+        66,
+        55,
+        '2026-09-13',
+      ],
+    ]);
+  });
+
   it('repivots stored detailed instances to replace unsplit page rows without downloading from apple', async () => {
     scriptApple();
     scriptDetailed('2026-09-12');

@@ -132,7 +132,7 @@ const FUNNEL_PAGE_DAY: UpsertTarget<PageFunnelRow> = {
     Prisma.sql`${row.pageTitle}`,
     Prisma.sql`${row.sourceType}`,
   ],
-  guardColumns: ['date', 'territory', 'pageTitle'],
+  guardColumns: ['appId', 'date', 'territory', 'pageTitle'],
 };
 
 export const funnelUpserts = (

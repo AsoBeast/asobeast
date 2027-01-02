@@ -244,6 +244,7 @@ describe('StoreReportApplier', () => {
     expect(inserts[0].sql).toContain('"StoreFunnelPageDay"');
     expect(inserts[0].sql).toContain('"sourceType"');
     expect(inserts[0].sql).toContain('NOT EXISTS');
+    expect(inserts[0].sql).toContain('stored."appId" = incoming."appId"');
     expect(inserts[0].sql).toContain(
       'stored."pageTitle" = incoming."pageTitle"',
     );
@@ -440,6 +441,7 @@ describe('StoreReportApplier', () => {
       'Default product page',
     ]);
     expect(inserts[0].sql).toContain('NOT EXISTS');
+    expect(inserts[0].sql).toContain('stored."appId" = incoming."appId"');
     expect(inserts[0].sql).toContain(
       'stored."pageTitle" = incoming."pageTitle"',
     );
