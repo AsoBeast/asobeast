@@ -55,8 +55,6 @@ import { SECTION_BODY, SECTION_SHEET } from "./section-layout";
 
 const TOTALS_CELL = "h-9 align-middle";
 
-const INITIAL_BOX_HEIGHT = 600;
-
 const MARKET_PIN = "w-24 min-w-24 max-w-24 bg-inherit md:sticky md:left-0";
 
 function pinClasses(
@@ -98,7 +96,6 @@ function MatrixSheet({
     {
       rows,
       scrollRef,
-      initialHeight: INITIAL_BOX_HEIGHT,
       resetKey,
     },
   );

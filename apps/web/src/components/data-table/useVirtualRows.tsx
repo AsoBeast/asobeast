@@ -10,12 +10,10 @@ const VIRTUALIZE_ABOVE = 50;
 export function useVirtualRows<Row>({
   rows,
   scrollRef,
-  initialHeight = 0,
   resetKey,
 }: {
   rows: readonly Row[];
   scrollRef: RefObject<HTMLDivElement | null>;
-  initialHeight?: number;
   resetKey?: string;
 }) {
   const virtualize = rows.length > VIRTUALIZE_ABOVE;
@@ -26,7 +24,6 @@ export function useVirtualRows<Row>({
     estimateSize: () => ROW_HEIGHT,
     overscan: OVERSCAN,
     enabled: virtualize,
-    initialRect: { width: 0, height: initialHeight },
   });
 
   const lastResetKey = useRef(resetKey);

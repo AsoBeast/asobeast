@@ -5,13 +5,7 @@ import { useVirtualRows, VirtualRowSpacer } from "./useVirtualRows";
 
 const MANY = 200;
 
-function RowsFixture({
-  count,
-  initialHeight,
-}: {
-  count: number;
-  initialHeight?: number;
-}) {
+function RowsFixture({ count }: { count: number }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = Array.from({ length: count }, (_, index) => ({
     id: `row-${index}`,
@@ -20,7 +14,6 @@ function RowsFixture({
     {
       rows,
       scrollRef,
-      initialHeight,
     },
   );
   return (
@@ -51,23 +44,10 @@ describe("useVirtualRows", () => {
     expect(html).not.toContain("aria-hidden");
   });
 
-  it("renders no rows when virtualizing with no initial height", () => {
+  it("renders no rows or spacers on the server when virtualizing", () => {
     const html = renderToStaticMarkup(<RowsFixture count={MANY} />);
 
     expect(html).not.toContain("data-index=");
     expect(html).not.toContain("aria-hidden");
-  });
-
-  it("renders a bounded window from the first row when given an initial height", () => {
-    const html = renderToStaticMarkup(
-      <RowsFixture count={MANY} initialHeight={600} />,
-    );
-    const window = html.match(/data-index=/g) ?? [];
-
-    expect(window.length).toBeGreaterThan(0);
-    expect(window.length).toBeLessThan(MANY / 4);
-    expect(html).toMatch(/data-index="0"[^>]*>(?:(?!<\/tr>).*?)row-0/);
-    expect(html).not.toContain(`data-index="${MANY - 1}"`);
-    expect(html.match(/aria-hidden/g)).toHaveLength(1);
   });
 });

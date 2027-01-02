@@ -14,6 +14,15 @@ const matrix = (page: Page) =>
 const scroller = (page: Page) =>
   page.locator("[data-slot=table-container]").filter({ has: matrix(page) });
 
+async function openMatrix(page: Page) {
+  await page.goto("/apps/app-bulk/competitors");
+  await page.waitForLoadState("networkidle");
+  await expect(matrix(page)).toBeVisible();
+  await expect(
+    matrix(page).locator("tbody tr[data-index]").first(),
+  ).toBeVisible();
+}
+
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
     {
@@ -28,8 +37,7 @@ test.beforeEach(async ({ context }) => {
 test("the matrix lists every competitor column and reports its size", async ({
   page,
 }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   await expect(
     page.getByText(`${MATRIX_ROW_COUNT} of ${MATRIX_ROW_COUNT} keywords`),
@@ -40,8 +48,7 @@ test("the matrix lists every competitor column and reports its size", async ({
 });
 
 test("only a window of rows is rendered", async ({ page }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   const rendered = await matrix(page)
     .locator("tbody tr:not([aria-hidden])")
@@ -50,27 +57,8 @@ test("only a window of rows is rendered", async ({ page }) => {
   expect(rendered).toBeLessThan(MATRIX_ROW_COUNT / 4);
 });
 
-test("the first screen of rows is in the HTML the server sends", async ({
-  page,
-  request,
-}) => {
-  const cookie = (await page.context().cookies())
-    .map(({ name, value }) => `${name}=${value}`)
-    .join("; ");
-  const response = await request.get("/apps/app-bulk/competitors", {
-    headers: { cookie },
-  });
-  const body = await response.text();
-  const caption = body.indexOf(MATRIX_CAPTION);
-  expect(caption).toBeGreaterThan(-1);
-  const sheet = body.slice(caption, body.indexOf("</table>", caption));
-  const indexed = (sheet.match(/aria-rowindex="\d+"/g) ?? []).length;
-  expect(indexed).toBe(27);
-});
-
 test("the header stays visible while the rows scroll", async ({ page }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   const box = scroller(page);
   await box.scrollIntoViewIfNeeded();
@@ -84,8 +72,7 @@ test("the header stays visible while the rows scroll", async ({ page }) => {
 });
 
 test("the last row is reachable by scrolling", async ({ page }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   const box = scroller(page);
   await box.evaluate((node) => {
@@ -105,8 +92,7 @@ test("the last row is reachable by scrolling", async ({ page }) => {
 test("the table reports its full row count to assistive tech", async ({
   page,
 }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   await expect(matrix(page)).toHaveAttribute(
     "aria-rowcount",
@@ -121,8 +107,7 @@ test("the table reports its full row count to assistive tech", async ({
 test("the totals footer stays in the viewport after scrolling to the end", async ({
   page,
 }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   const box = scroller(page);
   await box.scrollIntoViewIfNeeded();
@@ -134,8 +119,7 @@ test("the totals footer stays in the viewport after scrolling to the end", async
 });
 
 test("a filter change scrolls the matrix back to the top", async ({ page }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   const box = scroller(page);
   await box.scrollIntoViewIfNeeded();
@@ -166,8 +150,7 @@ test("a filter change scrolls the matrix back to the top", async ({ page }) => {
 });
 
 test("a sort change scrolls the matrix back to the top", async ({ page }) => {
-  await page.goto("/apps/app-bulk/competitors");
-  await page.waitForLoadState("networkidle");
+  await openMatrix(page);
 
   const box = scroller(page);
   await box.scrollIntoViewIfNeeded();
