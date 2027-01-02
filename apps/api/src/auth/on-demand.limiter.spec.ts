@@ -14,6 +14,7 @@ import { RedisUnavailableError } from '../redis/redis.errors';
 import { FailFastRedis } from '../redis/fail-fast-redis';
 import { secondsUntilReset, windowKey } from './rate-limit/window';
 import { QuotaService } from './quota.service';
+import { ProxyPoolStoppingError } from '../store-providers/egress/proxy-pool.service';
 import {
   StorePoolBusyError,
   StoreRequestError,
@@ -418,6 +419,19 @@ describe('OnDemandLimiter.spendUnlessUnreached', () => {
     await expect(run((spend) => spend())).rejects.toBeInstanceOf(
       RateLimitExceededError,
     );
+  });
+
+  it('refunds a spend whose wait for a proxy a restart ended', async () => {
+    const stopping = new ProxyPoolStoppingError(Store.APP_STORE);
+
+    await expect(
+      run(async (spend) => {
+        await spend();
+        throw stopping;
+      }),
+    ).rejects.toBe(stopping);
+
+    expect(evaluate).toHaveBeenCalledTimes(1);
   });
 
   it('answers the busy pool even when the refund cannot reach redis', async () => {
