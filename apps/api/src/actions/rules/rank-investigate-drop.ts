@@ -1,7 +1,6 @@
 import {
   ActionDroppedKeyword,
   RankInvestigateDropEvidence,
-  TrackedKeywordItem,
 } from '@asobeast/shared';
 import type {
   ActionContext,
@@ -16,6 +15,15 @@ import {
   mean,
   VisibilityComparison,
 } from './comparable-visibility';
+import {
+  activeKeywords,
+  ChangeMarket,
+  onsetInput,
+  REGRESSION_MEAN_DAYS,
+  REGRESSION_MIN_DROPPED_KEYWORDS,
+  REGRESSION_MIN_VISIBILITY_DROP,
+  REGRESSION_RECOVERY_TOLERANCE,
+} from './change-market';
 import { confirmedRankings } from './confirmed-checks';
 import { isVolatile, VOLATILITY_DAMPED_CONFIDENCE } from './serp-volatility';
 import { searchChangedSince } from '../search-change-window';
@@ -37,30 +45,16 @@ import {
 import { dateBefore, daysBetween, windowStart } from './window';
 
 export const REGRESSION_WINDOW_DAYS = 27;
-export { REGRESSION_INDEXED_FIELDS };
-export const REGRESSION_MIN_VISIBILITY_DROP = 5;
-export const REGRESSION_MIN_DROPPED_KEYWORDS = 3;
-export const REGRESSION_RECOVERY_TOLERANCE = 2;
+export {
+  REGRESSION_INDEXED_FIELDS,
+  REGRESSION_MEAN_DAYS,
+  REGRESSION_MIN_DROPPED_KEYWORDS,
+  REGRESSION_MIN_VISIBILITY_DROP,
+  REGRESSION_RECOVERY_TOLERANCE,
+};
 export const REGRESSION_MIN_OBSERVED_DAYS = 5;
-export const REGRESSION_MEAN_DAYS = 3;
 export const REGRESSION_TOTAL_SEVERITY_DROP = 20;
 export const REGRESSION_ONSET_MAX_DAYS = 7;
-
-export interface ChangeMarket {
-  app: ActionContextApp;
-  country: string;
-  rankDropThreshold: number;
-  searchChanges: readonly Date[];
-  now: Date;
-}
-
-const activeKeywords = (
-  app: ActionContextApp,
-  country: string,
-): TrackedKeywordItem[] =>
-  (app.keywordsByCountry.get(country) ?? []).filter(
-    (keyword) => keyword.active,
-  );
 
 const droppedKeywords = (
   { app, country, rankDropThreshold, searchChanges, now }: ChangeMarket,
@@ -228,37 +222,22 @@ interface FallReading {
 }
 
 function fallReading(
-  { app, country, rankDropThreshold }: ChangeMarket,
+  market: ChangeMarket,
   { beforeDates, laterDates, seen }: Comparison,
 ): FallReading {
-  const shared = {
-    rankingDays: app.rankingDaysByKeyword,
-    beforeDates,
-    laterDates,
-    threshold: rankDropThreshold,
-    minKeywords: REGRESSION_MIN_DROPPED_KEYWORDS,
-  };
+  const input = onsetInput(market, beforeDates, laterDates);
   const readings: FallReading[] = [];
   if (visibilityFell(seen)) {
-    const input = {
-      ...shared,
-      keywords: activeKeywords(app, country),
-      minDrop: REGRESSION_MIN_VISIBILITY_DROP,
-      recoveryTolerance: REGRESSION_RECOVERY_TOLERANCE,
-    };
     readings.push({
       onset: dropOnset(input)?.day ?? null,
       confirmed: dropConfirmed(input),
     });
   }
   if (keywordsFell(seen)) {
-    const input = { ...shared, keywords: seen.dropped };
+    const fallen = { ...input, keywords: seen.dropped };
     readings.push({
-      onset: keywordsOnset(input),
-      confirmed: keywordsFallConfirmed({
-        ...input,
-        market: activeKeywords(app, country),
-      }),
+      onset: keywordsOnset(fallen),
+      confirmed: keywordsFallConfirmed({ ...fallen, market: input.keywords }),
     });
   }
   const onsets = readings.flatMap(({ onset }) =>
