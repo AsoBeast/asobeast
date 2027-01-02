@@ -11,6 +11,7 @@ import {
   KEYWORD_SUGGESTION_STRATEGIES,
   APP_STORE_LOCALIZATION_IDS,
   PORTFOLIO_HISTORY_DAYS,
+  STORE_FUNNEL_SOURCES,
 } from "@asobeast/shared";
 import { createSerializer } from "nuqs/server";
 import { describe, expect, it } from "vitest";
@@ -48,6 +49,7 @@ import {
   visibilityViewParser,
   TOP10_VIEWS,
   top10ViewParser,
+  funnelPageSourceParser,
   alertFeedParsers,
   planParam,
   chartParsers,
@@ -901,5 +903,26 @@ describe("rankings compare state", () => {
       "?compareList=unranked",
     );
     expect(serialize({ compareList: "entered" })).toBe("");
+  });
+});
+
+describe("funnelPageSourceParser", () => {
+  const serialize = createSerializer({ pagesSource: funnelPageSourceParser });
+
+  it("reads every store funnel source and refuses unknown values", () => {
+    for (const source of STORE_FUNNEL_SOURCES) {
+      expect(funnelPageSourceParser.parse(source)).toBe(source);
+    }
+    expect(funnelPageSourceParser.parse("unknown")).toBeNull();
+  });
+
+  it("leaves the default all traffic view out of the url", () => {
+    expect(serialize({ pagesSource: "all" })).toBe("");
+    expect(serialize({ pagesSource: "search" })).toBe("?pagesSource=search");
+    expect(serialize({ pagesSource: "browse" })).toBe("?pagesSource=browse");
+    expect(serialize({ pagesSource: "referrer" })).toBe(
+      "?pagesSource=referrer",
+    );
+    expect(serialize({ pagesSource: "other" })).toBe("?pagesSource=other");
   });
 });

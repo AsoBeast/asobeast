@@ -1224,6 +1224,7 @@ model StoreFunnelPageDay {
   territory         String
   country           String?
   pageTitle         String
+  sourceType        String    @default("all")
   impressions       Int       @default(0)
   uniqueImpressions Int       @default(0)
   pageViews         Int       @default(0)
@@ -1232,7 +1233,7 @@ model StoreFunnelPageDay {
   uniqueGets        Int       @default(0)
   processingDate    DateTime  @db.Date
 
-  @@unique([appId, date, territory, pageTitle])
+  @@unique([appId, date, territory, pageTitle, sourceType])
   @@index([appId, country, date])
 }
 

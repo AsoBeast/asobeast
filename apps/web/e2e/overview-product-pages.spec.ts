@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import type { StoreFunnelPage } from "@asobeast/shared";
+import type {
+  StoreFunnelPage,
+  StoreFunnelPageSource,
+  StoreFunnelSource,
+} from "@asobeast/shared";
 import { BUSY_ONCE_COOKIE } from "./fixtures.mts";
 import { seedCookies } from "./routes.mts";
 import { expect, test } from "./session.mts";
@@ -19,6 +23,7 @@ const pageRow = (
   ratio: number | null,
   pageViews = 500,
   gets = 40,
+  bySource?: StoreFunnelPageSource[],
 ): StoreFunnelPage => ({
   title,
   counts: {
@@ -30,12 +35,121 @@ const pageRow = (
   },
   defaultConversion: 0.08,
   ratio,
+  ...(bySource === undefined ? {} : { bySource }),
+});
+
+const sourceEntry = ({
+  sourceType,
+  pageViews,
+  gets,
+  conversion,
+  defaultConversion,
+  ratio,
+}: {
+  sourceType: StoreFunnelSource;
+  pageViews: number;
+  gets: number;
+  conversion: number | null;
+  defaultConversion: number | null;
+  ratio: number | null;
+}): StoreFunnelPageSource => ({
+  sourceType,
+  counts: {
+    impressions: null,
+    uniqueImpressions: null,
+    pageViews,
+    gets,
+    conversion,
+  },
+  defaultConversion,
+  ratio,
 });
 
 const DEFAULT_PAGES: StoreFunnelPage[] = [
   pageRow("Default product page", 0.08, 1),
   pageRow("Summer sale", 0.0437, 0.546),
   pageRow("Onboarding tour", 0.12, 1.5),
+];
+
+const SOURCE_PAGES: StoreFunnelPage[] = [
+  pageRow("Default product page", 0.08, 1, 450, 36, [
+    sourceEntry({
+      sourceType: "search",
+      pageViews: 300,
+      gets: 21,
+      conversion: 0.07,
+      defaultConversion: 0.07,
+      ratio: 1,
+    }),
+    sourceEntry({
+      sourceType: "browse",
+      pageViews: 150,
+      gets: 15,
+      conversion: 0.1,
+      defaultConversion: 0.1,
+      ratio: 1,
+    }),
+  ]),
+  pageRow("Summer sale", 0.0417, 0.521, 240, 10, [
+    sourceEntry({
+      sourceType: "search",
+      pageViews: 200,
+      gets: 6,
+      conversion: 0.03,
+      defaultConversion: 0.07,
+      ratio: 0.429,
+    }),
+    sourceEntry({
+      sourceType: "browse",
+      pageViews: 40,
+      gets: 4,
+      conversion: 0.1,
+      defaultConversion: 0.1,
+      ratio: 1,
+    }),
+  ]),
+  pageRow("Holiday card", 0.05, 0.625, 60, 3, [
+    sourceEntry({
+      sourceType: "browse",
+      pageViews: 60,
+      gets: 3,
+      conversion: 0.05,
+      defaultConversion: 0.1,
+      ratio: 0.5,
+    }),
+  ]),
+  pageRow("Onboarding tour", 0.08, 1, 500, 40),
+];
+
+const REFERRER_SILENT_DEFAULT_PAGES: StoreFunnelPage[] = [
+  pageRow("Default product page", 0.08, 1, 450, 36, [
+    sourceEntry({
+      sourceType: "search",
+      pageViews: 300,
+      gets: 21,
+      conversion: 0.07,
+      defaultConversion: 0.07,
+      ratio: 1,
+    }),
+  ]),
+  pageRow("Summer sale", 0.0417, 0.521, 240, 10, [
+    sourceEntry({
+      sourceType: "search",
+      pageViews: 200,
+      gets: 6,
+      conversion: 0.03,
+      defaultConversion: 0.07,
+      ratio: 0.429,
+    }),
+    sourceEntry({
+      sourceType: "referrer",
+      pageViews: 50,
+      gets: 5,
+      conversion: 0.1,
+      defaultConversion: null,
+      ratio: null,
+    }),
+  ]),
 ];
 
 const LOST_PAGES: StoreFunnelPage[] = [
@@ -207,6 +321,30 @@ test("shows no product pages table without pages in the answer", async ({
 
   await funnelSettled(page);
   await expect(page.locator("#product-pages")).toHaveCount(0);
+});
+
+test("names the real days when the detailed report lags behind", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await page.route(FUNNEL_ROUTE, (route) =>
+    route.fulfill({
+      json: {
+        ...APP_1_FUNNEL,
+        pages: DEFAULT_PAGES,
+        pagesRange: { from: "2026-09-16", to: "2026-10-08" },
+      },
+    }),
+  );
+  await page.goto("/apps/app-1");
+
+  const note = noteOf(page, "The figures cover");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText("Sep 16, 2026 through Oct 8, 2026");
+  await expect(note).not.toContainText("last 28 complete days");
 });
 
 test("a link to the pages table opens the overview at its heading", async ({
@@ -391,5 +529,293 @@ test("the weak pages action opens the card when the store reports nothing", asyn
   await expect(page.locator("#product-pages")).toHaveCount(0);
   await expect(
     card.getByText("reports nothing for this app yet"),
+  ).toBeVisible();
+});
+
+const sourceSelect = (page: Page) =>
+  pagesSection(page).getByRole("combobox", { name: /^Traffic source/ });
+
+const chooseSource = async (page: Page, option: string) => {
+  await sourceSelect(page).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+};
+
+test("the product pages table reads one traffic source", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => SOURCE_PAGES);
+  await page.goto("/apps/app-1");
+
+  await expect(sourceSelect(page)).toHaveAccessibleName(
+    "Traffic source, All traffic",
+  );
+  await chooseSource(page, "App Store search");
+
+  await expect(sourceSelect(page)).toHaveAccessibleName(/App Store search$/);
+  await expect
+    .poll(() => cellTexts(page))
+    .toEqual([
+      ["Default product page", "300", "21", "7.0%", "100%"],
+      ["Summer sale", "200", "6", "3.0%", "43%"],
+      [
+        "Holiday card",
+        "—Not reported by Apple",
+        "—Not reported by Apple",
+        "—Not reported by Apple",
+        "—No conversion to compare with the default page",
+      ],
+      [
+        "Onboarding tourNot split by traffic source",
+        "—Not split by traffic source",
+        "—Not split by traffic source",
+        "—Not split by traffic source",
+        "—Not split by traffic source",
+      ],
+    ]);
+  await expect(pagesSection(page).locator("table caption")).toHaveText(
+    /from App Store search alone\.$/,
+  );
+  await expect(noteOf(page, "The figures cover")).toHaveText(
+    /from App Store search alone\.$/,
+  );
+});
+
+test("a page with no figures from the source reads as not reported", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => SOURCE_PAGES);
+  await page.goto("/apps/app-1");
+
+  await chooseSource(page, "App Store search");
+
+  const missing = pagesSection(page)
+    .locator("tbody tr")
+    .filter({ hasText: "Holiday card" });
+  await expect(missing).toBeVisible();
+  const views = missing.locator("td").nth(1);
+  const taps = missing.locator("td").nth(2);
+  const conversion = missing.locator("td").nth(3);
+  const ratio = missing.locator("td").nth(4);
+  await expect(views).toContainText("—");
+  await expect(views).not.toContainText("0");
+  await expect(taps).toContainText("—");
+  await expect(taps).not.toContainText("0");
+  await expect(conversion).toContainText("—");
+  await expect(conversion).not.toContainText("0");
+  await expect(ratio).toContainText("—");
+  await expect(missing.locator(".sr-only")).toHaveText([
+    "Not reported by Apple",
+    "Not reported by Apple",
+    "Not reported by Apple",
+    "No conversion to compare with the default page",
+  ]);
+});
+
+test("a page from before the split says so in a source view", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => SOURCE_PAGES);
+  await page.goto("/apps/app-1");
+
+  await chooseSource(page, "App Store search");
+
+  const unsplit = pagesSection(page)
+    .locator("tbody tr")
+    .filter({ hasText: "Onboarding tour" });
+  await expect(unsplit).toBeVisible();
+  await expect(
+    unsplit.locator("td").first().getByText("Not split by traffic source"),
+  ).toBeVisible();
+  for (const index of [1, 2, 3, 4]) {
+    await expect(unsplit.locator("td").nth(index)).toContainText("—");
+  }
+  await expect(unsplit.locator(".sr-only")).toHaveText([
+    "Not split by traffic source",
+    "Not split by traffic source",
+    "Not split by traffic source",
+    "Not split by traffic source",
+  ]);
+  const unsplitNote = noteOf(
+    page,
+    "A page marked Not split by traffic source has days from before traffic sources were stored",
+  );
+  await expect(unsplitNote).toBeVisible();
+
+  await chooseSource(page, "All traffic");
+
+  await expect(unsplit.getByText("Not split by traffic source")).toHaveCount(0);
+  await expect(unsplitNote).toHaveCount(0);
+  await expect
+    .poll(() => cellTexts(page))
+    .toContainEqual(["Onboarding tour", "500", "40", "8.0%", "100%"]);
+});
+
+test("the ratio note stays when the default page has nothing from the source", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => REFERRER_SILENT_DEFAULT_PAGES);
+  await page.goto("/apps/app-1");
+
+  await chooseSource(page, "Referrers");
+
+  const section = pagesSection(page);
+  await expect(noteOf(page, "which shows 100%")).toHaveCount(0);
+  await expect(noteOf(page, "has no conversion to compare with")).toBeVisible();
+  const summer = section.locator("tbody tr").filter({ hasText: "Summer sale" });
+  await expect(summer).toBeVisible();
+  await expect(summer.locator("td").nth(1)).toHaveText("50");
+  await expect(summer.locator("td").nth(2)).toHaveText("5");
+  await expect(summer.locator("td").nth(3)).toHaveText("10.0%");
+  await expect(summer.locator("td").nth(4)).toContainText("—");
+  await expect(summer.locator(".sr-only")).toHaveText(
+    "The default page has no conversion in these days",
+  );
+});
+
+test("the traffic source choice stays out without split pages", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => DEFAULT_PAGES);
+  await page.goto("/apps/app-1");
+
+  await funnelSettled(page);
+  await expect(sourceSelect(page)).toHaveCount(0);
+
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await page.goto("/apps/app-1?pagesSource=search");
+  await funnelSettled(page);
+  await expect(sourceSelect(page)).toHaveCount(0);
+  await expect
+    .poll(() => cellTexts(page))
+    .toEqual([
+      ["Default product page", "500", "40", "8.0%", "100%"],
+      ["Summer sale", "500", "40", "4.4%", "55%"],
+      ["Onboarding tour", "500", "40", "12.0%", "150%"],
+    ]);
+  await expect(pagesSection(page).locator("table caption")).toHaveText(
+    / in all markets\.$/,
+  );
+  await expect(noteOf(page, "The figures cover")).toHaveText(
+    / in all markets\.$/,
+  );
+});
+
+test("the traffic source choice survives a reload and the way back", async ({
+  page,
+  context,
+}) => {
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => SOURCE_PAGES);
+  await page.goto("/apps/app-1");
+
+  await chooseSource(page, "App Store search");
+  await expect(page).toHaveURL(/pagesSource=search/);
+  await expect(sourceSelect(page)).toHaveAccessibleName(/App Store search$/);
+
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await page.reload();
+  await funnelSettled(page);
+  expect(page.url()).toContain("pagesSource=search");
+  await expect(sourceSelect(page)).toHaveAccessibleName(/App Store search$/);
+  await expect
+    .poll(() => cellTexts(page))
+    .toEqual([
+      ["Default product page", "300", "21", "7.0%", "100%"],
+      ["Summer sale", "200", "6", "3.0%", "43%"],
+      [
+        "Holiday card",
+        "—Not reported by Apple",
+        "—Not reported by Apple",
+        "—Not reported by Apple",
+        "—No conversion to compare with the default page",
+      ],
+      [
+        "Onboarding tourNot split by traffic source",
+        "—Not split by traffic source",
+        "—Not split by traffic source",
+        "—Not split by traffic source",
+        "—Not split by traffic source",
+      ],
+    ]);
+
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await page.goBack();
+  await expect(page).not.toHaveURL(/pagesSource=/);
+  await expect(sourceSelect(page)).toHaveAccessibleName(
+    "Traffic source, All traffic",
+  );
+  await expect
+    .poll(() => cellTexts(page))
+    .toEqual([
+      ["Default product page", "450", "36", "8.0%", "100%"],
+      ["Summer sale", "240", "10", "4.2%", "52%"],
+      ["Holiday card", "60", "3", "5.0%", "63%"],
+      ["Onboarding tour", "500", "40", "8.0%", "100%"],
+    ]);
+});
+
+test("the traffic source choice stays inside the card at a phone width", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await seedCookies(context, {
+    [BUSY_ONCE_COOKIE]: `${randomUUID()}:/apps/app-1/funnel`,
+  });
+  await withPages(page, () => SOURCE_PAGES);
+  await page.goto("/apps/app-1?pagesSource=search");
+
+  await expect(pagesSection(page).locator("tbody tr")).toHaveCount(4);
+  const select = sourceSelect(page);
+  await expect(select).toBeVisible();
+  await select.scrollIntoViewIfNeeded();
+  const card = funnelCard(page);
+  const cardBox = await card.boundingBox();
+  const selectBox = await select.boundingBox();
+  expect(cardBox).not.toBeNull();
+  expect(selectBox).not.toBeNull();
+  if (cardBox && selectBox) {
+    expect(selectBox.x).toBeGreaterThanOrEqual(cardBox.x);
+    expect(selectBox.x + selectBox.width).toBeLessThanOrEqual(
+      cardBox.x + cardBox.width,
+    );
+    expect(selectBox.y).toBeGreaterThanOrEqual(cardBox.y);
+    expect(selectBox.y + selectBox.height).toBeLessThanOrEqual(
+      cardBox.y + cardBox.height,
+    );
+  }
+  await expect(
+    noteOf(
+      page,
+      "A page marked Not split by traffic source has days from before traffic sources were stored",
+    ),
   ).toBeVisible();
 });

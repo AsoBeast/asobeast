@@ -249,3 +249,7 @@ Use this when the cause lies outside the migration, such as a full disk or a los
     To start the previous version instead, set the previous `ASOBEAST_IMAGE_TAG`, or check out the previous revision and add `--build` to the command above. It boots against the schema it expects.
   </Step>
 </Steps>
+
+## An older release cannot write product pages after the source split
+
+The migration `20270102114608_add_funnel_page_source_type` gives every product page row a traffic source and widens the unique key. A release before it writes those rows without a source, and that write fails on the new key, so its detailed report fails on every sync and the product pages stop updating until the newer release runs again. The rest of the funnel keeps updating. A normal Compose upgrade replaces the container and needs nothing. If you run several API containers on one database, stop the old ones first, as for 2.3.0.

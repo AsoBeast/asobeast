@@ -218,6 +218,8 @@ function FunnelTiles({ report }: { report: StoreFunnelReport }) {
       )}
       <FunnelPagesTable
         pages={report.pages}
+        pagesRange={report.pagesRange}
+        completeThrough={report.completeThrough}
         store={report.store}
         country={report.country}
       />

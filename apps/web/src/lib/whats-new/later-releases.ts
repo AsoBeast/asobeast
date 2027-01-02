@@ -11,7 +11,12 @@ export const LATER_RELEASES: readonly Release[] = [
       {
         kind: "new",
         title: "A table of your product pages",
-        text: "The store funnel on the overview now lists each custom product page with its product page views, Get taps and conversion next to the default page, for the last 28 complete days. A figure Apple did not report shows a dash instead of a zero.",
+        text: "The store funnel on the overview now lists each custom product page with its product page views, Get taps and conversion next to the default page, for the last 28 complete days. A page Apple reported no figures for shows dashes instead of zeros.",
+      },
+      {
+        kind: "new",
+        title: "Product pages by traffic source",
+        text: "The product pages table in the store funnel can now show each page for one traffic source at a time, such as App Store search, so you compare it with the default page on the same traffic. Pick the traffic source beside the table. Pages with days from before traffic sources were stored keep their figures for all traffic.",
       },
       {
         kind: "improved",

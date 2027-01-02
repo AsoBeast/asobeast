@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { StoreReportRequest } from '@prisma/client';
 import { toDateKey } from '../analytics/analytics.support';
+import { WorkspaceContext } from '../common/tenancy/workspace-context';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DiscoveryVariant } from './asc-analytics-api';
 import {
@@ -23,6 +24,7 @@ import {
   StoreReportApplier,
   type PendingInstance,
 } from './store-report-applier';
+import { repivotDays, type RepivotDay } from './store-funnel-rows';
 import {
   type RequestOutcome,
   StoreReportRequester,
@@ -37,6 +39,7 @@ import {
 const STORE = 'APP_STORE';
 
 export const MAX_INSTANCES_PER_RUN = 200;
+export const REPIVOT_DAYS_PER_RUN = 100;
 export const PARTIAL_SYNC =
   'Apple answered an error for some apps or reports, or sent a report AsoBeast could not read. They are tried again on the next sync.';
 export const ADMIN_KEY_NEEDED =
@@ -87,7 +90,9 @@ type RequestRow = Pick<
 @Injectable()
 export class AscReportSync {
   private readonly logger = new Logger(AscReportSync.name);
+  private readonly repivotAfter = new Map<string, RepivotDay | null>();
   maxInstancesPerRun = MAX_INSTANCES_PER_RUN;
+  repivotDaysPerRun = REPIVOT_DAYS_PER_RUN;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -97,6 +102,7 @@ export class AscReportSync {
     private readonly keywordFields: AscKeywordFieldSync,
     private readonly featuring: AscFeaturingSync,
     private readonly reviewReplies: AscReviewReplySync,
+    private readonly workspace: WorkspaceContext,
   ) {}
 
   async run(finalAttempt = true): Promise<SyncSummary | null> {
@@ -104,6 +110,7 @@ export class AscReportSync {
     if (!connection || connection.status === 'rejected') return null;
     const summary = emptySummary();
     try {
+      await this.repivotStored();
       const outcome = await this.requester.ensure(connection, STORE);
       summary.apps = outcome.apps;
       summary.failed = outcome.failed;
@@ -144,6 +151,58 @@ export class AscReportSync {
       );
     }
     return summary;
+  }
+
+  private async repivotStored(): Promise<void> {
+    const limit = this.repivotDaysPerRun;
+    if (limit <= 0) return;
+    const workspaceId = this.workspace.require('the stored reports re-pivot');
+    let days: RepivotDay[];
+    try {
+      days = await this.prisma.$queryRaw<RepivotDay[]>(
+        repivotDays(limit, this.repivotAfter.get(workspaceId) ?? null),
+      );
+    } catch (error) {
+      this.logger.warn(
+        'reading stored detailed reports for re-pivot waits for the next sync',
+        error,
+      );
+      return;
+    }
+    this.repivotAfter.set(
+      workspaceId,
+      days.length === limit ? (days[days.length - 1] ?? null) : null,
+    );
+    let repivoted = 0;
+    for (const { appId, processingDate } of days) {
+      try {
+        const stored = await this.prisma.storeReportInstance.findMany({
+          where: {
+            appId,
+            processingDate: new Date(`${processingDate}T00:00:00.000Z`),
+            granularity: 'DAILY',
+          },
+          orderBy: [{ fetchedAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, raw: true },
+        });
+        const applied = await this.applier.repivot({
+          appId,
+          processingDate,
+          raws: stored.map((instance) => Buffer.from(instance.raw)),
+        });
+        if (applied.rows > 0) repivoted += 1;
+      } catch (error) {
+        this.logger.warn(
+          `report day ${appId} ${processingDate} waits for the next sync`,
+          error,
+        );
+      }
+    }
+    if (repivoted > 0) {
+      this.logger.log(
+        `re-pivoted ${repivoted} stored report day${repivoted > 1 ? 's' : ''}`,
+      );
+    }
   }
 
   private async readBesideReports(

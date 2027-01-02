@@ -1,5 +1,6 @@
 import {
   STORE_FUNNEL_COMPLETE_AFTER_DAYS,
+  STORE_FUNNEL_SOURCES,
   STORE_FUNNEL_WINDOWS,
   funnelChange,
   funnelConversion,
@@ -8,6 +9,8 @@ import {
   type StoreFunnelChange,
   type StoreFunnelCounts,
   type StoreFunnelPage,
+  type StoreFunnelPageRange,
+  type StoreFunnelPageSource,
   type StoreFunnelPoint,
   type StoreFunnelReport,
   type StoreFunnelSource,
@@ -281,6 +284,7 @@ export const FUNNEL_PAGES_DAYS = 28;
 export interface PageDayRow {
   date: string;
   pageTitle: string;
+  sourceType: string;
   impressions: number;
   uniqueImpressions: number;
   pageViews: number;
@@ -299,34 +303,93 @@ function ratioOf(page: number | null, base: number | null): number | null {
   return Math.round((page / base) * RATIO_PLACES) / RATIO_PLACES;
 }
 
-export function funnelPages(rows: PageDayRow[]): StoreFunnelPage[] {
+const ALL_SOURCES = 'all';
+
+type PageSourceEntry = Omit<
+  StoreFunnelPageSource,
+  'defaultConversion' | 'ratio'
+>;
+
+function pageSourceEntries(days: FunnelDayRow[]): PageSourceEntry[] | null {
+  if (days.some((day) => day.sourceType === ALL_SOURCES)) return null;
+  const entries: PageSourceEntry[] = [];
+  for (const source of STORE_FUNNEL_SOURCES) {
+    if (source === ALL_SOURCES) continue;
+    const sourceRows = days.filter((day) => day.sourceType === source);
+    if (sourceRows.length === 0) continue;
+    const counts = viewCounts(sourceRows);
+    if (counts.pageViews === 0 && counts.gets === 0) continue;
+    entries.push({ sourceType: source, counts });
+  }
+  return entries;
+}
+
+function withDefaultComparisons(
+  entries: PageSourceEntry[],
+  defaultBySource: Map<StoreFunnelSource, number | null>,
+): StoreFunnelPageSource[] {
+  return entries.map((entry) => {
+    const defaultConversion = defaultBySource.get(entry.sourceType) ?? null;
+    return {
+      ...entry,
+      defaultConversion,
+      ratio: ratioOf(entry.counts.conversion, defaultConversion),
+    };
+  });
+}
+
+function groupPageRows(rows: PageDayRow[]): Map<string, FunnelDayRow[]> {
   const byTitle = new Map<string, FunnelDayRow[]>();
   for (const row of rows) {
     const asDay: FunnelDayRow = {
       ...row,
       country: null,
-      sourceType: 'all',
       pageType: 'productPage',
     };
     const list = byTitle.get(row.pageTitle);
     if (list) list.push(asDay);
     else byTitle.set(row.pageTitle, [asDay]);
   }
-  const pages = [...byTitle.entries()].map(([title, days]) => ({
+  return byTitle;
+}
+
+export function funnelPages(rows: PageDayRow[]): StoreFunnelPage[] {
+  const pages = [...groupPageRows(rows).entries()].map(([title, days]) => ({
     title,
     counts: viewCounts(days),
+    entries: pageSourceEntries(days),
   }));
-  const defaultConversion =
-    pages.find((page) => isDefaultPage(page.title))?.counts.conversion ?? null;
+  const defaultPage = pages.find((page) => isDefaultPage(page.title));
+  const defaultConversion = defaultPage?.counts.conversion ?? null;
+  const defaultBySource = new Map<StoreFunnelSource, number | null>(
+    (defaultPage?.entries ?? []).map((entry) => [
+      entry.sourceType,
+      entry.counts.conversion,
+    ]),
+  );
   return pages
     .sort(
       (a, b) =>
         Number(isDefaultPage(b.title)) - Number(isDefaultPage(a.title)) ||
         b.counts.pageViews - a.counts.pageViews,
     )
-    .map((page) => ({
+    .map(({ entries, ...page }) => ({
       ...page,
       defaultConversion,
       ratio: ratioOf(page.counts.conversion, defaultConversion),
+      ...(entries && entries.length > 0
+        ? { bySource: withDefaultComparisons(entries, defaultBySource) }
+        : {}),
     }));
+}
+
+export function funnelPagesRange(
+  rows: PageDayRow[],
+): StoreFunnelPageRange | null {
+  if (rows.length === 0) return null;
+  const dates = rows.map((row) => row.date);
+  return {
+    from: dates.reduce((earliest, date) => (date < earliest ? date : earliest)),
+    to: dates.reduce((latest, date) => (date > latest ? date : latest)),
+  };
 }

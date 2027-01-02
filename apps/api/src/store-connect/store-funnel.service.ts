@@ -14,6 +14,7 @@ import {
   FUNNEL_LOOKBACK_DAYS,
   FUNNEL_PAGES_DAYS,
   funnelPages,
+  funnelPagesRange,
   funnelScope,
   measureStoreFunnel,
   PLAY_ALL_MARKETS,
@@ -118,7 +119,12 @@ export class StoreFunnelService {
         country,
         ...range,
       }),
-      ...(pageRows.length > 0 ? { pages: funnelPages(pageRows) } : {}),
+      ...(pageRows.length > 0
+        ? {
+            pages: funnelPages(pageRows),
+            pagesRange: funnelPagesRange(pageRows) ?? undefined,
+          }
+        : {}),
       ...(termsMonth ? { noSearchTermsMonth: termsMonth } : {}),
     };
   }
@@ -246,6 +252,7 @@ export class StoreFunnelService {
       select: {
         date: true,
         pageTitle: true,
+        sourceType: true,
         impressions: true,
         uniqueImpressions: true,
         pageViews: true,
