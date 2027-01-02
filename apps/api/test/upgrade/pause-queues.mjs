@@ -6,6 +6,7 @@ const connection = {
   port: Number(process.env.REDIS_PORT),
   db: Number(process.env.REDIS_DB),
   retryStrategy: () => null,
+  commandTimeout: 10_000,
 };
 
 await Promise.all(
