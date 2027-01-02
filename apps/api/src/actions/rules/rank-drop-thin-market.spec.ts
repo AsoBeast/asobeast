@@ -52,6 +52,25 @@ describe('a market where half or more of the keywords are no longer checked', ()
     ).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
   });
 
+  it.each([
+    { followed: 10, from: 5, to: 9 },
+    { followed: 5, from: 3, to: 6 },
+    { followed: 3, from: 2, to: 6 },
+  ])(
+    'blames your change for the fall of the $followed keywords still checked from #$from to #$to',
+    ({ followed, from, to }) => {
+      expect(
+        openedIn({
+          positionOn: stoppedFrom(-1, followed, (dropDay) =>
+            dropDay >= 1 ? to : from,
+          ),
+          changedOn: [0],
+          runs: daysFrom(0, 30),
+        }),
+      ).toEqual([{ rule: AFTER_CHANGE, day: 4 }]);
+    },
+  );
+
   it('reports the fall within three days when the checks stop after it began', () => {
     expect(
       openedIn({

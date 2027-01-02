@@ -1,6 +1,6 @@
 import type { TrackedKeywordItem } from '@asobeast/shared';
 import type { ActionContextApp } from '../action-context';
-import { comparableVisibility } from './comparable-visibility';
+import { checkedThrough, comparableVisibility } from './comparable-visibility';
 import {
   DROP_CONFIRMING_DAYS,
   DROP_CONFIRMING_WINDOW,
@@ -71,38 +71,33 @@ function lowOnNewestDays(dates: readonly string[], stateOf: StateOf): boolean {
 
 const mostOf = (count: number): number => Math.floor(count / 2) + 1;
 
-function countStillJudged(
-  measured: readonly Pick<TrackedKeywordItem, 'keywordId'>[],
-  rankingDays: RankingDays,
-  laterDates: readonly string[],
-): number {
+function stillFollowed(input: OnsetInput): OnsetInput {
+  const { keywords, rankingDays, beforeDates, laterDates } = input;
   const newest = [...laterDates].sort().slice(-DROP_CONFIRMING_WINDOW);
-  const followed = measured.filter(({ keywordId }) =>
-    (rankingDays.get(keywordId) ?? []).some(({ date }) =>
-      newest.includes(date),
-    ),
-  ).length;
-  return followed < mostOf(measured.length) ? followed : measured.length;
+  const measured = checkedThrough(
+    keywords.filter((keyword) => keyword.active),
+    rankingDays,
+    [beforeDates],
+  );
+  const followed = checkedThrough(measured, rankingDays, [newest]);
+  return followed.length < mostOf(measured.length)
+    ? { ...input, keywords: followed }
+    : input;
 }
 
 function visibilityStates({
   keywords,
   rankingDays,
   beforeDates,
-  laterDates,
   minDrop,
   recoveryTolerance,
 }: OnsetInput): StateOf {
   const active = keywords.filter((keyword) => keyword.active);
-  const measured = countStillJudged(
-    active.filter((keyword) =>
-      (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
-        beforeDates.includes(day.date),
-      ),
+  const measured = active.filter((keyword) =>
+    (rankingDays.get(keyword.keywordId) ?? []).some((day) =>
+      beforeDates.includes(day.date),
     ),
-    rankingDays,
-    laterDates,
-  );
+  ).length;
   return (date) => {
     const comparison = comparableVisibility(active, rankingDays, beforeDates, [
       date,
@@ -153,7 +148,7 @@ function onsetOf<Input extends OnsetInput | KeywordsOnsetInput>(
 }
 
 export const dropConfirmed = (input: OnsetInput): boolean =>
-  lowOnNewestDays(input.laterDates, visibilityStates(input));
+  lowOnNewestDays(input.laterDates, visibilityStates(stillFollowed(input)));
 
 function positionBefore(
   rankingDays: RankingDays,
@@ -232,8 +227,10 @@ function checkedVisibilityFell(input: OnsetInput): ShowsFall {
   };
 }
 
-export const dropOnset = (input: OnsetInput): Onset | null =>
-  onsetOf(input, visibilityStates, checkedVisibilityFell(input));
+export function dropOnset(input: OnsetInput): Onset | null {
+  const followed = stillFollowed(input);
+  return onsetOf(followed, visibilityStates, checkedVisibilityFell(followed));
+}
 
 function checkedKeywordsFell(input: KeywordsOnsetInput): ShowsFall {
   const { on } = checkedKeywords(input);
