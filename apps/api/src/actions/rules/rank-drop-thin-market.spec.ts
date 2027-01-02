@@ -80,6 +80,20 @@ describe('a market where half or more of the keywords are no longer checked', ()
     ).toEqual([{ rule: UNEXPLAINED, day: 4 }]);
   });
 
+  it('blames no change for a fall that began long after the last bad check of the others', () => {
+    expect(
+      openedIn({
+        positionOn: (dropDay, keywordId) => {
+          if (MARKET.indexOf(keywordId) < 10) return dropDay >= 1 ? 9 : 3;
+          if (dropDay === -8) return null;
+          return dropDay < -8 ? 3 : undefined;
+        },
+        changedOn: [-11],
+        runs: daysFrom(-12, 14),
+      }),
+    ).toEqual([{ rule: UNEXPLAINED, day: 2 }]);
+  });
+
   it('reads a good day of the keywords still checked as a recovery', () => {
     expect(
       openedIn({
