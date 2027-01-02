@@ -104,16 +104,33 @@ test("the table reports its full row count to assistive tech", async ({
   );
 });
 
-test("the totals footer stays in the viewport after scrolling to the end", async ({
+test("the totals footer stays in the viewport in the middle of the list", async ({
   page,
 }) => {
   await openMatrix(page);
 
   const box = scroller(page);
-  await box.scrollIntoViewIfNeeded();
   await box.evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
+    node.scrollIntoView({ block: "center" });
+    node.scrollTop = Math.round((node.scrollHeight - node.clientHeight) / 2);
   });
+
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[0]?.dataset.index ?? -1);
+      }),
+    )
+    .toBeGreaterThan(MATRIX_ROW_COUNT / 3);
+  await expect
+    .poll(async () =>
+      box.evaluate((node) => {
+        const rows = node.querySelectorAll<HTMLElement>("tbody tr[data-index]");
+        return Number(rows[rows.length - 1]?.dataset.index ?? -1);
+      }),
+    )
+    .toBeLessThan(MATRIX_ROW_COUNT - 30);
 
   await expect(matrix(page).locator("tfoot")).toBeInViewport();
 });
