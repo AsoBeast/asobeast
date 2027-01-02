@@ -8,17 +8,32 @@ const NOW = new Date('2026-10-16T12:00:00.000Z');
 const NOVEMBER_NOW = new Date('2026-11-10T12:00:00.000Z');
 
 type AggregateArgs = {
-  where?: { territory?: string; date?: { lt?: Date } };
+  where?: {
+    territory?: string | { not: string };
+    date?: { lt?: Date; gte?: Date };
+  };
+  _min?: { date: true };
+  _max?: { date: true };
+};
+
+type AggregateResult = {
+  _min?: { date: Date | null };
+  _max?: { date: Date | null };
 };
 
 const aggregateFor = (latest: Date, earlier: Date | null) =>
-  jest.fn((args: AggregateArgs) =>
+  jest.fn((args: AggregateArgs): Promise<AggregateResult> =>
     Promise.resolve(
-      args.where?.territory === 'all' && args.where.date?.lt
-        ? { _max: { date: earlier } }
-        : args.where?.territory === 'all'
-          ? { _max: { date: latest } }
-          : { _min: { date: null }, _max: { date: null } },
+      args._min
+        ? {
+            _min: { date: new Date('2026-08-01T00:00:00.000Z') },
+            _max: { date: latest },
+          }
+        : args.where?.territory === 'all' && args.where.date?.lt
+          ? { _max: { date: earlier } }
+          : args.where?.territory === 'all'
+            ? { _max: { date: latest } }
+            : { _min: { date: null }, _max: { date: null } },
     ),
   );
 
@@ -59,14 +74,19 @@ function build(overrides: Partial<Setup> = {}) {
           },
         },
       ]),
-      aggregate: jest.fn((args: { where?: { territory?: string } }) =>
+      aggregate: jest.fn((args: AggregateArgs): Promise<AggregateResult> =>
         Promise.resolve(
-          args.where?.territory === 'all'
-            ? { _max: { date: new Date('2026-09-15T00:00:00.000Z') } }
-            : {
+          args._min
+            ? {
                 _min: { date: new Date('2026-08-01T00:00:00.000Z') },
                 _max: { date: new Date('2026-10-15T00:00:00.000Z') },
-              },
+              }
+            : args.where?.territory === 'all'
+              ? { _max: { date: new Date('2026-09-15T00:00:00.000Z') } }
+              : {
+                  _min: { date: new Date('2026-08-01T00:00:00.000Z') },
+                  _max: { date: new Date('2026-10-15T00:00:00.000Z') },
+                },
         ),
       ),
     },
@@ -76,6 +96,85 @@ function build(overrides: Partial<Setup> = {}) {
     prisma as unknown as PrismaService,
     box,
   );
+  return { service, prisma };
+}
+
+const datesBetween = (from: string, to: string): string[] => {
+  const dates: string[] = [];
+  const last = new Date(`${to}T00:00:00.000Z`);
+  for (
+    const date = new Date(`${from}T00:00:00.000Z`);
+    date <= last;
+    date.setUTCDate(date.getUTCDate() + 1)
+  ) {
+    dates.push(date.toISOString().slice(0, 10));
+  }
+  return dates;
+};
+
+const dateOf = (key: string) => new Date(`${key}T00:00:00.000Z`);
+
+function playBuild(
+  traffic: { from: string; to: string } | null,
+  country: { from: string; to: string } | null,
+) {
+  const trafficDates = traffic ? datesBetween(traffic.from, traffic.to) : [];
+  const countryDates = country ? datesBetween(country.from, country.to) : [];
+  const span = (dates: string[]) =>
+    dates.length > 0
+      ? {
+          _min: { date: dateOf(dates[0]) },
+          _max: { date: dateOf(dates.at(-1) ?? dates[0]) },
+        }
+      : { _min: { date: null }, _max: { date: null } };
+  const { service, prisma } = build({
+    app: { id: 'app_1', store: 'GOOGLE_PLAY', isCompetitor: false },
+  });
+  prisma.storeFunnelDay.groupBy.mockImplementation(
+    (args: {
+      where: { territory?: string; country?: string; date: { gte: Date } };
+    }) => {
+      const dates =
+        args.where.territory === 'all'
+          ? trafficDates
+          : args.where.country === 'us'
+            ? countryDates
+            : [];
+      const from = args.where.date.gte.toISOString().slice(0, 10);
+      return Promise.resolve(
+        dates
+          .filter((date) => date >= from)
+          .map((date) => ({
+            date: dateOf(date),
+            sourceType: 'all',
+            pageType: 'productPage',
+            _sum: {
+              impressions: 0,
+              uniqueImpressions: 0,
+              pageViews: 200,
+              uniquePageViews: 200,
+              gets: 20,
+              uniqueGets: 20,
+            },
+          })),
+      );
+    },
+  );
+  prisma.storeFunnelDay.aggregate.mockImplementation((args: AggregateArgs) => {
+    if (!args._min) {
+      const last = trafficDates.at(-1);
+      return Promise.resolve({
+        _max: { date: last ? dateOf(last) : null },
+      });
+    }
+    if (args.where?.territory === 'all') {
+      return Promise.resolve(span(trafficDates));
+    }
+    if (typeof args.where?.territory === 'object') {
+      return Promise.resolve(span(countryDates));
+    }
+    return Promise.resolve({ _min: { date: null }, _max: { date: null } });
+  });
   return { service, prisma };
 }
 
@@ -271,6 +370,134 @@ describe('StoreFunnelService', () => {
       _max: { date: true },
     });
     expect(report.noSearchTermsMonth).toBe('2026-10-01');
+  });
+
+  it('ends the all markets funnel on the traffic file day when the country file goes further', async () => {
+    const { service, prisma } = playBuild(
+      { from: '2026-06-01', to: '2026-10-09' },
+      { from: '2026-06-01', to: '2026-10-13' },
+    );
+
+    const report = await service.report('app_1', { days: 90 }, NOW);
+
+    expect(prisma.storeFunnelDay.aggregate).toHaveBeenCalledWith({
+      where: { appId: 'app_1', territory: 'all' },
+      _min: { date: true },
+      _max: { date: true },
+    });
+    expect(report.completeThrough).toBe('2026-10-09');
+    expect(report.windows.find((window) => window.days === 7)).toMatchObject({
+      status: 'measured',
+      to: '2026-10-09',
+      current: { gets: 140 },
+      previous: { gets: 140 },
+    });
+    expect(report.windows.find((window) => window.days === 28)).toMatchObject({
+      status: 'measured',
+      to: '2026-10-09',
+      current: { gets: 560 },
+      previous: { gets: 560 },
+    });
+  });
+
+  it('ends a market funnel on the country file day when the traffic file goes further', async () => {
+    const { service, prisma } = playBuild(
+      { from: '2026-06-01', to: '2026-10-13' },
+      { from: '2026-06-01', to: '2026-10-09' },
+    );
+
+    const report = await service.report(
+      'app_1',
+      { days: 90, country: 'us' },
+      NOW,
+    );
+
+    expect(prisma.storeFunnelDay.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          appId: 'app_1',
+          date: { gte: new Date('2026-07-19T00:00:00.000Z') },
+          country: 'us',
+        },
+      }),
+    );
+    expect(prisma.storeFunnelDay.aggregate).toHaveBeenCalledWith({
+      where: { appId: 'app_1', territory: { not: 'all' } },
+      _min: { date: true },
+      _max: { date: true },
+    });
+    expect(report.completeThrough).toBe('2026-10-09');
+    expect(report.windows.find((window) => window.days === 7)).toMatchObject({
+      status: 'measured',
+      to: '2026-10-09',
+      current: { gets: 140 },
+      previous: { gets: 140 },
+    });
+    expect(report.windows.find((window) => window.days === 28)).toMatchObject({
+      status: 'measured',
+      to: '2026-10-09',
+      current: { gets: 560 },
+      previous: { gets: 560 },
+    });
+  });
+
+  it('keeps a window pending when the traffic file starts too late for the comparison', async () => {
+    const { service } = playBuild(
+      { from: '2026-09-01', to: '2026-10-13' },
+      { from: '2026-06-01', to: '2026-10-13' },
+    );
+
+    const report = await service.report('app_1', { days: 90 }, NOW);
+
+    expect(report.windows.find((window) => window.days === 7)).toMatchObject({
+      status: 'measured',
+      current: { gets: 140 },
+      previous: { gets: 140 },
+    });
+    expect(report.windows.find((window) => window.days === 28)).toMatchObject({
+      status: 'pending',
+      previous: null,
+      change: null,
+    });
+  });
+
+  it('leaves a market funnel unmeasured when its country file was never stored', async () => {
+    const { service } = playBuild(
+      { from: '2026-06-01', to: '2026-10-13' },
+      null,
+    );
+
+    const report = await service.report(
+      'app_1',
+      { days: 90, country: 'us' },
+      NOW,
+    );
+
+    expect(report.completeThrough).toBeNull();
+    expect(report.points.every((point) => !point.complete)).toBe(true);
+    expect(report.windows.map((window) => window.status)).toEqual([
+      'unmeasured',
+      'unmeasured',
+      'unmeasured',
+    ]);
+  });
+
+  it('answers no complete day for a connected app store app without stored rows', async () => {
+    const { service, prisma } = build();
+    prisma.storeFunnelDay.aggregate.mockResolvedValue({
+      _min: { date: null },
+      _max: { date: null },
+    });
+
+    const report = await service.report('app_1', { days: 90 }, NOW);
+
+    expect(report.completeThrough).toBeNull();
+    expect(report.points.every((point) => !point.complete)).toBe(true);
+    expect(report.windows.map((window) => window.status)).toEqual([
+      'unmeasured',
+      'unmeasured',
+      'unmeasured',
+    ]);
   });
 
   it('throws 404 for an unknown app', async () => {

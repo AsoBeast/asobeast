@@ -395,6 +395,78 @@ describe('Store funnel (e2e)', () => {
     });
   });
 
+  it('ends a play funnel on the traffic file day when the country file goes further', async () => {
+    const play = await harness.prisma.app.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.GOOGLE_PLAY,
+        storeAppId: 'com.example.late',
+        country: 'us',
+        name: 'Late',
+      },
+    });
+    const connection = await harness.prisma.storeConnection.create({
+      data: {
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        store: Store.GOOGLE_PLAY,
+        issuerId: 'reports@focus-123.iam.gserviceaccount.com',
+        keyId: 'a1b2c3d4e5f6',
+        keyFingerprint: '0123456789abcdef',
+        credentialCiphertext: 'v1.sealed',
+        reportAccess: 'admin',
+        bucket: 'pubsite_prod_rev_1',
+      },
+    });
+    await reportOn(connection.id, play.id);
+    const rows = (days: Date[], territory: string, country: string | null) =>
+      days.map((date) => ({
+        workspaceId: DEFAULT_WORKSPACE_ID,
+        appId: play.id,
+        date,
+        territory,
+        country,
+        sourceType: 'all',
+        pageType: 'productPage',
+        impressions: 0,
+        uniqueImpressions: 0,
+        pageViews: 200,
+        uniquePageViews: 200,
+        gets: 20,
+        uniqueGets: 20,
+        processingDate: date,
+      }));
+    await harness.prisma.storeFunnelDay.createMany({
+      data: [
+        ...rows(
+          Array.from({ length: 71 }, (_, index) => utcDay(80 - index)),
+          'all',
+          null,
+        ),
+        ...rows(
+          Array.from({ length: 80 }, (_, index) => utcDay(80 - index)),
+          'de',
+          'de',
+        ),
+      ],
+    });
+
+    const report = await funnel(`/apps/${play.id}/funnel?days=90`);
+
+    expect(report.completeThrough).toBe(dateKey(utcDay(10)));
+    expect(report.windows.find((window) => window.days === 7)).toMatchObject({
+      status: 'measured',
+      to: dateKey(utcDay(10)),
+      current: { gets: 140 },
+      previous: { gets: 140 },
+    });
+    expect(report.windows.find((window) => window.days === 28)).toMatchObject({
+      status: 'measured',
+      to: dateKey(utcDay(10)),
+      current: { gets: 560 },
+      previous: { gets: 560 },
+    });
+  });
+
   it('answers the month whose play report named no search terms and leaves it out once terms are named', async () => {
     const play = await harness.prisma.app.create({
       data: {

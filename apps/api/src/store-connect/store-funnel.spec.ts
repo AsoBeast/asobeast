@@ -9,6 +9,7 @@ import {
   funnelScope,
   importedThrough,
   marketFunnelScope,
+  marketReportScope,
   measureStoreFunnel,
   reportScope,
   type FunnelDayRow,
@@ -225,6 +226,27 @@ describe('measureStoreFunnel points', () => {
     ]);
   });
 
+  it('marks no day complete without a stored day', () => {
+    const {
+      points,
+      completeThrough: through,
+      windows,
+    } = measureStoreFunnel({
+      rows: [],
+      days: 5,
+      today: TODAY,
+      store: 'APP_STORE',
+      firstDate: null,
+      lastDate: null,
+    });
+
+    expect(through).toBeNull();
+    expect(points.every((point) => !point.complete)).toBe(true);
+    expect(windows.every((window) => window.status === 'unmeasured')).toBe(
+      true,
+    );
+  });
+
   it('answers a null conversion without unique impressions', () => {
     const { points } = measureStoreFunnel({
       rows: [row(daysBack(4), { gets: 3 })],
@@ -436,6 +458,21 @@ describe('marketFunnelScope', () => {
     expect(marketFunnelScope('APP_STORE', 'us', 'us')).toEqual({
       country: 'us',
     });
+  });
+});
+
+describe('marketReportScope', () => {
+  it('reads the traffic file for the home market of a google play app', () => {
+    expect(marketReportScope('GOOGLE_PLAY', 'us', 'us')).toEqual({
+      territory: 'all',
+    });
+  });
+
+  it('reads the country file for any other market and every row for the app store', () => {
+    expect(marketReportScope('GOOGLE_PLAY', 'de', 'us')).toEqual({
+      territory: { not: 'all' },
+    });
+    expect(marketReportScope('APP_STORE', 'us', 'us')).toEqual({});
   });
 });
 
