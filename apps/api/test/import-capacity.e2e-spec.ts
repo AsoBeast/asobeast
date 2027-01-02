@@ -106,6 +106,17 @@ describe('App import capacity (e2e)', () => {
     expect(calls).toBe(0);
   });
 
+  it('spends nothing on a Google Play id no app can have', async () => {
+    const [refused, calls] = await allowanceSpendsDuring(harness, () =>
+      importApp('com.puzzle.2048').expect(400),
+    );
+
+    expect((refused.body as ApiErrorEnvelope).message).toBe(
+      'Unrecognized store URL or id: com.puzzle.2048',
+    );
+    expect(calls).toBe(0);
+  });
+
   it('gives an import back when the proxy pool was busy', async () => {
     await spendImportsToLastOne();
     failNextStoreLookup(harness, busyPool());

@@ -15,7 +15,7 @@ export interface ParsedStoreUrl {
 }
 
 const NUMERIC_ID = /^\d+$/;
-const PACKAGE_NAME = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/i;
+const PACKAGE_NAME = /^(?=.{1,255}$)[a-z]\w*(\.[a-z]\w*)+$/i;
 const COUNTRY_SEGMENT = /^[a-z]{2}$/i;
 const APP_LISTING_PATH = /(?:^|\/)app\/(?:[^/]+\/)?id(\d+)(?:\/|$)/i;
 const LEADING_ZEROS = /^0+(?=\d)/;
