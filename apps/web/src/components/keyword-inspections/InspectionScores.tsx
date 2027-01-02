@@ -13,7 +13,12 @@ import {
 import { GradedNumber, gradeFill } from "@/components/ui/graded";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Meter } from "@/components/ui/meter";
-import { grade, gradeLabel, type GradeMetric } from "@/lib/grade";
+import {
+  difficultyLevel,
+  grade,
+  gradeLabel,
+  type GradeMetric,
+} from "@/lib/grade";
 import {
   competitionFacts,
   newcomerCount,
@@ -38,8 +43,10 @@ function ScoreFigure({
   was: number | null | undefined;
 }) {
   const shown = shownScore(value);
-  const graded = value === null ? null : grade(metric, Math.round(value));
+  const rounded = value === null ? null : Math.round(value);
+  const graded = grade(metric, rounded);
   const note = [
+    metric === "difficulty" ? difficultyLevel(rounded) : null,
     graded === null ? "not scored" : gradeLabel(graded),
     was === undefined || was === null ? null : `was ${shownScore(was)}`,
   ]
@@ -60,7 +67,9 @@ function ScoreFigure({
           value={value ?? 0}
           fill={graded ? gradeFill(graded) : undefined}
         />
-        <span className="text-caption text-faint-foreground">{note}</span>
+        <span className="text-caption text-balance text-faint-foreground">
+          {note}
+        </span>
       </dd>
     </div>
   );

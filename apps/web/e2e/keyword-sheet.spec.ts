@@ -38,6 +38,7 @@ test("pressing a keyword opens its sheet with everything about it", async ({
   }
   await expect(dialog).toContainText("App Store · United States");
   await expect(dialog).toContainText("Position 7");
+  await expect(dialog.getByText("Level: Moderate")).toBeVisible();
 });
 
 test("escape closes the sheet and returns to the keyword", async ({ page }) => {

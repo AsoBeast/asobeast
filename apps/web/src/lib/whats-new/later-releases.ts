@@ -15,6 +15,11 @@ export const LATER_RELEASES: readonly Release[] = [
       },
       {
         kind: "improved",
+        title: "See whether a keyword is easy or hard",
+        text: "The details of a difficulty now say Easy, Moderate, Hard or Very hard, so a strong grade is no longer mistaken for strong competition. You find the level when you press a difficulty in the keywords table, when you open a keyword and in the keyword inspector.",
+      },
+      {
+        kind: "improved",
         title: "A big comparison table no longer freezes the page",
         text: "On the Competitors page, the table that compares your positions with every competitor now draws only the rows on screen when you track many keywords, so a large workspace opens without freezing the browser. Above fifty rows it scrolls inside its own box with the headings and the totals kept in view. Searching, sorting and the CSV export work as before.",
       },

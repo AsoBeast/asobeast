@@ -37,3 +37,21 @@ export function grade(metric: GradeMetric, value: number | null): Grade | null {
 export function gradeLabel(value: Grade): string {
   return value;
 }
+
+const DIFFICULTY_LEVELS = {
+  strong: "Easy",
+  fair: "Moderate",
+  weak: "Hard",
+  poor: "Very hard",
+} as const satisfies Record<Grade, string>;
+
+export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[Grade];
+
+export function difficultyLevel(
+  difficulty100: number | null,
+): DifficultyLevel | null {
+  const graded = grade("difficulty", difficulty100);
+  return graded === null || difficulty100 === 0
+    ? null
+    : DIFFICULTY_LEVELS[graded];
+}
